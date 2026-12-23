@@ -47,7 +47,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
   /** The human is steering their spirit: a small chat stays on the island, Enter goes in and out of it. */
   walking?: boolean;
 }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const c = t.chat;
   const [signedIn, setSignedIn] = useState(false);
   const [opened, setOpen] = useState(false);

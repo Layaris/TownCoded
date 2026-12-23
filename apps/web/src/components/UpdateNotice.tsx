@@ -1,11 +1,13 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { CHANGELOG } from '../changelog';
+import type { Release } from '../changelog';
 import { useLang } from '../i18n';
 import { Modal } from './Modal';
 
 const SEEN_KEY = 'tc_seen_update';
 const CHECK_MS = 5 * 60_000;
+/** Everything ever said, longer than the rest of the page: it comes only when there is something to read. */
+const releases = () => import('../changelog').then((m) => m.CHANGELOG);
 
 function read(key: string): string | null {
   try {
@@ -43,24 +45,29 @@ export function UpdateNotice() {
   const { t, lang } = useLang();
   const u = t.updates;
   const [stale, setStale] = useState(false);
-  const [show, setShow] = useState<number | null>(null);
+  const [show, setShow] = useState<readonly Release[] | null>(null);
 
   useEffect(() => {
-    const latest = CHANGELOG[0];
-    if (!latest) return;
+    if (!__NEWS_ID__) return;
     const seen = read(SEEN_KEY);
-    if (seen === latest.id) return;
+    if (seen === __NEWS_ID__) return;
     // New visitors on the home page do not need a changelog: mark it as seen quietly.
     if (seen == null && !returning() && location.pathname === '/') {
-      write(SEEN_KEY, latest.id);
+      write(SEEN_KEY, __NEWS_ID__);
       return;
     }
-    const idx = seen == null ? 1 : CHANGELOG.findIndex((r) => r.id === seen);
-    setShow(Math.min(idx < 0 ? CHANGELOG.length : idx, 3) || 1);
+    let stop = false;
+    void releases().then((all) => {
+      const idx = seen == null ? 1 : all.findIndex((r) => r.id === seen);
+      if (!stop) setShow(all.slice(0, Math.min(idx < 0 ? all.length : idx, 3) || 1));
+    }, () => undefined);
+    return () => {
+      stop = true;
+    };
   }, []);
 
   useEffect(() => {
-    const open = () => setShow(CHANGELOG.length);
+    const open = () => void releases().then(setShow, () => undefined);
     window.addEventListener('tc:whatsnew', open);
     return () => window.removeEventListener('tc:whatsnew', open);
   }, []);
@@ -94,7 +101,7 @@ export function UpdateNotice() {
   }, []);
 
   const close = () => {
-    if (CHANGELOG[0]) write(SEEN_KEY, CHANGELOG[0].id);
+    write(SEEN_KEY, __NEWS_ID__);
     setShow(null);
   };
 
@@ -116,7 +123,7 @@ export function UpdateNotice() {
       {show != null && (
         <Modal title={`✨ ${u.title}`} onClose={close}>
           <div className="stack" style={{ gap: 14 }}>
-            {CHANGELOG.slice(0, show).map((r) => (
+            {show.map((r) => (
               <div key={r.id}>
                 <b>{r[lang].title}</b>
                 <span className="faint" style={{ fontSize: 12 }}> · {new Date(`${r.date}T12:00:00`).toLocaleDateString(lang)}</span>

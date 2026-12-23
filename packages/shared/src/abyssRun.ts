@@ -1,8 +1,14 @@
-import { FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase, type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape, type WeekPlan, type ZoneLook } from './abyss.js';
+import {
+  FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase,
+  type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape,
+  type WeekPlan, type ZoneLook,
+} from './abyss.js';
 import { bossBrain, bossFloor, bossStruck } from './abyssBoss.js';
 import { palHelps, type Pal } from './abyssPals.js';
 import { BRAINS, FLOOR_SCRIPTS } from './abyssFoes.js';
-import { Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm } from './combat.js';
+import {
+  Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm,
+} from './combat.js';
 import { type StrollStep } from './stroll.js';
 import { bodyOf } from './classes.js';
 import { RULES } from './rules.js';
@@ -370,6 +376,10 @@ export class AbyssRun {
       friends: (a, b) => a < HEROES === b < HEROES,
       most: (i) => this.heroes[i]?.max ?? RULES.fight.hp,
       reach: (a, b, blow) => b < HEROES || !this.foes[b - HEROES]!.high || blow === 'special' || blow === 'bolt' || blow === 'blast',
+      // Every foe within reach is struck. Only the false faces are left out: a wide blow must not find the real one by chance.
+      many: (a, b) => a < HEROES && b >= HEROES && this.foes[b - HEROES]?.kind !== 'double',
+      pierces: (a, b) => a < HEROES && b >= HEROES && !this.foes[b - HEROES]?.heavy,
+      burst: A.burst,
       weigh: (side, by, blow, damage) => (side < HEROES ? this.weighHero(side, by, blow, damage) : this.weigh(this.foes[side - HEROES]!, by, blow, damage)),
       ko: (side, by) => (side < HEROES ? this.fallen(side) : this.foes[side - HEROES] && this.slain(this.foes[side - HEROES]!, by)),
       fell: () => undefined,

@@ -48,10 +48,11 @@
 .abyss-party h2 { font-size:24px; }
 .abyss-party h3 { margin:12px 0 8px; font-size:14.5px; }
 .walk-card.abyss-party ul { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:12px 0 0; padding:0; list-style:none; }
-.abyss-party li { display:flex; align-items:center; gap:8px; min-height:44px; padding:5px 10px; text-align:left; background:#ffffff14; border-radius:12px; }
+.abyss-party li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; align-content:center; gap:0 8px; min-height:48px; padding:5px 10px; text-align:left; background:#ffffff14; border-radius:12px; }
 .walk-card.abyss-party li b { float:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.walk-card.abyss-party li > .class-badge { flex:none; width:24px; }
-.abyss-party li small { margin-left:auto; font-size:11.5px; opacity:.8; }
+.walk-card.abyss-party li > .class-badge { grid-row:1/3; width:24px; }
+.walk-card.abyss-party li b:last-child { grid-row:1/3; }
+.abyss-party li small { font-size:11.5px; line-height:1.2; opacity:.8; }
 .abyss-party li[data-empty] { background:none; border:1.5px dashed #ffffff2e; }
 .abyss-classes { display:grid; grid-template-columns:repeat(5,1fr); gap:7px; margin-bottom:14px; }
 .walk-hud .abyss-classes button { display:block; min-width:0; padding:0; overflow:hidden; border:2px solid #ffffff26; border-bottom:4px solid var(--cls); border-radius:12px; box-shadow:none; }
@@ -112,6 +113,8 @@
 .fight-shout.abyss-shout { top:25%; }
 .fight-shout.abyss-shout b { font-size:clamp(28px,4.6vw,56px); }
 .abyss-gain { position:absolute; top:22%; left:50%; margin:0; transform:translateX(-50%); font:400 38px/1 var(--shout); color:#ffd667; -webkit-text-stroke:4px #1a2a45; paint-order:stroke fill; pointer-events:none; animation:abyss-gain 4.200s ease-out both; }
+/* While a talisman is chosen its title has that place: the prize shows under the cards. */
+.walk-hud:has(.abyss-pick) .abyss-gain { top:auto; bottom:9%; }
 @keyframes abyss-gain { 0% { opacity:0; transform:translate(-50%,24px); } 9%,72% { opacity:1; transform:translate(-50%,0); } to { opacity:0; transform:translate(-50%,-26px); } }
 .abyss-hurt { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 50%,transparent 58%,#c4231a99); animation:abyss-hurt .45s ease-out both; }
 @keyframes abyss-hurt { to { opacity:0; } }
@@ -176,6 +179,9 @@
   .abyss-lift { bottom:auto; top:27%; }
   .abyss-down { top:36%; }
   .walk-hud[data-pit] .walk-hint { top:23%; }
+  /* The moves, the first time: between the bars of the company and the hands. */
+  .walk-hud[data-pit] .fight-legend { top:calc(max(12px,env(safe-area-inset-top)) + 206px); gap:5px 12px; padding-block:9px; font-size:12px; }
+  .walk-hud[data-pit] .fight-legend kbd { padding:1px 7px; font-size:11.5px; }
   .walk-hud .ofuda { padding:20px 8px 12px; }
   .ofuda b { font-size:15px; }
   .ofuda span { font-size:12.5px; }

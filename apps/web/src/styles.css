@@ -277,27 +277,6 @@ label.field small {
   align-items: flex-end;
   overflow: hidden;
 }
-.hero-canvas {
-  position: absolute;
-  inset: 0;
-}
-.hero-shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 45% at 50% 42%, rgba(20, 18, 31, 0.55), rgba(20, 18, 31, 0) 70%),
-    linear-gradient(180deg, rgba(20, 18, 31, 0.4) 0%, rgba(20, 18, 31, 0.05) 22%, rgba(20, 18, 31, 0.3) 45%, rgba(20, 18, 31, 0.88) 70%, var(--bg) 100%);
-}
-.hero-content {
-  position: relative;
-  z-index: 2;
-  padding: 120px 0 48px;
-  text-align: center;
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-}
 .kicker {
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -388,12 +367,6 @@ label.field small {
   .prompt-row {
     flex-direction: column;
   }
-}
-.hero-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
 }
 
 section.block {
@@ -1073,9 +1046,6 @@ table.tbl {
   align-items: center;
   flex-wrap: wrap;
 }
-.spacer {
-  flex: 1;
-}
 .center {
   text-align: center;
 }
@@ -1134,10 +1104,6 @@ table.tbl {
 .badge.locked {
   opacity: 0.35;
   filter: grayscale(1);
-}
-.festival-pill {
-  background: linear-gradient(90deg, rgba(247, 37, 133, 0.85), rgba(255, 159, 28, 0.85)) !important;
-  color: #fff;
 }
 .manage {
   border-top: 1px dashed var(--line);
@@ -1426,21 +1392,6 @@ button.shop-thumb {
   flex-wrap: nowrap;
   font-size: 14px;
 }
-
-.label3d .ai-badge {
-  pointer-events: auto;
-  cursor: default;
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 10px;
-  line-height: 1.5;
-  background: rgba(20, 16, 36, 0.78);
-  border: 1px solid rgba(126, 224, 195, 0.6);
-  color: var(--mint);
-  vertical-align: middle;
-}
 /* On the island the HUD owns the bottom edge: lift the floating buttons above it. */
 body:has(.world-page) .chat-fab,
 body:has(.world-page) .daily-fab {
@@ -1517,9 +1468,6 @@ body:has(.world-page) .daily-fab {
 }
 .topnav .hud-inline .clock {
   font-size: 14px;
-}
-.raid-pill {
-  border-color: rgba(229, 72, 77, 0.55);
 }
 .raid-card .title {
   display: flex;
@@ -2008,9 +1956,6 @@ body:has(.world-page) .daily-fab {
   height: min(56vh, 420px);
   touch-action: none;
   cursor: grab;
-}
-.event-pill {
-  border-color: rgba(255, 183, 197, 0.7);
 }
 
 /* Island on desktop: the floating buttons sit at the bottom, between the 3D view and the side panel,
@@ -3009,6 +2954,7 @@ body:has(.world-page) .duel-fab {
 .shop-tabs { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .shop-tabs .btn, .shop-preview-button.btn { min-height: 44px; }
 .shop-tabs .game-icon, .shop-preview-button .game-icon { width: 20px; height: 20px; }
+footer.site .game-icon { width: 16px; height: 16px; vertical-align: -3px; }
 .shop-balance {
   margin-inline-start: auto;
   white-space: nowrap;
@@ -3122,7 +3068,7 @@ body:has(.world-page) .duel-fab {
 }
 .game-alert-card { overflow-wrap: anywhere; }
 .shrine-outcomes { gap: 7px; margin: 0; padding: 0; list-style: none; }
-.lottery-nudge { align-items: center; text-align: center; gap: 10px; }
+.lottery-nudge { align-items: center; justify-items: center; text-align: center; gap: 10px; }
 .lottery-nudge > .game-icon { width: 50px; height: 50px; }
 .float-invites { display: contents; }
 .duel-fab { max-width: calc(100vw - 24px); bottom: calc(16px + var(--sab)); }

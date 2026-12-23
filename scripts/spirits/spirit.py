@@ -12,7 +12,7 @@ import numpy as np
 from numba import njit, prange
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
-from sculpt import Creature, CUT as CARVE, Glb, _linear, _vertex_normals, curve, field, mix, rgb, smooth, unit  # noqa: E402
+from sculpt import Creature, CUT as CARVE, Glb, _linear, _vertex_normals, curve, field, mix, rgb, right_way, smooth, unit  # noqa: E402
 
 # --- bones ------------------------------------------------------------------------------------------------------------
 BONES = {
@@ -34,7 +34,7 @@ class Part:
         self.name, self.bits = name, []
 
     def add(self, kind, V, T, color, skin, N=None, flow=None, ao=True):
-        V, T = np.asarray(V, float), np.asarray(T, int)
+        V, T = np.asarray(V, float), right_way(V, T)
         n = len(V)
         color = np.broadcast_to(np.asarray(color, float), (n, 3)).copy()
         N = _vertex_normals(V, T) if N is None else N
@@ -258,7 +258,7 @@ def on_skull(d, lift=0.0):
 
 
 def base():
-    p = Part('base-3')
+    p = Part('base-4')
     c = skull()
     ears(c)
     V, T, N = surface(c, .0115, 9000)
@@ -809,7 +809,7 @@ def crest(p, c, r, color, turn, bone):
 
 
 def outfit_haori():
-    p = Part('outfit-haori-3')
+    p = Part('outfit-haori-4')
     trunk(p, rgb('#efe2c8'), .012)
     collar(p, rgb('#fbf5e8'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#d9c49c'), .020, .031, wide=.112)
@@ -830,7 +830,7 @@ def outfit_haori():
 
 
 def outfit_happi():
-    p = Part('outfit-happi-3')
+    p = Part('outfit-happi-4')
     trunk(p, rgb('#f6efe2'), .010, v=(1.04, .11))
     collar(p, rgb('#fbf5e8'), .012, .026, wide=.105)
     trousers(p, '#3b3440', cuff='#2b2630')
@@ -849,7 +849,7 @@ def outfit_happi():
 
 
 def outfit_hakama():
-    p = Part('outfit-hakama-3')
+    p = Part('outfit-hakama-4')
     trunk(p, rgb('#f0e6d2'), .014, low=.895)
     collar(p, rgb('#ffffff'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#e6d6b8'), .020, .032, edge=rgb('#b0825c'))
@@ -860,7 +860,7 @@ def outfit_hakama():
 
 
 def robe(name, color, trim, inner, belt, cord, pattern, bow, lining, seed=0.0, scale=1.0, beltpattern=HEMP, big=1.0):
-    p = Part('outfit-' + name + '-3')
+    p = Part('outfit-' + name + '-4')
     trunk(p, rgb(color), .014, pattern=pattern, seed=seed, scale=scale)
     collar(p, rgb('#fffaf0'), .008, .026, wide=.094, v=1.07, stop=1)
     collar(p, rgb(inner), .029, .032, wide=.102)

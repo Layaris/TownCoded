@@ -148,6 +148,8 @@ export const RULES = {
      * far runs up to the other one: up to `lunge.far` tiles more, `lunge.windup` later.
      */
     flowMs: 70, lunge: { far: 1.9, windup: 70 },
+    /** A blow of the hands counts where who strikes saw the other one: this long ago. */
+    lagMs: 140,
     /** The guard goes up this long after a quick blow or a shot has gone off, without waiting for the hands to be free. */
     coverMs: 40,
     /** Duels only. Holding the aura fills the energy, standing still; a blow puts it out. `start`: energy at the first bell; `stray`: tiles walked that put it out. */
@@ -271,6 +273,8 @@ export const RULES = {
     near: 6, share: 0.7, crowd: 0.5,
     /** After a blow nothing else touches a player for this long. */
     safeMs: 650,
+    /** A big shot of a player bursts this far around where it lands. */
+    burst: 2.2,
     /** Out of health: friends have this long to stand near and lift them, at most `lifts` times; they get up with `back` health. */
     down: { ms: 20_000, reach: 1.7, liftMs: 4000, lifts: 2, back: 45 },
     /** Alone: the charm that brings back once. */
@@ -575,6 +579,8 @@ export const RULES = {
   guestbookShown: 12,
   /** "While you were away" looks back at most this many days. */
   awayMaxDays: 7,
+  /** Blocks of the ledger read at most to tell it: after more than these, only what is counted by the day is told. */
+  awayMaxBlocks: 4000,
   /** Days of economy history kept for the admins' health page. */
   economyHistoryDays: 120,
 

@@ -792,6 +792,17 @@ describe('agent flow', () => {
     expect(statuses.at(-1)).toBe(429);
   });
 
+  it('limits what one address reads without signing in, all pages together', async () => {
+    const ip = freshIp();
+    const get = (path: string) => req(path, { headers: { 'cf-connecting-ip': ip } });
+    const pages = ['/api/v1/islands', '/api/v1/clans', '/api/v1/market', '/api/v1/leaderboard'];
+    let slowed = 0;
+    for (let i = 0; i < 124; i++) if ((await get(pages[i % pages.length]!)).status === 429) slowed += 1;
+    expect(slowed).toBe(4);
+    // Somebody else, from another address, reads as before.
+    expect((await req('/api/v1/islands', { headers: { 'cf-connecting-ip': freshIp() } })).status).toBe(200);
+  });
+
   it('refuses prompt-injection names', async () => {
     const r = await req('/api/v1/agents', {
       method: 'POST',
@@ -926,9 +937,8 @@ describe('explorer and world', () => {
       const v0 = messages[0]!.data.version;
       const started = await req('/api/v1/signals', { method:'POST', headers, json:{status:'start'} });
       expect(started.status).toBe(200);
-      await runDurableObjectAlarm(env.WORLD.get(env.WORLD.idFromName('world')));
       await expect.poll(() => messages.some(m => m.type === 'snapshot' && m.data.version > v0 &&
-        m.data.agents.some(a => a.handle === handle && a.status === 'working'))).toBe(true);
+        m.data.agents.some(a => a.handle === handle && a.status === 'working')), { timeout: 5000 }).toBe(true);
     } finally {
       ws.close();
       await req('/api/v1/signals', { method:'POST', headers, json:{status:'end'} });

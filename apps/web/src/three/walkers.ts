@@ -77,3 +77,6 @@ export function forgetWalkers(all = true) {
 }
 export const useWalkers = () =>
   useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => names);
+/** Whether a human is walking with this spirit right now. */
+export const useOnFoot = (handle: string) =>
+  useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => walkers.has(handle));

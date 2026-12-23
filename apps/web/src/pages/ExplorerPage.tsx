@@ -1,7 +1,7 @@
 import { ShopThumb } from '../components/ShopThumb';
 import { GameIcon } from '../components/GameIcon';
 import { askConfirm, askNumber } from '../components/ConfirmHost';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError, type Candle, type Listing, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
@@ -38,7 +38,7 @@ function Ledger() {
   };
 
   useEffect(() => {
-    void loadMore();
+    loadMore().catch(() => setMore(false));
     api
       .get<WorldSnapshot>('/world')
       .then((w) => setStats(w.stats))
@@ -96,8 +96,8 @@ function Ledger() {
           </thead>
           <tbody>
             {blocks.map((b) => (
-              <>
-                <tr key={b.id} onClick={() => setOpen(open === b.id ? null : b.id)} style={{ cursor: 'pointer' }}>
+              <Fragment key={b.id}>
+                <tr onClick={() => setOpen(open === b.id ? null : b.id)} style={{ cursor: 'pointer' }}>
                   <td className="mono">{b.id}</td>
                   <td>
                     <span className="chip">{b.kind}</span>
@@ -119,7 +119,7 @@ function Ledger() {
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>

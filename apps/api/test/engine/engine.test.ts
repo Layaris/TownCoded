@@ -381,8 +381,8 @@ describe('work signals and earnings', () => {
       ['ghosty', 'claude'],
       ['ghosty', 'claude'],
       ['ghosty', 'claude'],
-      ['other', 'claude'],
       ['ghosty', 'claude'],
+      ['other', 'claude'],
     ]);
     const ki = ctx.engine.me(a.agent).wallet.ki;
     // One session by id.

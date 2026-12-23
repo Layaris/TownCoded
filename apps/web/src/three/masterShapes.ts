@@ -29,12 +29,12 @@ export function lock(points: V3[], wide: number, thick: number, out: V3, ink: (t
     const w = Math.pow(Math.sin(Math.PI * (0.10 + 0.90 * u)), 0.7) * (u > 0.999 ? 0 : 1), a = v * TAU;
     p.addScaledVector(side, Math.cos(a) * wide * w).addScaledVector(n, Math.sin(a) * thick * w);
     return [p.x, p.y, p.z];
-  }, (u, v) => tone.copy(ink(u)).multiplyScalar(0.90 + 0.10 * Math.cos(v * TAU * 4)), true);
+  }, (u, v) => tone.copy(ink(u)).multiplyScalar(0.90 + 0.10 * Math.cos(v * TAU * 4)));
 }
 /** A fluffy ball of silk threads. */
 const pompon = (at: V3, r: number, color: string): Part => ({
   geometry: sheet(18, 26, (u, v) => { const a = u * Math.PI, b = v * TAU, k = r * (1 + 0.10 * Math.sin(b * 13) * Math.sin(a * 11)); return [at[0] + Math.sin(a) * Math.cos(b) * k, at[1] + Math.cos(a) * k, at[2] + Math.sin(a) * Math.sin(b) * k]; },
-    (u, v) => new THREE.Color(color).multiplyScalar(0.86 + 0.16 * Math.sin(v * TAU * 13) * Math.sin(u * Math.PI * 11)), false),
+    (u, v) => new THREE.Color(color).multiplyScalar(0.86 + 0.16 * Math.sin(v * TAU * 13) * Math.sin(u * Math.PI * 11)), true),
   color: '#ffffff', roughness: 0.95, glow: color, shine: 0.10,
 });
 
@@ -164,7 +164,7 @@ function beam(from: V3, to: V3, w: number, h: number, bow = 0) {
     const f = (k: number) => Math.sign(k) * Math.pow(Math.abs(k), 0.32);
     p.copy(a).addScaledVector(d, u).addScaledVector(side, (f(Math.cos(b)) * w * end) / 2).addScaledVector(top, (f(Math.sin(b)) * h * end) / 2 + bow * (2 * u - 1) ** 2);
     return [p.x, p.y, p.z];
-  }, undefined, true);
+  });
 }
 
 function dojoParts(): Part[] {

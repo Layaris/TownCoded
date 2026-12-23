@@ -31,13 +31,12 @@ const PLACES = {
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'piazza/stall-v2': 'Bancarella della fiera', 'piazza/host-suzu-v2': 'Suzu, la coniglietta della fiera', 'piazza/host-ren-v2': 'Ren, la volpe della fiera', 'piazza/host-nami-v2': 'Nami, il gatto della fiera', 'piazza/host-kumo-v2': 'Kumo, l’orso della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/mast': 'Palo delle feste', 'piazza/festoon': 'Corda di lanterne delle feste', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp-v2': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish-v3': 'Cristallo dello spirito dell’albero',
+  'piazza/stall-v2': 'Bancarella della fiera', 'piazza/host-suzu-v2': 'Suzu, la coniglietta della fiera', 'piazza/host-ren-v2': 'Ren, la volpe della fiera', 'piazza/host-nami-v2': 'Nami, il gatto della fiera', 'piazza/host-kumo-v2': 'Kumo, l’orso della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/mast': 'Palo delle feste', 'piazza/festoon': 'Corda di lanterne delle feste', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp-v2': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish-v4': 'Cristallo dello spirito dell’albero',
   'ambiente/plaza_sakura-v5': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves-v3': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter-v3': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v4': 'Pino innevato', 'ambiente/snow_rowan-v3': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v4': 'Acero d’autunno', 'ambiente/home_islet-v5': 'Isolotto volante della casa',
   'ambiente/home_islet_stone-v5': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v4': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v5': 'Secondo anello di terra', 'ambiente/island_ring_3-v5': 'Terzo anello di terra', 'ambiente/ascension_crystal-v3': 'Cristallo dell’ascensione',
   'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
 };
-const EVENTS = { capsule_kiosk: 'Chiosco delle capsule', festival_garland: 'Festone della festa', wish_rack: 'Rastrelliera dei desideri', rain_cloud: 'Nuvola di pioggia', shooting_star: 'Stella cadente', sky_rainbow: 'Arcobaleno' };
 const GEAR = { 'fishing_rod-v2': 'Canna da pesca', 'tackle_box-v2': 'Cassetta da pesca', 'fishing_bucket-v2': 'Secchio dei pesci' };
 /** Same model under two names, or replaced and kept only for old pages. */
 const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_hall|great_torii|sky_pagoda|sky_bridge|paper_lanterns|shikigami)|ambiente\/(covered_market|order_board|shrine|construction_scaffold)|eventi\/(sky_ferry|wish_lantern|night_market_awning|traveler)|interni\/(tatami|washitsu-.*))(-|$)/;
@@ -111,7 +110,7 @@ export function buildList(game, root) {
   section('Luoghi ed edifici dell’isola', '', glb(PLACES));
   section('Botteghe dei mestieri', '', Object.keys(TRADES).map((t) => ({ it: WORKSHOP_NAMES[t].it, pics: [`glb:botteghe/${t}-v4`] })));
   section('Edifici del clan', '', Object.entries({ hall: 'Sala del clan', dojo: 'Dojo', onsen: 'Onsen del clan', pond: 'Stagno', koi: 'Koi dello stagno', court: 'Cortile', bell: 'Campana del clan', trophy: 'Trofeo del torneo' }).map(([p, it]) => ({ it, pics: [`clan:${p}`] })));
-  section('Eventi e cimitero', '', [...glb(EVENTS, 'eventi/'), { it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
+  section('Cimitero', '', [{ it: 'Lapide del cimitero', pics: ['vox:tomb:#9fb4c7'] }, { it: 'Recinto dei famigli', pics: ['vox:familiar-pen'] }]);
   for (const [theme, [title, pieces]] of Object.entries(RING)) {
     const place = { bamboo: ['giorno', 'notte-a-piedi'], snow: ['giorno', 'notte'], volcano: ['giorno', 'notte'], sea: ['giorno', 'notte'] }[theme];
     const file = { bamboo: 'bambu', snow: 'neve', volcano: 'vulcano', sea: 'mare' }[theme];
@@ -146,7 +145,7 @@ export function buildList(game, root) {
     ...glb(GEAR, 'attivita/'),
     ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}-v2.webp`, `tank:${f.id}`] })),
     ...SKY_FISH.map((f) => ({ it: f.name.it, note: 'pesca a piedi', pics: [`life:fish:${f.id}`] })),
-    ...glb({ 'bait_stall-v2': 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
+    ...glb({ 'bait_stall-v3': 'Banco delle esche', fishing_float: 'Galleggiante' }, 'attivita/'),
   ]);
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
   section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);

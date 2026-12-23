@@ -11,7 +11,7 @@ describe('pagodas that keep growing', () => {
       expect(plan).toHaveLength(tier - 1);
       expect(plan[0]!.y).toBe(0);
       for (let i = 1; i < plan.length; i++) expect(plan[i]!.y).toBeGreaterThan(plan[i - 1]!.y);
-      for (const { name } of plan) expect(existsSync(join(__dirname, '../public', graphicAsset(`catalogo/${name}`)!)), name).toBe(true);
+      for (const { name } of plan) expect(existsSync(join(__dirname, '../public', graphicAsset(`catalogo/${name}`)!.split('?')[0]!)), name).toBe(true);
     }
   });
 

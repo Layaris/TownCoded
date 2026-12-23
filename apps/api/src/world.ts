@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
-import { ReadTally } from './reads.js';
+import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
 import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
@@ -37,6 +37,11 @@ const MAX_SOCKETS_PER_IP = 8;
 const MAX_SOCKETS = 20_000;
 /** Chat sockets a human may hold (tabs, devices); a new one closes their oldest instead of being refused. */
 const MAX_CHAT_SOCKETS_PER_OWNER = 6;
+/** What anybody can read without signing in: so many a minute for each address (docs/BUDGET.md, rule 10). A new public read goes here. */
+const OPEN_READS = new Set([
+  'world', 'islands', 'profile', 'leaderboard', 'diary', 'treasury', 'graveyard', 'clans', 'clan', 'clanTourney', 'market', 'marketHistory', 'blocks', 'block',
+  'plotItems', 'interior', 'guestbookView', 'islandCup', 'online', 'games', 'usage',
+]);
 
 /**
  * The single authoritative world. Holds the game state in its SQLite storage,
@@ -300,6 +305,7 @@ export class World extends DurableObject<Env> {
 
   private async open(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    if (this.reads.share() >= SAVING.last) return new Response('The town rests until midnight UTC', { status: 503 });
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
     if (url.pathname.endsWith('/walk/live')) return this.openWalk(request);
@@ -629,7 +635,12 @@ export class World extends DurableObject<Env> {
       }
       if (this.pendingPush.size) await this.wake(Date.now() + BROADCAST_DELAY_MS);
     }
-    const dirty = this.pending.size ? [...this.pending] : [0];
+    this.tellViewers();
+  }
+
+  private tellViewers(): void {
+    if (!this.pending.size) return;
+    const dirty = [...this.pending];
     this.pending.clear();
     const all = dirty.includes(0);
     const islands = new Set<number>();
@@ -664,27 +675,53 @@ export class World extends DurableObject<Env> {
         }
       }
     }
+    // Who opens the site gets a fresh view anyway: with nobody watching there is nobody to tell.
     const dirty = this.engine.takeDirty();
-    if (!dirty.length && !this.pendingPush.size) return;
-    for (const d of dirty) this.pending.add(d);
-    await this.wake(Date.now() + BROADCAST_DELAY_MS);
+    if (dirty.length && this.ctx.getWebSockets().some((ws) => this.ctx.getTags(ws).some((t) => t.startsWith('i:')))) {
+      for (const d of dirty) this.pending.add(d);
+      // A timer and not the alarm: setting the alarm writes a row and ringing is a request, at every task of every AI.
+      this.telling ??= setTimeout(() => {
+        this.telling = null;
+        this.tellViewers();
+        this.reads.charge('alarm');
+      }, this.reads.share() > SAVING.spare ? 10 * BROADCAST_DELAY_MS : BROADCAST_DELAY_MS);
+    }
+    if (this.pendingPush.size) await this.wake(Date.now() + BROADCAST_DELAY_MS);
   }
+  private telling: ReturnType<typeof setTimeout> | null = null;
 
   // ---------------------------------------------------------------------------
   // RPC entry point used by the Worker.
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
+    this.asking = null;
     const r = await this.answer(op, cx, body);
     // Only actions that exist: the text of a refused request is not worth a name.
-    this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op);
+    this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op, 1, op === 'signal' ? null : this.asking);
     return r;
   }
+
+  /** Near the end of the daily allowance the town keeps what is left for what matters most (`SAVING` in reads.ts). */
+  private spared(op: string, cx: CallContext): boolean {
+    if (op === 'signal' || op === 'usage' || op === 'session' || op.startsWith('admin')) return true;
+    let share = 0;
+    try {
+      share = this.reads.share();
+    } catch {
+      // The allowance is really over: the action itself will say so.
+    }
+    return share < SAVING.spare || (share < SAVING.last && (cx.session != null || cx.token != null));
+  }
+
+  /** The AI that is asking, when it is one. */
+  private asking: number | null = null;
 
   private async answer(op: string, cx: CallContext, body: Record<string, unknown>): Promise<CallResult> {
     this.workload.calls++;
     if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
+    if (!this.spared(op, cx)) return { status: 503, body: { ...RESTING, limit: 'saving' } };
     try {
       if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
       if (op === 'keyShow') return { status: 200, body: await this.showKey(cx, body.id) };
@@ -781,7 +818,12 @@ export class World extends DurableObject<Env> {
   private agent(cx: CallContext, limit = true) {
     const a = cx.token ? this.engine.agentByToken(cx.token) : null;
     if (!a) throw new GameError(401, 'bad_token', 'Missing or invalid token. Use Authorization: Bearer tc_live_...');
-    if (limit) this.limit(`agent:${a.id}`, 60, 60_000);
+    if (limit) {
+      this.limit(`agent:${a.id}`, 60, 60_000);
+      this.asking = a.id;
+      if (this.reads.greedy(a.id))
+        throw new GameError(429, 'enough_today', 'You already looked around a lot today and the town is busy: come back after 00:00 UTC. Your work is still counted and paid.');
+    }
     // Keys from before the encrypted copies existed get theirs the first time their AI calls.
     if (a.unsealed && a.owner_id != null) this.ctx.waitUntil(this.keepKey(cx.token!));
     return a;
@@ -790,7 +832,8 @@ export class World extends DurableObject<Env> {
   private owner(cx: CallContext): number {
     const o = this.engine.ownerBySession(cx.session);
     if (o == null) throw new GameError(401, 'no_session', 'Not signed in.');
-    this.limit(`owner:${o}`, 60, 60_000);
+    // A page of a spirit asks nine things, a cast or a purchase four: who plays fast must not find the door shut.
+    this.limit(`owner:${o}`, 120, 60_000);
     return o;
   }
 
@@ -816,10 +859,10 @@ export class World extends DurableObject<Env> {
     const e = this.engine;
     const ok = (body: unknown, status = 200): CallResult => ({ status, body });
     const ip = cx.ip ?? 'local';
+    if (OPEN_READS.has(op)) this.limit(`read:${ip}`, 120, 60_000);
     switch (op) {
       // --- public reads
       case 'world':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(this.snapshot(b.island).data);
       case 'islands':
         return ok({ islands: e.islands() });
@@ -829,18 +872,15 @@ export class World extends DurableObject<Env> {
       case 'profile':
         return ok(e.profile(b.handle));
       case 'leaderboard': {
-        // Sorting every spirit is the priciest read; one result every 15 s keeps it close to the live residents list.
-        if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
+        // Sorting every spirit is the priciest read; one result a minute keeps it close to the live residents list.
+        if (!this.boardCache || Date.now() - this.boardCache.at > 60_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
       case 'diary':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.diaryOf(b.island));
       case 'treasury':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.treasury(b.island));
       case 'graveyard':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.graveyard(b.spirit));
       case 'clans':
         return ok(e.clans());
@@ -940,8 +980,10 @@ export class World extends DurableObject<Env> {
         return ok(e.visit(this.agent(cx), b.to));
       case 'follow':
         return ok(e.follow(this.owner(cx), b.handle, b.on !== false));
-      case 'notices':
-        return ok({ ...e.notices(this.owner(cx)), ...(Date.now() - (this.pushTests.get(this.owner(cx)) ?? 0) < 60_000 && { test: true }) });
+      case 'notices': {
+        const o = this.owner(cx);
+        return ok({ ...e.notices(o), ...(Date.now() - (this.pushTests.get(o) ?? 0) < 60_000 && { test: true }) });
+      }
       case 'gameAlerts':
         return ok(e.gameAlerts(this.owner(cx)));
       case 'noticesRead':
@@ -949,9 +991,11 @@ export class World extends DurableObject<Env> {
         return ok({ ok: true });
       case 'stats':
         return ok(e.stats(this.owner(cx), b.handle));
-      case 'appealFlag':
-        this.limit(`appeal:${this.owner(cx)}`, 5, 3_600_000);
-        return ok(e.appealFlag(this.owner(cx), b.handle));
+      case 'appealFlag': {
+        const o = this.owner(cx);
+        this.limit(`appeal:${o}`, 5, 3_600_000);
+        return ok(e.appealFlag(o, b.handle));
+      }
       case 'pushAdd':
         e.addPush(this.owner(cx), b.endpoint);
         return ok({ ok: true });
@@ -983,7 +1027,6 @@ export class World extends DurableObject<Env> {
         throw new GameError(400, 'bad_action', 'Unknown clan action.');
       }
       case 'clanTourney':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.clanTourney());
       case 'clanMine':
         return ok(e.clanMine(this.agent(cx)));
@@ -1034,7 +1077,6 @@ export class World extends DurableObject<Env> {
       case 'agentAway':
         return ok(e.awaySummary(this.agent(cx), b.since));
       case 'guestbookView':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.guestbook(b.handle));
       case 'islandCup':
         return ok({ cup: e.islandCupView(), prize: RULES.islandCupPrize });
@@ -1123,8 +1165,10 @@ export class World extends DurableObject<Env> {
       // The human trades and decorates from the website, through their own spirit (same rules as its AI).
       case 'sessionGuide':
         return ok(e.guideView(this.owner(cx)));
-      case 'sessionActivities':
-        return ok({ ...e.activities(e.ownedAgentRow(this.owner(cx), b.handle)), path: e.pathView(this.owner(cx)) });
+      case 'sessionActivities': {
+        const o = this.owner(cx);
+        return ok({ ...e.activities(e.ownedAgentRow(o, b.handle)), path: e.pathView(o) });
+      }
       case 'interior':
         return ok(e.interior(b.handle));
       case 'sessionForge':
@@ -1145,7 +1189,6 @@ export class World extends DurableObject<Env> {
       case 'agentQuests':
         return ok(e.questsOf(this.agent(cx)));
       case 'games':
-        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.gamesView(null));
       case 'agentGames':
         return ok(e.gamesView(this.agent(cx)));
@@ -1549,6 +1592,8 @@ export class World extends DurableObject<Env> {
     let key: string | null = null;
     let bytes = 0;
     let error: string | undefined;
+    this.engine.startBackup();
+    await this.ctx.storage.sync();
     try {
       bookmark = await this.ctx.storage.getCurrentBookmark();
     } catch (err) {

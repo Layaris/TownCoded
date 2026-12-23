@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { RULES, type GameEvent, type GameMessage, type GameView, type GhostMessage, type Shape, type SplatMessage, type TossMessage } from '@towncoded/shared';
 import { acts, gesture, hearBlow, isFighting, myFight, seats, setHill, steered, taken, type Bout } from './fights';
-import { hillRise } from './isleShapes';
+import { hillRise } from './hill';
 
 /**
  * The games on foot (tag, hide and seek, king of the hill, the ghost) as this page hears them, and what flies through the
@@ -37,7 +37,6 @@ export function useGame(): Play | null {
   useSyncExternalStore(watch, () => version);
   return play;
 }
-export const theGame = () => play;
 
 const active = (g: GameView) => g.phase === 'ready' || g.phase === 'hide' || g.phase === 'go';
 /** The game this page's spirit is playing right now, and its place in it. */
@@ -47,6 +46,8 @@ export function myGame(): (Play & { me: number }) | null {
   const me = play.g.who.findIndex((p) => p.handle === who && !p.out);
   return me < 0 ? null : { ...play, me };
 }
+/** Whether this spirit is in the game that is being played here. */
+export const inGame = (handle: string) => !!play && active(play.g) && play.g.who.some((p) => p.handle === handle && !p.out);
 /** Who has it, who seeks, who looks like a lantern: read by each spirit, that draws itself again only when it changes. */
 function roleOf(handle: string): string {
   const g = play?.g;

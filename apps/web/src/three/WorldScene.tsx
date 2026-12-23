@@ -52,6 +52,7 @@ import { AbyssGate } from './AbyssGate';
 import { Master } from './Master';
 import { TownLights } from './TownLights';
 import { hasAbyss, hasMaster } from './walkGround';
+import { Release } from './Release';
 
 export type IslandView = 'panorama' | 'houses';
 
@@ -203,6 +204,7 @@ export function WorldScene(props: SceneProps) {
         frameloop="never"
         onPointerMissed={() => props.onSelect?.(null)}
       >
+        <Release />
         <FramePace paused={!!props.paused || hidden || !!stillFlight} smooth={props.quality === 'high'} lightweight={lightweight} shadows={!lite}
           busy={!!(props.walk || props.watch || props.skyView)} stir={`${props.selected}|${props.framing?.view}|${props.landmark?.x}:${props.landmark?.z}`} />
         <FarDetail />

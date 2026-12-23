@@ -27,7 +27,7 @@ export const heavy = (b: Blow) => b === 'strike' || b === 'special' || b === 'bl
 export type BlowEvent =
   | { k: 'move'; who: number; m: Exclude<FightMove, 'leave' | 'skill' | 'art'>; /** Place in the chain of quick blows (0-2), how full the charge was (0-1), or in how many seconds the special lands. */ n?: number; /** A quick blow from afar: it runs up first. */ rush?: true }
   /** A blow reached `who`. `push` is x, z, up; `stun` how long the hands are not theirs. */
-  | { k: 'hit'; who: number; by: number; blow: Blow; how: 'hit' | 'block' | 'parry' | 'dodge'; damage: number; push: [number, number, number]; stun: number; /** The shot that did it. */ shot?: number }
+  | { k: 'hit'; who: number; by: number; blow: Blow; how: 'hit' | 'block' | 'parry' | 'dodge'; damage: number; push: [number, number, number]; stun: number; /** The shot that did it. */ shot?: number; /** The shot goes on: it can reach others behind. */ on?: true }
   | { k: 'miss'; who: number; blow: Blow }
   /** A shot in the air, from here and that way. The same `id` again: a perfect guard has sent it back. */
   | { k: 'shot'; id: number; who: number; blow: Shot; x: number; z: number; dx: number; dz: number; speed: number }
@@ -107,6 +107,8 @@ export function believable(p: Foot, at: StrollStep, now: number, pace = 1): bool
 }
 
 export interface Fighter extends FighterInfo, Foot {
+  /** Lives on the server, like the masters: it sees the others where they are, not a moment late. */
+  sharp?: true;
   hp: number;
   ki: number;
   /** The class, and if the others know it. */
@@ -183,6 +185,8 @@ interface Flying {
   at: number;
   /** Who slid past it. */
   past: Set<number>;
+  /** Who it has already struck, when it goes on. */
+  struck?: Set<number>;
 }
 export interface CombatDoors {
   /** Blows count now. */
@@ -206,6 +210,15 @@ export interface CombatDoors {
   most?(who: number): number;
   /** Can this blow get there (someone in the air)? */
   reach?(who: number, other: number, blow: Blow): boolean;
+  /**
+   * Quick blows, shots and seals of `who` take more than one: is `other` struck too, when it is not the nearest?
+   * Nobody, when not given: in the duels and on the hill they stop at the first.
+   */
+  many?(who: number, other: number): boolean;
+  /** A small shot of `who` that struck `other` goes on behind it. */
+  pierces?(who: number, other: number): boolean;
+  /** How far a big shot bursts from where it lands, for the others of `many`. */
+  burst?: number;
   /** What a blow that landed really does: the damage, and whether it was stopped by armour. */
   weigh?(who: number, by: number, blow: Blow, damage: number, now: number): { damage: number; stopped?: boolean; /** Another push than the one of the rules. */ push?: number };
 }
@@ -277,8 +290,31 @@ export class Combat {
     this.casts = this.casts.filter((c) => c.who !== who);
     this.who[who]!.mirror = 0;
   }
+  /** The last few steps of each one, the newest at the end. */
+  private readonly trails = new Map<Fighter, { x: number; z: number; at: number }[]>();
+  /**
+   * How far the other one is for a blow given with the hands. Who strikes sees it where it was a moment ago, because its steps
+   * take time to get there: if a fist reached it `lagMs` ago it counts, or blows seen landing would go through the air. Not
+   * when it was sent somewhere else in the meantime, by a push or by an ability.
+   */
+  private arm(a: Fighter, v: Fighter, now: number): number {
+    const far = Math.hypot(v.x - a.x, v.z - a.z), then = now - RULES.fight.lagMs;
+    const steps = this.trails.get(v), end = steps?.at(-1);
+    if (a.sharp || !steps || !end || end.x !== v.x || end.z !== v.z || (v.shove && v.shove.at > then) || now - v.dodged < RULES.fight.dodgeMs + RULES.fight.lagMs) return far;
+    let i = steps.length - 1;
+    while (i > 0 && steps[i]!.at > then) i--;
+    const p = steps[i]!, q = steps[i + 1];
+    if (now - p.at > 400) return far;
+    const k = q && q.at > p.at ? Math.max(0, Math.min(1, (then - p.at) / (q.at - p.at))) : 0;
+    return Math.min(far, Math.hypot(p.x + (q ? (q.x - p.x) * k : 0) - a.x, p.z + (q ? (q.z - p.z) * k : 0) - a.z));
+  }
+
   /** A believed step: how far a push has really carried, and an aura burns only standing still. */
   moved(p: Fighter, now: number) {
+    const steps = this.trails.get(p) ?? [];
+    this.trails.set(p, steps);
+    steps.push({ x: p.x, z: p.z, at: now });
+    if (steps.length > 6) steps.shift();
     if (p.lit != null && Math.hypot(p.x - p.litX, p.z - p.litZ) > RULES.fight.aura.stray) this.press(this.who.indexOf(p), 'relax', now);
     if (p.shove) p.shove.best = Math.max(p.shove.best, (p.x - p.shove.x) * p.shove.dx + (p.z - p.shove.z) * p.shove.dz);
   }
@@ -489,10 +525,13 @@ export class Combat {
       const inside = (p: Fighter, r: number) => Math.hypot(p.x - o.x, p.z - o.z) <= r && p.y < 0.6 && p.y > -1;
       if (now >= o.until) this.unzone(o, false, now);
       else if (o.kind === 'seal' && now - o.from >= S.seal.armMs) {
-        const i = this.who.findIndex((p, k) => this.foe(o.who, k) && this.doors.reach?.(o.who, k, 'seal') !== false && inside(p, S.seal.r) && now - p.dodged >= RULES.fight.dodgeMs);
-        if (i < 0) continue;
+        const on = this.who.flatMap((p, k) => (this.foe(o.who, k) && this.doors.reach?.(o.who, k, 'seal') !== false && inside(p, S.seal.r) && now - p.dodged >= RULES.fight.dodgeMs ? [k] : []));
+        if (!on.length) continue;
         this.unzone(o, true, now);
-        this.land1(o.who, i, 'seal', 1, now);
+        for (const i of on.filter((i, n) => !n || this.doors.many?.(o.who, i))) {
+          this.land1(o.who, i, 'seal', 1, now);
+          if (!this.doors.on()) return;
+        }
       } else if (o.kind === 'circle' && now - o.told >= S.circle.everyMs) {
         o.told = now;
         this.who.forEach((p, k) => {
@@ -555,7 +594,7 @@ export class Combat {
 
   /** A shot leaves the hand, straight at the nearest one. */
   private throwShot(who: number, blow: Shot, now: number, turn = 0) {
-    const a = this.who[who]!, b = RULES.fight[blow];
+    const a = this.who[who]!;
     const to = this.who.filter((_, i) => this.foe(who, i)).sort((x, y) => Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z))[0];
     if (!to) return;
     this.shoot(who, blow, to, now, 1, turn);
@@ -589,7 +628,7 @@ export class Combat {
         const dt = Math.min(time, 0.02);
         time -= dt;
         const b = f[s.blow];
-        const v = this.who.map((p, i) => ({ p, i, far: Math.hypot(p.x - s.x, p.z - s.z) })).filter(({ i }) => this.foe(s.who, i)).sort((x, y) => x.far - y.far)[0];
+        const v = this.who.map((p, i) => ({ p, i, far: Math.hypot(p.x - s.x, p.z - s.z) })).filter(({ i }) => this.foe(s.who, i) && !(s.struck?.has(i))).sort((x, y) => x.far - y.far)[0];
         if (v && !this.veiled(v.p)) [s.dx, s.dz] = bend(s, v.p, b.turn * dt);
         s.x += s.dx * s.speed * dt;
         s.z += s.dz * s.speed * dt;
@@ -619,8 +658,25 @@ export class Combat {
       this.land1(s.who, who, s.blow, 1, now, s);
       Object.assign(s, { who, dx: -s.dx, dz: -s.dz, speed: s.speed * f.backSpeed, left: f[s.blow].reach, past: new Set() });
       return this.sayShot(s, now);
-    } else this.shots = this.shots.filter((o) => o !== s);
-    this.land1(s.who, who, s.blow, 1, now, s);
+    } else {
+      // Through the small ones, one after the other; what stops it (armour, somebody big) stops it for good.
+      if (s.blow !== 'blast' && this.doors.pierces?.(s.who, who)) {
+        (s.struck ??= new Set()).add(who);
+        if (this.land1(s.who, who, s.blow, 1, now, s, undefined, undefined, true) !== 'hit') this.shots = this.shots.filter((o) => o !== s);
+        return;
+      }
+      this.shots = this.shots.filter((o) => o !== s);
+    }
+    const at = { x: v.x, z: v.z };
+    const how = this.land1(s.who, who, s.blow, 1, now, s);
+    if (s.blow !== 'blast' || !this.doors.burst || how === 'dodge') return;
+    // The big one bursts: whoever stands close is thrown away from there.
+    for (const [i, o] of this.who.entries()) {
+      const far = Math.hypot(o.x - at.x, o.z - at.z);
+      if (!this.doors.on()) return;
+      if (i === who || !this.foe(s.who, i) || !this.doors.many?.(s.who, i) || far > this.doors.burst || o.y >= f.blast.top || o.y <= -1) continue;
+      this.land1(s.who, i, s.blow, 1, now, s, far > 0.05 ? { x: (o.x - at.x) / far, z: (o.z - at.z) / far } : undefined);
+    }
   }
 
   private resolve({ who, blow, power, more }: Pending, now: number) {
@@ -630,13 +686,13 @@ export class Combat {
     const a = this.who[who]!;
     const reach = blow === 'special' && !this.doors.ranged ? RULES.fight.special.near : RULES.fight[blow].reach;
     const near = this.who
-      .map((v, i) => ({ v, i, far: Math.hypot(v.x - a.x, v.z - a.z) }))
+      .map((v, i) => ({ v, i, far: blow === 'fast' || blow === 'third' || blow === 'strike' ? this.arm(a, v, now) : Math.hypot(v.x - a.x, v.z - a.z) }))
       .filter(({ v, i, far }) => this.foe(who, i) && (this.doors.reach?.(who, i, blow) ?? true) && far <= reach + more && (blow === 'quake' ? v.y <= f.quake.top : blow === 'special' || Math.abs(v.y - a.y) <= 1.7))
       .sort((x, y) => x.far - y.far);
     if (!near.length) return this.doors.say(now, { k: 'miss', who, blow });
-    // Quick blows reach the nearest one; the big ones everybody around.
+    // Quick blows reach the nearest one (in the pagoda also the others within the arm, without the run); the big ones everybody around.
     // The super move flies to the nearest from afar: of the others, only those really around.
-    const hit = blow === 'fast' || blow === 'third' ? near.slice(0, 1) : blow === 'special' ? near.filter((n, k) => !k || n.far <= f.special.near) : near;
+    const hit = blow === 'fast' || blow === 'third' ? near.filter((n, k) => !k || (n.far <= reach && this.doors.many?.(who, n.i))) : blow === 'special' ? near.filter((n, k) => !k || n.far <= f.special.near) : near;
     for (const { i } of hit) {
       // The blow before may have taken this one away too.
       if (this.doors.plays?.(i) === false) continue;
@@ -650,7 +706,7 @@ export class Combat {
     return this.land1(who, side, blow, 1, now, undefined, undefined, b);
   }
 
-  private land1(who: number, side: number, blow: Blow, power: number, now: number, shot?: Flying, way?: { x: number; z: number }, own?: Harm): 'hit' | 'block' | 'parry' | 'dodge' {
+  private land1(who: number, side: number, blow: Blow, power: number, now: number, shot?: Flying, way?: { x: number; z: number }, own?: Harm, on = false): 'hit' | 'block' | 'parry' | 'dodge' {
     const f = RULES.fight;
     // Gone in the meantime: one blow can bring down several, or come back from a mirror to somebody who has already left.
     if (this.doors.plays?.(side) === false) return 'dodge';
@@ -675,7 +731,7 @@ export class Combat {
         v.swift = now + stun + 900;
         v.shove = { at: now, x: v.x, z: v.z, dx: dir.x, dz: dir.z, far: pushReach(push, stun), best: 0 };
       }
-      this.doors.say(now, { k: 'hit', who: side, by: who, blow, how, damage: Math.round(dealt), push: [round(dir.x * push), round(dir.z * push), lift], stun, ...(shot ? { shot: shot.id } : {}) });
+      this.doors.say(now, { k: 'hit', who: side, by: who, blow, how, damage: Math.round(dealt), push: [round(dir.x * push), round(dir.z * push), lift], stun, ...(shot ? { shot: shot.id } : {}), ...(on && how === 'hit' ? { on: true as const } : {}) });
       if (v.hp <= 0) this.doors.ko?.(side, who, now);
       return how;
     };

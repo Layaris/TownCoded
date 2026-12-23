@@ -20,17 +20,15 @@ export abstract class EnginePath extends EngineGame {
   private pathState(ownerId: number, season: number) {
     const { from, to } = seasonSpan(season);
     const first = dayKey(from, this.tz), end = dayKey(to, this.tz);
-    const r = this.get<{ days: number; today: number | null; taken: number | null; own: string | null }>(
+    const r = this.get<{ days: number; today: number | null; taken: number | null }>(
       `SELECT COUNT(*) AS days, MAX(day = ?) AS today,
-              (SELECT taken FROM path_steps WHERE owner_id = ? AND season = ?) AS taken,
-              (SELECT GROUP_CONCAT(DISTINCT item) FROM inventory
-                WHERE item LIKE 'path_%' AND agent_id IN (SELECT id FROM agents WHERE owner_id = ?)) AS own
+              (SELECT taken FROM path_steps WHERE owner_id = ? AND season = ?) AS taken
          FROM (SELECT d.day FROM agents a JOIN daily d ON d.agent_id = a.id
                 WHERE a.owner_id = ? AND d.day >= ? AND d.day < ? AND (d.minutes > 0 OR d.tasks > 0)
                UNION SELECT day FROM path_days WHERE owner_id = ? AND day >= ? AND day < ?)`,
-      dayKey(this.now(), this.tz), ownerId, season, ownerId, ownerId, first, end, ownerId, first, end,
+      dayKey(this.now(), this.tz), ownerId, season, ownerId, first, end, ownerId, first, end,
     )!;
-    return { days: Number(r.days), today: Number(r.today ?? 0) === 1, taken: Number(r.taken ?? 0), own: new Set([...(r.own?.split(',') ?? []), ...this.things(ownerId).map((i) => i.item)]) };
+    return { days: Number(r.days), today: Number(r.today ?? 0) === 1, taken: Number(r.taken ?? 0), own: new Set([...this.all<{ id: number }>(`SELECT id FROM agents WHERE owner_id = ?`, ownerId).flatMap((a) => this.worn(a.id)), ...this.things(ownerId).map((i) => i.item)]) };
   }
 
   pathView(ownerId: number, season = seasonAt(this.now())): PathView {
@@ -142,7 +140,7 @@ export abstract class EnginePath extends EngineGame {
       this.setMeta('path_cursor', 0);
       this.setMeta('path_closed', season);
       const old = dayKey(seasonSpan(season).from, this.tz);
-      this.run(`DELETE FROM path_days WHERE day < ?`, old);
+      this.run(`/* whole: once a season */ DELETE FROM path_days WHERE day < ?`, old);
     });
   }
 }

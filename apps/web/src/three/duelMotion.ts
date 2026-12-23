@@ -1,6 +1,6 @@
 import { GRAVITY, RULES, gripAfter, rebound, skidOf } from '@towncoded/shared';
 import { clock } from './fights';
-import { RADIUS, touch, type Solid } from './solids';
+import { RADIUS, touch, type Solid } from './touch';
 import type { Walk } from './walkers';
 
 /**

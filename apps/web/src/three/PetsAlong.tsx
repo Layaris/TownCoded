@@ -10,7 +10,7 @@ import { sign } from './TogetherFx';
 import { carriedBy, carrierOf } from './together';
 import { petParts } from './models';
 import type { PetAct } from './petMotion';
-import { myGame } from './playground';
+import { inGame } from './playground';
 import { onShore, onShoreNews } from './shore';
 import { touch } from './solids';
 import { landUnder, solidsOf, turn, type Solid } from './walkGround';
@@ -74,8 +74,8 @@ function Along({ handle, mine, along, solids, land, light }: { handle: string; m
     const w = walkers.get(handle);
     const g = group.current;
     if (!g) return;
-    // Not in the way of the games, nor of who is up on somebody's shoulders.
-    g.visible = !!w && !(mine && myGame()) && !carrierOf(handle);
+    // Not in the way of the games (beside a false lantern it would say who is hidden there), nor of who is up on somebody's shoulders.
+    g.visible = !!w && !inGame(handle) && !carrierOf(handle);
     if (!w) return;
     const now = seconds();
     const b = (body.current ??= { x: w.x - Math.sin(w.yaw) * HEEL, z: w.z - Math.cos(w.yaw) * HEEL, yaw: w.yaw, speed: 0, side: 1, up: flies ? 0.85 : 0 });

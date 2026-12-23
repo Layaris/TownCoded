@@ -221,6 +221,8 @@ export function leafAtlas(): THREE.Texture {
 
 /** Seconds of the wind in the leaves: moved by `TownLights`, still in portraits. */
 export const leafClock = { value: 0 };
+/** On foot: how far from the camera leaves step aside in the middle of the view, so a crown never hides who one is looking at. */
+export const leafAside = { value: 0 };
 
 /**
  * Leaves of a material that reads the picture through `alphaMap`: the wind bends them, the spray gives light and shade.
@@ -230,6 +232,7 @@ export const leafClock = { value: 0 };
 export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, cloud: number) {
   shader.uniforms.leafClock = leafClock;
   shader.uniforms.leafCloud = { value: cloud };
+  shader.uniforms.leafAside = leafAside;
   shader.vertexShader = 'uniform float leafClock, leafCloud;\n' + shader.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex
     .replaceAll('directionalLightShadow.shadowNormalBias', `( directionalLightShadow.shadowNormalBias + leafCloud * ${IS_LEAF} )`)).replace('#include <begin_vertex>', `#include <begin_vertex>
     {
@@ -238,7 +241,7 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
       float shiver = sin(leafClock * 3.1 + at.x * 5.3 + at.y * 4.1) + sin(leafClock * 2.3 + at.z * 6.1);
       transformed += ${IS_LEAF} * (vec3(.030, -.010, .018) * gust * gust + vec3(.006, .009, .006) * shiver);
     }`);
-  shader.fragmentShader = shader.fragmentShader
+  shader.fragmentShader = 'uniform float leafAside;\n' + shader.fragmentShader
     .replace('#include <alphamap_fragment>', `
       vec3 spray = texture2D(alphaMap, vAlphaMapUv).rgb;
       // Far away the gaps close instead of the leaves going thin.
@@ -250,6 +253,15 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
       // Only leaves have two faces.
       if (!gl_FrontFacing && leafHere < .5) discard;
       diffuseColor.a *= mix(1., smoothstep(.10, .34, abs(dot(square, normalize(vViewPosition)))), leafHere);
+      // Leaves right in front of the eyes go thin and vanish: further away only in the middle of the view.
+      // Boughs and the dark heart of a crown go a little before them: a crown without its leaves is a big ball in front of the eyes.
+      if (leafAside > 0.) {
+        float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), middle = 1. - smoothstep(.24, .52, off), away = length(vViewPosition);
+        float aside = mix(min(leafAside, 2.4), leafAside, middle);
+        diffuseColor.a *= mix(1., smoothstep(aside * .72, aside, away), leafHere);
+        float bough = aside + .6;
+        if (leafHere < .5 && smoothstep(bough * .78, bough, away) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
+      }
       spray.rb /= max(spray.g, .25);
       diffuseColor.rgb *= .34 + 1.02 * spray.r;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.92, .30, .46), min(1., spray.b));`)

@@ -32,7 +32,9 @@ export function IsleCall() {
   useEffect(() => {
     const hear = (e: Event) => {
       const m = (e as CustomEvent<Call>).detail;
-      setCall({ ...m, until: performance.now() + (m.g.kind === 'ghost' ? CALL_MS : m.g.left) });
+      const ms = m.g.kind === 'ghost' ? CALL_MS : m.g.left;
+      setCall({ ...m, until: performance.now() + ms });
+      setLeft(Math.ceil(ms / 1000));
       setError('');
       sound('mission');
     };

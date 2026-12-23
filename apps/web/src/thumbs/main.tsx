@@ -2,9 +2,7 @@
 // background so `scripts/shop-thumbs.mjs` can save it as the static preview shown in the shop.
 import { StrictMode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { enableMeshopt } from '../three/gltf';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DEFAULT_LOOK, ITEM_BY_ID, type AgentView, type MountKind, type MountStage, type PlotView, type Shape } from '@towncoded/shared';
 import { Mount, isMount, type MountHandle } from '../three/Mount';
@@ -39,6 +37,8 @@ declare global {
     fitThumb?: () => void;
     /** Something is drawn and nothing has been loading for a while. */
     thumbReady?: () => boolean;
+    /** Paints in magenta the inside of what should be closed: a triangle turned the wrong way is a hole in the game. */
+    showHoles?: () => void;
   }
 }
 
@@ -50,11 +50,6 @@ function spirit(): AgentView {
     accessory: slot === 'accessory' ? id : null, aura: slot === 'aura' ? id : null, trail: slot === 'trail' ? id : null, status: 'home', since: 0, island: null, plot: null, ownerTag: null, emote: null, emoteUntil: 0,
     glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [],
   };
-}
-
-function Model({ url }: { url: string }) {
-  const gltf = useLoader(GLTFLoader, url, enableMeshopt);
-  return <primitive object={gltf.scene} />;
 }
 
 /** A mount standing still, half turned. */
@@ -185,6 +180,23 @@ function Framing({ target }: { target: React.RefObject<THREE.Group | null> }) {
       let meshes = 0;
       target.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++));
       return meshes > 0 && !loading && performance.now() - quiet > 600;
+    };
+    window.showHoles = () => {
+      target.current?.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!(m instanceof THREE.MeshStandardMaterial) || m.side !== THREE.FrontSide || m.transparent) return;
+        const paint = m.onBeforeCompile, key = m.customProgramCacheKey();
+        m.side = THREE.DoubleSide;
+        m.onBeforeCompile = (shader, gl) => {
+          paint.call(m, shader, gl);
+          // Cloth and petals are two sheets back to back: the inside of one lies on the face of the other, and is not a hole.
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform mat4 projectionMatrix;\nvoid main() {').replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  gl_FragDepth = gl_FragCoord.z;
+  if (!gl_FrontFacing) { vec4 far = projectionMatrix * vec4(-vViewPosition * 1.012, 1.); gl_FragDepth = far.z / far.w * .5 + .5; gl_FragColor = vec4(1., 0., 1., 1.); }`);
+        };
+        m.customProgramCacheKey = () => `${key} holes`;
+        m.needsUpdate = true;
+      });
     };
     window.fitThumb = () => {
       const g = target.current;

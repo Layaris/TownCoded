@@ -1,4 +1,6 @@
-import { detour, AbyssRun, GRAVITY, HEROES, JUMP, RULES, abyssLand, inShape, startOfFloor, type AbyssEvent, type FightClass, type Pal, type ZoneShape } from '@towncoded/shared';
+import {
+  detour, AbyssRun, GRAVITY, HEROES, JUMP, abyssLand, inShape, startOfFloor, type AbyssEvent, type FightClass, type Pal, type ZoneShape,
+} from '@towncoded/shared';
 
 /** Players made of numbers, to measure the pagoda: they see a danger after `react` ms, miss some, and strike when they can. */
 export interface Skill {

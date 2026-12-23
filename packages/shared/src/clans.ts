@@ -28,7 +28,6 @@ export const CLAN_BUILDING_ICON: Record<ClanBuilding, string> = { dojo: '🥋', 
 
 /** Roles the leader can give: the vice answers join requests, the treasurer picks the hall buildings with the leader. */
 export const CLAN_ROLES = ['vice', 'treasurer'] as const;
-export type ClanRole = (typeof CLAN_ROLES)[number];
 
 /**
  * Clan missions: shared goals with a progress bar. `kind` is what counts: minutes worked, fish caught, garden

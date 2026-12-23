@@ -66,6 +66,8 @@
 .walk-hud { touch-action:none; overscroll-behavior:none; }
 .walk-hud i { font-style:normal; }
 .walk-short { display:none; }
+/* A small window on a computer: the short names, on one line. */
+@media (max-width:900px) { .walk-hud header .walk-long { display:none; } .walk-hud header .walk-short { display:inline; } .walk-hud header button { white-space:nowrap; } }
 .walk-hud header [aria-pressed=true] { color:#173541; background:linear-gradient(#ffd98c,var(--gold-hi)); border-color:#fff6dd; box-shadow:inset 0 2px 4px #a8712b73,0 1px 0 var(--gold-lip),0 0 0 3px #ffdb9338; translate:0 2px; }
 .walk-thumb, .walk-hud .walk-jump { display:none; }
 .walk-stick { width:116px; height:116px; border-radius:50%; background:#102f3f8c; border:2px solid #ffda9975; display:grid; place-items:center; }
@@ -136,7 +138,7 @@
   .walk-hud header button { padding-inline:12px; }
   .walk-hud header button:has(.walk-ico) { min-width:46px; padding-inline:8px; }
   .walk-hud header .walk-ico { font-size:26px; }
-  .walk-door { bottom:calc(var(--b) + 172px); }
+  .walk-hud .walk-door { bottom:calc(var(--b) + 172px); width:max-content; max-width:min(236px,92vw); padding-inline:14px; }
   /* Words go to the top: the hands are at the bottom. */
   .walk-hud :is(.walk-hint,.tour-card) { top:calc(max(12px,env(safe-area-inset-top)) + 56px); bottom:auto; }
   .walk-hud .walk-hint { left:calc(max(12px,env(safe-area-inset-left)) + 56px); right:max(12px,env(safe-area-inset-right)); width:auto; max-width:none; transform:none; padding:8px 14px; font-size:14px; }
@@ -156,7 +158,7 @@
 /* A narrow window with a mouse: the card leaves room for the chat. */
 @media (any-pointer:fine) and (max-width:1140px) { .walk-hud .tour-card { left:calc(max(250px,min(330px,34vw)) + 26px); right:16px; width:auto; max-width:430px; transform:none; } }
 /* Gifts and invitations wait: they would sit on the controls. */
-body:has(.walk-hud) :is(.daily-fab,.float-invites,.duel-fab) { display:none; }
+body:has(.walk-hud) :is(.daily-fab,.float-invites,.duel-fab,.old-hook-notice) { display:none; }
 
 /* The chat stays on the island: bottom left with a mouse, under the top buttons with a thumb stick. */
 body:has(.walk-hud) .walk-chat {
@@ -164,6 +166,8 @@ body:has(.walk-hud) .walk-chat {
   width:min(330px,34vw); min-width:250px; height:auto; max-height:min(270px,42dvh); padding:9px; gap:6px;
   color:#fff6d8; background:#102f3fb8; border:1px solid #ffda9959; border-radius:16px; box-shadow:none; --text:#fff6d8; --faint:#d3dfda; --line:#ffda9959;
 }
+/* A panel open in a small window has the place of the chat. */
+@media (max-width:1000px) { body:has(.walk-hud :is(.fight-panel,.abyss-party)) .walk-chat:not(:focus-within) { visibility:hidden; } }
 body:has(.walk-hud) .walk-chat:focus-within { background:#102f3fee; border-color:#ffda99; }
 .walk-chat .chat-list { gap:3px; }
 body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-msg.mine { padding:2px 4px; color:#fff6d8; background:transparent; }
@@ -178,6 +182,8 @@ body:has(.walk-hud) .walk-chat .chat-msg, body:has(.walk-hud) .walk-chat .chat-m
 .walk-chat p { margin:0; }
 .chat-waiting { opacity:.6; }
 @media (any-pointer:fine) { .walk-hint { left:auto; right:16px; transform:none; max-width:min(440px,calc(66vw - 208px)); } }
+/* Two lines of words reached the button in the middle: with a button there they stay above it. */
+@media (pointer:fine) { .walk-hud:has(.walk-door) .walk-hint { bottom:94px; } }
 .walk-chat .chat-form .input { min-height:36px; color:#173541; background:#fff8e8; }
 .walk-chat .chat-form .input::placeholder { color:#4f6267; }
 .walk-chat .chat-form .btn { flex:none; }
@@ -230,3 +236,6 @@ html[data-pad] .walk-touch { display:none; }
 /* On a phone the card of the tour needs the whole top. */
 @media (any-pointer:coarse) { .walk-hud:has(.tour-card) :is(.walk-map,.walk-map-open) { display:none; } }
 .solo-wait { position:absolute; inset:0; z-index:8; background:radial-gradient(circle at 50% 120%,#4a4672,#12162c 62%); }
+/* "A new version is online" waits for the end of a duel, a game or a descent; on foot it stays under the buttons. */
+body:has(.walk-hud) .update-banner { top:calc(max(12px,env(safe-area-inset-top)) + 56px); }
+body:has(.walk-hud:is([data-fight=true],[data-game],[data-pit]), .solo) .update-banner { display:none; }

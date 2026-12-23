@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
 import { mistTexture } from './voxel';
+import { Release } from './Release';
 
 type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
 type V3 = [number, number, number];
@@ -183,11 +184,12 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
       >
         <Canvas
           orthographic
-          shadows
+          shadows={{ type: THREE.PCFShadowMap }}
           dpr={[1, 1.6]}
           frameloop={visible && !reduced ? 'always' : 'demand'}
           camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
         >
+          <Release />
           <CourtyardLighting night={night} />
           {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
           <SeaOfClouds night={night} still={reduced} />

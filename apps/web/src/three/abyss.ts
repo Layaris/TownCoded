@@ -353,8 +353,6 @@ export function forgetAbyss() {
   changed();
 }
 
-/** Still there, this board? */
-export const boardStays = (p: Descent, id: number) => !p.gone.has(id);
 export const heroSpot = (p: Descent, i: number) => seats.get(p.v.who[i]?.handle ?? '') ?? null;
 export const inDescent = () => !!inPit();
 export const say = (text: string) => sayWord(text);

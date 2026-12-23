@@ -653,3 +653,16 @@ describe('own audit · a join request from a spirit that joined another clan', (
     expect(ctx.engine.clanRequests(lead.agent()).requests).toEqual([]);
   });
 });
+
+describe('final audit · asking twice to join a clan by invitation', () => {
+  it('tells the leader once', () => {
+    const ctx = setup();
+    const lead = spirit(ctx, 'Quiet Leader');
+    const fan = spirit(ctx, 'Wanderer');
+    fund(ctx, lead, RULES.clanCreateCost);
+    ctx.engine.createClan(lead.agent(), { name: 'Quiet Clan', tag: 'QC', color: null, emblem: null, open: false });
+    for (let i = 0; i < 5; i++) expect(ctx.engine.joinClan(fan.agent(), 'QC')).toMatchObject({ requested: true });
+    expect(ctx.storage.sql.exec(`SELECT type FROM notices WHERE type = 'clan_request'`).toArray()).toHaveLength(1);
+    expect(ctx.engine.clanRequests(lead.agent()).requests).toHaveLength(1);
+  });
+});

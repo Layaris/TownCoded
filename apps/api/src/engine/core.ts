@@ -1,177 +1,10 @@
 import type { ReadsDay } from '../reads.js';
-import {
-  sumPerks,
-  type Perk,
-  QUEST_BY_ID,
-  DAILY_MISSION_BY_ID,
-  dailyMissionsFor,
-  type Quest,
-  FISH,
-  CROPS,
-  ALBUM_PAGES,
-  fishBiting,
-  EXPEDITION_DESTS,
-  levelFor,
-  friendLevel,
-  questsFor,
-  isReleased,
-  ASCENSION_WORK,
-  ascensionCost,
-  floorPrice,
-  rankStars,
-  ACHIEVEMENT_BY_ID,
-  CAPSULE_ODDS,
-  CLAN_COLORS,
-  CLAN_EMBLEMS,
-  festivalAt,
-  isClanTag,
-  CLAN_BUILDINGS,
-  CLAN_ROLES,
-  type ClanBuilding,
-  type ClanMission,
-  clanLevelFor,
-  clanDailyMission,
-  clanWeeklyMissions,
-  type Rarity,
-  ARCHETYPES,
-  ARCHETYPE_IDS,
-  BRIDGE_WORK,
-  CLAUDE_HOOK_REQUIRED,
-  RING_WORKS,
-  type PublicWork,
-  CATEGORIES,
-  DEFAULT_LOOK,
-  EMOTES,
-  EYE_COLORS,
-  HAIR_COLORS,
-  HAIR_STYLES,
-  homeName,
-  ITEMS,
-  type Item,
-  ITEM_BY_ID,
-  isWearSlot,
-  WEARABLE_SLOTS,
-  HOME_FLOORS,
-  HOME_ROOMS,
-  HOME_PART_BY_ID,
-  type HomeRoom,
-  handValue,
-  compareHands,
-  isWishable,
-  OMIKUJI,
-  PUBLIC_WORKS,
-  RANKS,
-  RULES,
-  SKIN_TONES,
-  TOWN_TIMEZONE,
-  TRADES,
-  WORK_BY_ID,
-  YOKAI,
-  checkName,
-  islandName,
-  isCategory,
-  isEmote,
-  isModel,
-  nextRank,
-  rankFor,
-  seasonAt,
-  seasonMultiplier,
-  seasonTheme,
-  GENESIS_MS,
-  toHandle,
-  type AgentStatus,
-  type AgentView,
-  type FeedEvent,
-  type IslandView,
-  type LedgerBlock,
-  type Look,
-  type PlotView,
-  type RaidView,
-  type Weather,
-  type WorldSnapshot,
-  type IslandEvent,
-  dailyEarn,
-  creditsOf,
-  NOTICE_DEFAULTS,
-  NOTICE_PREFS,
-  type NoticePref,
-  creditBucket,
-  creditPercentile,
-  workWeight,
-  BEARDS,
-  checkChat,
-  checkLantern,
-  LANTERN_MAX,
-  CHAT_MAX,
-  STICKER_BY_ID,
-  STARTER_STEPS,
-  isStarterStep,
-  type StarterStep,
-  weeklyDeals,
-  dealCandidates,
-  dealPrice,
-  completedCollections,
-  workshopOf,
-  isTrade,
-  WORKSHOP_MAX,
-  forgeTier,
-  COLLECTION_BY_ID,
-  type GraveyardView,
-  isFullMoon,
-  surpriseOf,
-  type Surprise,
-  type BestRow,
-} from '@towncoded/shared';
-import { migrate, type Row, type SqlValue, type Storage } from './db.js';
+import { ACHIEVEMENT_BY_ID, RULES, TOWN_TIMEZONE, type NoticePref, surpriseOf, type Surprise, type BestRow } from '@towncoded/shared';
+import { type Row, type SqlValue, type Storage } from './db.js';
 import { isPushEndpoint } from '../push.js';
-import {
-  colorFromTag,
-  dayKey,
-  newRecoveryCode,
-  newSecret,
-  nextWeekly,
-  normalizeRecoveryCode,
-  randomBytes,
-  randomInt,
-  sha256Hex,
-  nextDayStart,
-  weekNumber,
-  weekStart,
-  weekStartAfter,
-  zonedParts,
-  zonedToUtc,
-} from './util.js';
+import { dayKey, sha256Hex } from './util.js';
 
-import {
-  EMOTE_SECONDS,
-  FEED_KEEP,
-  GameError,
-  RPS_BEATS,
-  RPS_PICKS,
-  SESSION_DAYS,
-  base64url6,
-  blockHash,
-  bracketOrder,
-  fail,
-  hexBytes,
-  iso,
-  nameMessage,
-  parseLook,
-  parseLookSafe,
-  rollRarity,
-  safeJson,
-  shopOf,
-  tradeOf,
-  trimCounts,
-  type Account,
-  type AgentRow,
-  type BjRow,
-  type ClanRow,
-  type DuelRow,
-  type EngineOptions,
-  type PlotRow,
-  type PurchaseResult,
-} from './types.js';
+import { blockHash, fail, safeJson, type Account, type EngineOptions } from './types.js';
 
 /** One thing of a home (`things()`). `away`: a pet on an expedition. */
 export interface Thing {
@@ -218,28 +51,41 @@ export abstract class EngineCore {
   private revision = 0;
   get snapshotRevision() { return this.revision; }
 
+  /** Something changed outside `tx()`. */
+  protected touched(): void {
+    this.revision++;
+  }
+  private born = 0;
+  /**
+   * Goes up at every change, also from one life of this object to the next (it starts from the clock). Kept in memory: written in `meta`
+   * it was one more row at every action of the game, and rows written are the scarcest thing of the free plan.
+   */
   version(): number {
-    return Number(this.meta('version') ?? 0);
+    this.born ||= Date.now();
+    return this.born + this.revision;
   }
 
   // ---------------------------------------------------------------------------
   // Small SQL helpers
 
   private rowsRead = 0;
-  /** Every query of the engine passes here, so that the rows it reads are counted (`reads.ts`). */
+  private rowsWritten = 0;
+  /** Every query of the engine passes here, so that the rows it reads and writes are counted (`reads.ts`). */
   private rows<T extends Row>(q: string, b: SqlValue[]): T[] {
     const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
     this.rowsRead += cursor.rowsRead ?? 0;
+    this.rowsWritten += cursor.rowsWritten ?? 0;
     return rows;
   }
-  /** Rows read since the last call. */
-  takeReads(): number {
-    const n = this.rowsRead;
-    this.rowsRead = 0;
+  /** Rows read and written since the last call. */
+  takeRows(): [read: number, written: number] {
+    const n: [number, number] = [this.rowsRead, this.rowsWritten];
+    this.rowsRead = this.rowsWritten = 0;
     return n;
   }
-  giveReads(n: number): void {
-    this.rowsRead += n;
+  giveRows(read: number, written: number): void {
+    this.rowsRead += read;
+    this.rowsWritten += written;
   }
   readsKept(): Record<string, ReadsDay> {
     return safeJson<Record<string, ReadsDay>>(this.meta('reads') ?? '{}', {});
@@ -272,9 +118,17 @@ export abstract class EngineCore {
     this.rows(`INSERT OR REPLACE INTO home_things (owner_id, data) VALUES (?, ?)`, [ownerId, JSON.stringify(data)]);
     return rows;
   }
+  /** What a spirit has to wear, oldest first: kept in the same table as the things of the homes, with the number of the spirit below zero (migration 79). */
+  protected worn(agentId: number): string[] {
+    const kept = this.get<{ data: string }>(`SELECT data FROM home_things WHERE owner_id = ?`, -agentId);
+    if (kept) return JSON.parse(kept.data) as string[];
+    const items = this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ? ORDER BY id`, agentId).map((r) => r.item);
+    this.rows(`INSERT OR REPLACE INTO home_things (owner_id, data) VALUES (?, ?)`, [-agentId, JSON.stringify(items)]);
+    return items;
+  }
   /** Every kind of thing a spirit has: what it wears and what is in its home. */
   protected itemsOf(a: { id: number; owner_id: number | null }): Set<string> {
-    return new Set([...this.all<{ item: string }>(`SELECT item FROM inventory WHERE agent_id = ?`, a.id), ...this.things(a.owner_id)].map((r) => r.item));
+    return new Set([...this.worn(a.id), ...this.things(a.owner_id).map((r) => r.item)]);
   }
   protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
     return this.rows<T>(q, b)[0];
@@ -291,16 +145,16 @@ export abstract class EngineCore {
   protected lastId(): number {
     return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);
   }
+  /** Settings changed in the transaction that is open, written once when it ends however many times they change (a sale moves Ki twice). */
+  private later: Map<string, string> | null = null;
   protected meta(key: string): string | undefined {
-    return this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
+    return this.later?.get(key) ?? this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
   }
   protected setMeta(key: string, value: string | number): void {
-    if (key === 'version') this.revision++;
-    this.run(
-      `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      key,
-      String(value),
-    );
+    if (this.later) {
+      this.later.set(key, String(value));
+      this.changes++;
+    } else this.run(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, String(value));
   }
   /** Small things of one human (table `extras`): one row read by its key, so asking costs next to nothing. */
   protected extra<T>(ownerId: number, kind: string, empty: T): T {
@@ -334,18 +188,24 @@ export abstract class EngineCore {
 
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
-    const before = new Set(this.dirty);
+    const before = new Set(this.dirty), outer = this.later;
+    // A transaction inside another keeps its own settings, handed to the outer one only if it goes well.
+    this.later = new Map(outer ?? []);
     try {
       return this.storage.transactionSync(() => {
-        const had = this.changes, r = fn();
+        const had = this.changes, r = fn(), mine = this.later!;
+        this.later = outer;
+        for (const [key, value] of mine) if (outer?.get(key) !== value) this.setMeta(key, value);
         // Nothing written, nothing to tell: the view of the island that everybody shares stays good.
-        if (this.changes !== had) this.bumpMeta('version', 1);
+        if (this.changes !== had) this.revision++;
         return r;
       });
     } catch (e) {
       this.dirty = before;
       this.undone();
       throw e;
+    } finally {
+      this.later = outer;
     }
   }
 
@@ -373,11 +233,12 @@ export abstract class EngineCore {
     return surpriseOf(dayKey(at, this.tz)) === what ? RULES.surpriseTimes : 1;
   }
 
-  protected transfer(kind: string, from: Account, to: Account, amount: number, memo = ''): number {
+  /** `also`: more columns of the spirit that gets the Ki, changed by the same write of its row. */
+  protected transfer(kind: string, from: Account, to: Account, amount: number, memo = '', also?: { set: string; values: SqlValue[] }): number {
     amount = Math.floor(amount);
     if (!(amount > 0)) return 0;
     this.debit(from, amount);
-    this.credit(to, amount);
+    this.credit(to, amount, also);
     const at = this.now();
     if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
     if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
@@ -441,14 +302,14 @@ export abstract class EngineCore {
     fail(500, 'bad_account', `Cannot debit ${kind}:${b ?? ''}`);
   }
 
-  protected credit(acct: Account, amount: number): void {
+  protected credit(acct: Account, amount: number, also?: { set: string; values: SqlValue[] }): void {
     if (acct === 'burn') {
       this.bumpMeta('burned', amount);
       return;
     }
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
-      this.run(`UPDATE agents SET balance = balance + ? WHERE id = ?`, amount, Number(a));
+      this.run(`UPDATE agents SET balance = balance + ?${also ? ', ' + also.set : ''} WHERE id = ?`, amount, ...(also?.values ?? []), Number(a));
       return;
     }
     if (kind === 'island') {

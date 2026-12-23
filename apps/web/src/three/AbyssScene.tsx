@@ -18,6 +18,7 @@ import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
 import { walkers } from './walkers';
+import { Release } from './Release';
 import { isleSound } from '../sfx';
 
 /** The six rooms of the upside-down pagoda, drawn one at a time. The island stands still meanwhile. */
@@ -43,6 +44,7 @@ export function AbyssScene(props: AbyssSceneProps) {
       shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 1.75]} camera={{ fov: 46, near: 0.2, far: 260, position: [0, 6, 18] }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
     >
+      <Release />
       <FarDetail />
       <Room key={`${p.v.id}:${p.v.floor}`} {...props} boss={boss} />
       <PitRig p={p} handle={props.handle} steering={props.steering} still={props.still} />

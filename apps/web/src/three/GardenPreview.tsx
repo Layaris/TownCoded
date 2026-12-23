@@ -6,6 +6,7 @@ import { Plot, type Resident } from './Island';
 import { PreviewLighting } from './PreviewLighting';
 import { detailedGraphics } from './graphics';
 import { plotPlacement } from './layout';
+import { Release } from './Release';
 
 export function GardenPreview({
   plot,
@@ -24,6 +25,7 @@ export function GardenPreview({
   const preview = item == null ? plot : { ...plot, decor: [...plot.decor.filter((d) => d.spot !== spot), { item, spot, age: 0, serial: null }] };
   return (
     <Canvas dpr={[1, 1.5]} camera={{ position: [5, 5, 8], fov: 40 }}>
+      <Release />
       {detailedGraphics ? <PreviewLighting /> : (
         <>
           <hemisphereLight args={['#fff0dd', '#9caaa2', 1.6]} />

@@ -1,7 +1,7 @@
 import { quietBank } from './angling.js';
 import { RULES } from './rules.js';
 import { ISLAND_SOLIDS } from './stroll.js';
-import { polar, seeded, treeSpots } from './ground.js';
+import { ABYSS_GATE, polar, seeded, treeSpots } from './ground.js';
 
 /**
  * The sky over an island: mushrooms that throw a walking spirit up, winds that carry it over the roofs, and the sky
@@ -57,6 +57,8 @@ export function windsOf(island: number): Wind[] {
   const trees = treeSpots(`isle-${island}`);
   const r = 13.3;
   const free = LANES.filter((deg) => room(polar(deg, r), trees) > 0.55);
+  // Whoever walks from the square to the gate of the pagoda must get there: no wind takes them away in front of it.
+  const open = free.filter((deg) => apart(ABYSS_GATE, polar(deg, r)) > 4.5);
   const winds: Wind[] = [];
   const bank = quietBank(island);
   const quiet = (deg: number) => bank.every((q) => apart(q, polar(deg, r)) > q.r);
@@ -68,7 +70,7 @@ export function windsOf(island: number): Wind[] {
   // Two mouths and two landings, all well apart; a tight island takes what there is.
   for (const gap of [50, 25, 1])
     for (let i = 0; i < 60 && winds.length < RULES.sky.winds; i++) {
-      const from = free[Math.floor(random() * free.length)];
+      const from = open[Math.floor(random() * open.length)];
       if (from == null) return winds;
       const turn = (random() < 0.5 ? 1 : -1) * (random() < 0.5 ? 150 : 180);
       const to = (((from + turn) % 360) + 360) % 360;

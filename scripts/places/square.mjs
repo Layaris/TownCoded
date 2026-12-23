@@ -283,7 +283,7 @@ const pieces = {
     gold(m, lathe([[0, 0.172], [0.040, 0.168], [0.052, 0.186], [0.030, 0.2], [0.018, 0.226], [0.024, 0.24], [0, 0.252]], 12, { hard: 0.7 }), 0.12);
     // A cut stone: a crown of small faces, a girdle, long faces to the point. It is bright inside and at the edges.
     const cut = [[0.036, 0.178], [0.070, 0.128], [0.088, 0.078], [0.088, 0.058], [0.058, -0.052], [0.022, -0.152], [0, -0.182]], N = few ? 6 : 9;
-    const stone = sheet(cut.length - 1, N, (u, v) => { const i = Math.round(u * (cut.length - 1)), [r, y] = cut[i], a = (v * N + (i % 2) * 0.5) * (TAU / N); return [Math.sin(a) * r, y, Math.cos(a) * r]; }, null, true);
+    const stone = sheet(cut.length - 1, N, (u, v) => { const i = Math.round(u * (cut.length - 1)), [r, y] = cut[i], a = (v * N + (i % 2) * 0.5) * (TAU / N); return [Math.sin(a) * r, y, Math.cos(a) * r]; });
     // Each face mirrors something else: one is deep, the next is white with light.
     const spark = (n) => noise(n.x * 5.3 + 7, n.y * 6.1 + 2, n.z * 5.3), flash = (n) => smoothstep(spark(n), 0.46, 0.64);
     m.put(crease(stone, 0.02), '#ffffff', { ...S, mat: 'spark', vary: 0, ao: 0, glow: (p) => 0.36 + 0.4 * smoothstep(-p.y, -0.12, 0.17), paint: (p, n, c) => c.multiplyScalar(0.70 + 0.62 * smoothstep(spark(n), 0.25, 0.6) + 0.22 * smoothstep(-p.y, -0.1, 0.16)).lerp(k2.set('#ffffff'), 0.85 * flash(n)) });

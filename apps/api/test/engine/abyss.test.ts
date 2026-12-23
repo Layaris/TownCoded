@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FIGHT_CLASSES,
-  ABYSS_CURSES, AbyssRun, HEROES, ITEMS, RULES, YOKAI, PALS, FAMILIARS, abyssFloor, abyssLand, abyssWeek, deepScore, palKind, readDeep, readAbyss, sayAbyss, startOfFloor, type AbyssEvent, type AbyssMessage, type Pal, type StrollStep,
+  FIGHT_CLASSES, ABYSS_CURSES, AbyssRun, HEROES, ITEMS, RULES, YOKAI, PALS, FAMILIARS, abyssFloor, abyssLand, abyssWeek, deepScore,
+  palKind, readDeep, readAbyss, sayAbyss, startOfFloor, type AbyssEvent, type AbyssMessage, type Pal, type StrollStep,
 } from '@towncoded/shared';
 import { AbyssHall } from '../../src/abyss.js';
 import { Engine, GameError } from '../../src/engine/engine.js';
@@ -186,6 +186,69 @@ describe('a descent', () => {
     c.run.press(0, 'fast', c.now());
     c.stay(200);
     expect(b!.f.hp).toBe(hp);
+  });
+  /** Foes of this kind around the player, who looks at them; everybody else is sent away. */
+  const among = (kind: 'lantern' | 'armour' | 'double', at: [number, number][]) => {
+    const c = alone();
+    c.stay(R.readyMs + 200);
+    for (const f of c.run.standing()) c.run.remove(f, 'gone');
+    const me = c.run.heroes[0]!;
+    Object.assign(me.f, { x: 0, z: 0, y: 0, ki: 100 });
+    const foes = at.map(([x, z]) => {
+      const f = c.run.spawn(kind, x, z, { risen: true, hp: 500 })!;
+      // They only stand there.
+      Object.assign(f, { wake: Infinity, stun: Infinity });
+      return f;
+    });
+    const lost = () => foes.map((f) => Math.round(500 - f.f.hp));
+    return { ...c, foes, lost };
+  };
+  it('a quick blow strikes every foe within reach, and nobody farther', () => {
+    const c = among('lantern', [[0, 1.2], [1.4, 0], [-1, -1], [0, 4]]);
+    c.run.press(0, 'fast', c.now());
+    c.stay(250);
+    const [a, b, d, far] = c.lost();
+    expect(a).toBeGreaterThan(0);
+    expect([b, d]).toEqual([a, a]);
+    expect(far).toBe(0);
+  });
+  it('a small shot goes through the small ones, and armour stops it', () => {
+    const c = among('lantern', [[0, 2], [0, 3.6], [0, 5.2]]);
+    c.run.press(0, 'bolt', c.now());
+    c.stay(900);
+    expect(c.lost().every((n) => n > 0 && n === c.lost()[0])).toBe(true);
+    expect(c.said.filter((e) => e.k === 'hit' && e.on)).toHaveLength(3);
+    const d = among('armour', [[0, 2], [0, 4]]);
+    d.foes.forEach((f) => (f.stun = Infinity));
+    d.run.press(0, 'bolt', d.now());
+    d.stay(900);
+    expect(d.lost()[0]).toBeGreaterThan(0);
+    expect(d.lost()[1]).toBe(0);
+  });
+  it('a big shot bursts on who stands close to where it lands', () => {
+    const c = among('lantern', [[0, 3], [1.5, 3.4], [0, 8]]);
+    c.run.combat.shoot(0, 'blast', c.foes[0]!.f, c.now());
+    c.stay(700);
+    const [a, b, far] = c.lost();
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBe(a);
+    expect(far).toBe(0);
+  });
+  it('a seal takes everybody who stands on it', () => {
+    const c = among('lantern', [[0.5, 0.5], [-0.5, 0.5], [0, 3]]);
+    c.run.heroes[0]!.f.own = 'onmyoji';
+    c.run.press(0, 'skill', c.now());
+    c.stay(2500);
+    const [a, b, far] = c.lost();
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBe(a);
+    expect(far).toBe(0);
+  });
+  it('a wide blow does not find the real one among the false faces', () => {
+    const c = among('double', [[0, 1.2], [1.4, 0], [-1.3, 0]]);
+    c.run.press(0, 'fast', c.now());
+    c.stay(250);
+    expect(c.lost().filter((n) => n > 0)).toHaveLength(1);
   });
   it('reads only its own words', () => {
     expect(readAbyss(sayAbyss('join', 12))).toEqual({ word: 'join', id: 12 });

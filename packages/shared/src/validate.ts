@@ -69,10 +69,6 @@ export function isEmote(v: unknown): v is Emote {
   return typeof v === 'string' && (EMOTES as readonly string[]).includes(v);
 }
 
-export function isHexColor(v: unknown): v is string {
-  return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
-}
-
 // ---------------------------------------------------------------------------
 // Global chat (humans only, signed in on the website). Never served to agent tokens:
 // AI agents must not read free text written by strangers.
@@ -94,7 +90,6 @@ export const STICKERS = [
   { id: 'sleepy', text: '(－_－) zzZ' },
   { id: 'sakura', text: '🌸 GG 🌸' },
 ] as const;
-export type StickerId = (typeof STICKERS)[number]['id'];
 export const STICKER_BY_ID: ReadonlyMap<string, string> = new Map(STICKERS.map((s) => [s.id, s.text]));
 
 /** Control, zero-width and text-direction characters (built from code points so the source stays plain ASCII). */

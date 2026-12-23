@@ -4,6 +4,7 @@ import type { Group } from 'three';
 import { AquariumFishModel } from './AquariumFishModel';
 import { GraphicAsset } from './GraphicAsset';
 import { useReducedMotion } from './useReducedMotion';
+import { Release } from './Release';
 
 type Phase = 'idle' | 'waiting' | 'bite' | 'reeling';
 
@@ -49,6 +50,7 @@ export function FishingPool({ phase }: { phase: Phase }) {
     {visible && <GraphicAsset fallback={null}>
       <Canvas camera={{ position:[0,1.85,1.1], fov:36 }} dpr={1} gl={{ antialias:true, alpha:true }}
         frameloop={active ? 'always' : 'demand'} fallback={null}>
+        <Release />
         <hemisphereLight args={['#ffffeb','#338993',2]}/>
         <directionalLight position={[1,4,3]} intensity={2}/>
         <Shoal phase={phase}/>

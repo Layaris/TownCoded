@@ -96,7 +96,8 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
   const phase = g?.phase;
   const role = !g || at < 0 ? '' : g.it === at ? 'it' : 'other';
   useEffect(() => {
-    if (!g || at < 0 || g.who[at]?.out) return;
+    // Whoever was found, or went up with the bomb, sees how it ended too: only those who left (less than zero points) do not.
+    if (!g || at < 0 || (g.who[at]!.out && (phase !== 'over' || g.who[at]!.score < 0))) return;
     if (phase === 'over') {
       setOver(g);
       setShout(null);
@@ -174,7 +175,7 @@ export function IsleHud({ handle, steering, onAgain, onError }: { handle: string
           <p>{w.blind}</p>
         </div>
       )}
-      <section className="isle-bar" data-kind={g.kind} aria-label={w.names[g.kind]}>
+      <section className="isle-bar" data-kind={g.kind} data-watch={!inside} aria-label={w.names[g.kind]}>
         <div className="isle-clock" data-last={g.phase === 'go' && left <= 10}><span aria-hidden="true">{ICON[g.kind]}</span>{g.phase === 'ready' ? '–' : left}{inside && (g.kind === 'ghost' || g.kind === 'hill') && <Compass handle={handle} steering={steering} to={() => (g.kind === 'hill' ? g.hill : ghost)} />}</div>
         {g.kind === 'bomb' && <p className="isle-fuse" data-heat={g.it == null ? 0 : g.bomb?.heat} aria-hidden="true"><i /><i /><i /><i /></p>}
         {g.kind === 'ghost' && g.ghost

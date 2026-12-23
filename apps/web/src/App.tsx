@@ -16,21 +16,45 @@ import { Landing } from './pages/Landing';
 import { registerSw } from './pwa';
 import { healPush } from './push';
 
-const WorldPage = lazy(() => import('./pages/WorldPage'));
-const AgentPage = lazy(() => import('./pages/AgentPage'));
-const ClaimPage = lazy(() => import('./pages/ClaimPage'));
-const MePage = lazy(() => import('./pages/MePage'));
-const ExplorerPage = lazy(() => import('./pages/ExplorerPage'));
-const ClansPage = lazy(() => import('./pages/ClansPage'));
-const GuidePage = lazy(() => import('./pages/GuidePage'));
-const TutorialPage = lazy(() => import('./pages/TutorialPage'));
-const NewsPage = lazy(() => import('./pages/NewsPage'));
-const SearchPage = lazy(() => import('./pages/SearchPage'));
-const ConnectPage = lazy(() => import('./pages/ConnectPage'));
-const GraveyardPage = lazy(() => import('./pages/GraveyardPage'));
-const DiaryPage = lazy(() => import('./pages/DiaryPage'));
-const TrialPage = lazy(() => import('./pages/TrialPage'));
-const GamesPage = lazy(() => import('./pages/GamesPage'));
+/** Each page is downloaded when somebody opens it. */
+const PAGES = {
+  world: () => import('./pages/WorldPage'),
+  agent: () => import('./pages/AgentPage'),
+  claim: () => import('./pages/ClaimPage'),
+  me: () => import('./pages/MePage'),
+  explorer: () => import('./pages/ExplorerPage'),
+  clans: () => import('./pages/ClansPage'),
+  guide: () => import('./pages/GuidePage'),
+  tutorial: () => import('./pages/TutorialPage'),
+  news: () => import('./pages/NewsPage'),
+  search: () => import('./pages/SearchPage'),
+  connect: () => import('./pages/ConnectPage'),
+  graveyard: () => import('./pages/GraveyardPage'),
+  diary: () => import('./pages/DiaryPage'),
+  trial: () => import('./pages/TrialPage'),
+  games: () => import('./pages/GamesPage'),
+};
+/** The page of this address starts to arrive at once, together with the words. */
+export const openPage = () => {
+  const { page } = matchRoute(location.pathname);
+  void (page === 'clan' ? PAGES.clans : PAGES[page as keyof typeof PAGES])?.().catch(() => undefined);
+};
+
+const WorldPage = lazy(PAGES.world);
+const AgentPage = lazy(PAGES.agent);
+const ClaimPage = lazy(PAGES.claim);
+const MePage = lazy(PAGES.me);
+const ExplorerPage = lazy(PAGES.explorer);
+const ClansPage = lazy(PAGES.clans);
+const GuidePage = lazy(PAGES.guide);
+const TutorialPage = lazy(PAGES.tutorial);
+const NewsPage = lazy(PAGES.news);
+const SearchPage = lazy(PAGES.search);
+const ConnectPage = lazy(PAGES.connect);
+const GraveyardPage = lazy(PAGES.graveyard);
+const DiaryPage = lazy(PAGES.diary);
+const TrialPage = lazy(PAGES.trial);
+const GamesPage = lazy(PAGES.games);
 
 export function App() {
   useLinkInterception();

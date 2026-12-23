@@ -1,6 +1,6 @@
 import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
-import { fightPrize, type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
+import { RULES, fightPrize, type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
 import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
 import { navigate } from '../router';
@@ -26,6 +26,7 @@ export function FightCall() {
       const m = (e as CustomEvent<News>).detail;
       if (m.type === 'fight_ask') {
         setCall({ ...m.ask, until: performance.now() + m.ask.left });
+        setLeft(Math.ceil(m.ask.left / 1000));
         setError('');
         play('mission');
       } else if (m.type === 'fight_answer') {
@@ -84,10 +85,14 @@ export function useChallenge(handle: string) {
   const [note, setNote] = useState('');
   const latest = useRef(sent);
   latest.current = sent;
+  /** The last challenge answered: on a slow phone the answer can be read before the server's word that it was sent. */
+  const answered = useRef(0);
   useEffect(() => {
     const hear = (e: Event) => {
       const m = (e as CustomEvent<News>).detail;
-      if (m.type !== 'fight_answer' || m.id !== latest.current?.id) return;
+      if (m.type !== 'fight_answer') return;
+      answered.current = m.id;
+      if (m.id !== latest.current?.id) return;
       setSent(null);
       // `other`: they answered with another sum, and that call is already on the screen.
       if (m.how === 'no' || m.how === 'gone') setNote(m.how === 'no' ? w.saidNo(m.name) : w.noAnswer(m.name));
@@ -95,6 +100,12 @@ export function useChallenge(handle: string) {
     window.addEventListener('tc-fight', hear);
     return () => window.removeEventListener('tc-fight', hear);
   }, [w]);
+  // The answer can get lost with the line: nobody waits longer than the challenge lives.
+  useEffect(() => {
+    if (!sent) return;
+    const id = setTimeout(() => setSent(null), RULES.fight.askMs + 2000);
+    return () => clearTimeout(id);
+  }, [sent]);
   useEffect(() => {
     if (!note) return;
     const id = setTimeout(() => setNote(''), 5000);
@@ -104,7 +115,7 @@ export function useChallenge(handle: string) {
     setNote('');
     try {
       const { ask: a } = await fightAct<{ ask: FightAsk }>(handle, { step: 'ask', to, ...(stake ? { stake } : {}) });
-      if (a.to.handle === to) setSent({ id: a.id, name: a.to.name, stake: a.stake ?? 0 });
+      if (a.to.handle === to && a.id !== answered.current) setSent({ id: a.id, name: a.to.name, stake: a.stake ?? 0 });
     } catch (e) {
       setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
     }

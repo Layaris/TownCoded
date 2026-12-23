@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
-import { fairLevel, LANTERN_PALETTES, type FairView, type Host } from '@towncoded/shared';
+import { fairLevel, HOSTS, LANTERN_PALETTES, type FairView, type Host } from '@towncoded/shared';
 import { BENCHES, FAIR_Z, MEMORY_STONE, PLAZA_LIGHTS } from './layout';
 import { pour, pouredMaterial, pouredShine, usePour, type PourSpot } from './poured';
 import { useReducedMotion } from './useReducedMotion';
@@ -13,6 +13,8 @@ const COMMON = ['lamp', 'wish'] as const;
 const FAIR = ['stall', 'pole-0', 'pole-1', 'pole-2', 'garland', 'hanging-0', 'hanging-1', 'hanging-2', 'bench'] as const;
 const WORKS = ['stele', 'ring', 'pearl', 'standard'] as const;
 type File = (typeof COMMON | typeof FAIR | typeof WORKS)[number] | `host-${Host}` | `seal-${Trade}`;
+/** All the files the square may ask for: a test looks for them. */
+export const SQUARE_FILES: readonly File[] = [...COMMON, ...FAIR, ...WORKS, ...HOSTS.map((h) => `host-${h}` as const), ...TRADES.map((t) => `seal-${t}` as const)];
 
 /** How wide the column of the stele is at a height. */
 const column = (y: number) => (y < .62 ? T.MathUtils.mapLinear(y, .36, .62, .312, .287) : y < .92 ? T.MathUtils.mapLinear(y, .62, .92, .287, .272) : .3);

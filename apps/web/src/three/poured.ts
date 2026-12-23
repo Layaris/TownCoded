@@ -42,11 +42,12 @@ function read(root: THREE.Object3D): Part[] {
 
 /** Sculpted again: a file that changes needs a new name. */
 const AGAIN = /^(lamp|wish|stall|host-.+)$/;
+export const pourUrl = (folder: string, file: string) => `${graphicsAssets}/${folder}/${file}${file === 'wish' ? '-v4' : AGAIN.test(file) ? '-v2' : ''}.glb`;
 
 const read1 = new WeakMap<THREE.Object3D, PourPiece>();
 /** The pieces by name. Suspends until all of them are here. */
 export function usePour<K extends string>(folder: string, files: readonly K[]): (file: K) => PourPiece {
-  const loaded = useLoader(GLTFLoader, files.map((file) => `${graphicsAssets}/${folder}/${file}${file === 'wish' ? '-v3' : AGAIN.test(file) ? '-v2' : ''}.glb`), enableMeshopt);
+  const loaded = useLoader(GLTFLoader, files.map((file) => pourUrl(folder, file)), enableMeshopt);
   return useMemo(() => {
     const byName = new Map(files.map((file, i) => {
       const { scene } = loaded[i]!;

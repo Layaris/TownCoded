@@ -27,4 +27,4 @@
   .walk-hud:has(.course-hands) .walk-hint { bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 138px); }
   .walk-hud .walk-time[data-course] { top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
 }
-@media (max-width:480px) { .isle-panel .isle-tabs { gap:4px; } .walk-hud .isle-panel .isle-tabs button { padding-inline:6px; font-size:12.5px; } }
+@media (max-width:480px) { .isle-panel .isle-tabs { gap:4px; } .walk-hud .isle-panel .isle-tabs button { padding-inline:3px; font-size:12.5px; } }

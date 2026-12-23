@@ -13,6 +13,7 @@ import { specialFor, specialOf } from '../three/fightStyles';
 import { CLASS_COLORS } from '../three/skills';
 import { ClassBadge, SkillMeter, lastClass, rememberClass } from './ClassPick';
 import { FightHands } from './FightHud';
+import { dropConfirm } from './ConfirmHost';
 import { WalkSign } from './WalkSign';
 import { clock } from './clock';
 import './abyss.css';
@@ -411,6 +412,7 @@ function Pick({ p }: { p: Descent }) {
 /** The end of a descent: how far, how long, and what was won. */
 function End({ p, onLeave }: { p: Descent; onLeave: () => void }) {
   const { t, lang } = useLang();
+  useEffect(() => dropConfirm(), []);
   const w = t.abyss;
   const { won, floor } = p.v.end ?? { won: false, floor: p.v.floor }, z = p.prize;
   const deep = !won && floor > 6, wants = p.v.who[p.me]!.picked, left = seconds(p.until);

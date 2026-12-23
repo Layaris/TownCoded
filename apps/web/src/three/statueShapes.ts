@@ -5,4 +5,4 @@ import { sculpted } from './sculpted';
 export const PLINTH = 1.02;
 export const plinthModel = () => sculpted('giochi/plinth').near;
 /** What waits for the first champion: a red cushion, for the crown. */
-export const cushionModel = () => sculpted('giochi/cushion').near;
+export const cushionModel = () => sculpted('giochi/cushion-v2').near;

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ITEM_BY_ID, MOUNT_KINDS, RULES, TACK, nextStageHours, saddleOf, type MountKind, type MountView, type StableView, type Tack } from '@towncoded/shared';
+import {
+  ITEM_BY_ID, MOUNT_KINDS, RULES, TACK, nextStageHours, saddleOf, type MountKind, type MountView, type StableView, type Tack,
+} from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { play } from '../sfx';
@@ -20,7 +22,7 @@ export function StableModal({ handle, onClose, onChange }: { handle: string; onC
 
 /** The stable: the album of the mounts, the one in use, eggs in the nest, and what is made for them at the forge. */
 export function StablePanel({ handle, onChange }: { handle: string; onChange?: () => void }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const s = t.stable;
   const [data, setData] = useState<StableView | null>(null);
   const [error, setError] = useState('');

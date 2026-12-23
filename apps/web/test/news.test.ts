@@ -14,3 +14,7 @@ test('every entry of the news is complete and has its own id', () => {
 test('the files of the news start with day and time, so the newest is first', () => {
   for (const name of files) expect(name).toMatch(/\/\d{4}-\d\d-\d\d-\d{4}-[a-z0-9-]+\.ts$/);
 });
+
+test('the page knows which one is the newest without downloading them', () => {
+  expect(__NEWS_ID__).toBe(CHANGELOG[0]!.id);
+});

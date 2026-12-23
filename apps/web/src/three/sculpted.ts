@@ -39,7 +39,6 @@ export function sculpted(file: string): Sculpted {
   }
   return model;
 }
-export const sculptedShape = (file: string) => sculpted(file).near;
 
 /** At the end of the name of a file: the same model with the grass of autumn. */
 export const AUTUMN = '#autumn';

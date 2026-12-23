@@ -20,9 +20,9 @@ const ONE = Object.fromEntries(['green', 'sway-7', 'sway-8', 'surface', 'water',
 const SMOOTH = new Set(['mushroom', 'cloud', 'bell', 'flag', 'crown', 'bomb', 'crate', 'oni', 'bonsai', 'plinth', 'cushion']);
 /** Sculpted a second time: another number in the name, for who has the first one in the browser. */
 const AGAIN = new Set(['abissi/gate', 'piazza/lamp', 'piazza/stall', 'piazza/wish', 'piazza/host-suzu', 'piazza/host-ren', 'piazza/host-nami', 'piazza/host-kumo', 'anelli/stoneLamp', 'anelli/seaPine', 'anelli/snowLamp',
-  'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'percorsi/stone', 'percorsi/stone-snow', 'percorsi/start', 'percorsi/start-snow', 'percorsi/mushroom', 'percorsi/mushroom-snow', 'giochi/rock', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai']);
+  'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow', 'percorsi/bell', 'percorsi/stone', 'percorsi/stone-snow', 'percorsi/start', 'percorsi/start-snow', 'percorsi/mushroom', 'percorsi/mushroom-snow', 'giochi/rock', 'giochi/lantern', 'giochi/bush', 'giochi/bonsai', 'giochi/cushion']);
 const THIRD = new Set(['percorsi/mushroom', 'percorsi/mushroom-snow', 'piazza/wish', 'percorsi/lantern', 'percorsi/lantern-snow', 'percorsi/top', 'percorsi/top-snow']);
-const FOURTH = new Set(['percorsi/top', 'percorsi/top-snow']);
+const FOURTH = new Set(['piazza/wish', 'percorsi/top', 'percorsi/top-snow']);
 const second = (file) => (FOURTH.has(file) ? `${file}-v4` : THIRD.has(file) ? `${file}-v3` : AGAIN.has(file) ? `${file}-v2` : file);
 const LEAFY = new Set(['grove', 'grove-b', 'firs', 'firs-b', 'maple', 'palms', 'palms-b', 'seaPine']);
 const all = (list, file, options) => Object.fromEntries(Object.entries(list).map(([name, make]) => [file(name), { make, ...options, ...(BIG[name] ?? {}) }]));

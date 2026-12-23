@@ -26,6 +26,10 @@
 .fight-clock small { display:block; margin-top:1px; color:#ffdb93; font-size:13px; line-height:1.2; white-space:nowrap; }
 
 .fight-watch .fight-bars { position:fixed; z-index:30; top:auto; bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px)); padding:10px 14px; background:#102f3fe8; border:1px solid #ffda9975; border-radius:16px; box-shadow:0 8px 24px #121b3050; }
+/* No room for the question mark beside the bars: the H key still opens the help. */
+@media (min-width:600px) and (max-width:960px) and (pointer:fine) { .walk-hud[data-fight=true] .walk-help { display:none; } }
+/* Between a phone and a computer the views of the island stand on a second row. */
+@media (min-width:721px) and (max-width:900px) { .fight-watch .fight-bars { bottom:182px; } }
 .fight-watch[data-walk=true] .fight-bars { position:fixed; bottom:auto; top:calc(max(12px,env(safe-area-inset-top)) + 54px); }
 .fight-watch[data-watching=true] .fight-bars { bottom:auto; top:max(12px,env(safe-area-inset-top)); width:min(720px,calc(100vw - 32px)); }
 .fight-seat { grid-column:1/-1; justify-self:center; min-height:40px; padding:7px 18px; color:#173541; background:#ffdb93; border:0; border-radius:999px; font:inherit; font-weight:750; cursor:pointer; pointer-events:auto; }
@@ -114,7 +118,8 @@
 .fight-panel .fight-style-how { margin:10px 0 0; }
 .fight-card .fight-gain { margin:10px 0 6px; color:#ffdb93; font-weight:800; }
 .fight-fresh { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 10px; color:#ffdb93; }
-.walk-hud .fight-close { position:absolute; top:8px; right:8px; padding:0; border-radius:50%; font-size:20px; }
+/* It stays in its corner while the list scrolls. */
+.walk-hud .fight-close { position:sticky; z-index:3; float:right; top:-8px; width:44px; height:44px; margin:-10px -12px -34px 0; padding:0; border-radius:50%; font-size:20px; }
 .walk-hud .fight-reload { min-height:38px; padding:5px 14px; font-size:13px; }
 
 .walk-hud .master-levels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; list-style:none; }
@@ -152,7 +157,8 @@
   .fight-near kbd, .fight-legend .fight-mouse { display:none; }
   .fight-legend .fight-touch { display:inline; }
   .fight-legend { bottom:auto; top:31%; max-width:calc(100vw - 24px); font-size:13px; }
-  .fight-near { bottom:calc(var(--b) + 172px); }
+  /* Over the button of a door, and over the throw of who has a mount. */
+  .fight-near { bottom:calc(var(--b) + 226px); }
   /* The hand strikes with the big button; jump, slide, guard and special sit around it. */
   .walk-hud .fight-hit { right:var(--r); bottom:var(--b); width:84px; height:84px; }
   .fight-hit svg { width:36px; height:36px; }
@@ -209,3 +215,4 @@ html:not([data-pad]) .fight-pad, html[data-pad] :is(.fight-mouse,.fight-touch), 
 .move-stage svg { position:absolute; inset:0; width:100%; height:100%; }
 .move-stage b { position:relative; font:400 22px/1.2 var(--shout); color:#fff; text-shadow:0 0 10px var(--c2),0 1px 3px #000; }
 .move-maker .row { gap:8px; margin-top:4px; }
+@media (any-pointer:coarse) and (max-height:500px) { .fight-near { bottom:76px; } }

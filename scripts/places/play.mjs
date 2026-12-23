@@ -14,7 +14,7 @@ const gilt = (p, n, c) => c.set(DEEP).lerp(k2.set(GOLD), smoothstep(n.y, -0.7, 0
 /** A flat crown, for banners: the outline of the old one. */
 const crest = (k, depth) => new THREE.ExtrudeGeometry(new THREE.Shape([[-0.2, 0], [0.2, 0], [0.24, 0.24], [0.11, 0.13], [0, 0.3], [-0.11, 0.13], [-0.24, 0.24]].map(([x, y]) => new THREE.Vector2(x * k, y * k))), { depth, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.004, bevelSegments: 1 });
 
-// --- the hill: the game lifts whoever stands on it by this very curve (HILL and slope() of isleShapes.ts) --------------------------
+// --- the hill: the game lifts whoever stands on it by this very curve (HILL and hillRise() of hill.ts) --------------------------
 const HILL = 0.72, R = 2.35, slope = (d) => HILL * (1 - smoothstep(d, R * 0.62, R * 1.28));
 function hill(m, snow) {
   const wave = [m.random() * TAU, m.random() * TAU], s = 3.7, rings = m.afar ? 7 : 26, sides = m.afar ? 24 : 84;
@@ -205,7 +205,7 @@ const pieces = {
         const a = v * TAU, c = Math.cos(a), s = Math.sin(a), square = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5), corner = Math.abs(Math.sin(2 * a)) ** 6, r = u * half * square * (0.93 + 0.10 * corner);
         const h = high * (1 - u ** 3.4) ** 0.55 * (1 - 0.38 * Math.exp(-((u * 6.5) ** 2))) * (1 - 0.05 * Math.cos(a * 8) * Math.exp(-u * 3) - 0.045 * Math.cos(a * 32) * smoothstep(u, 0.72, 0.95));
         return [s * r, side * h, c * r];
-      }, null, side > 0), SILK, { ...still, vary: 0.02, ao: 0.8, paint: (p, n, c) => {
+      }, null, side < 0), SILK, { ...still, vary: 0.02, ao: 0.8, paint: (p, n, c) => {
         const k = noise(p.x * 7, 3, p.z * 7);
         c.multiplyScalar(0.78 + 0.34 * smoothstep(n.y * side, -0.1, 0.9) + 0.08 * k);
         // Two woven bands of gold follow the edge.

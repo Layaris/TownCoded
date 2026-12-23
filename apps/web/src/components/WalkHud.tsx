@@ -21,7 +21,7 @@ import { togetherSound } from '../sfx';
 import { ArcadeGame } from './ArcadeGame';
 import { Company, type CompanyKeys } from './Company';
 import { greeted, whereabouts } from '../three/indoors';
-import { askConfirm } from './ConfirmHost';
+import { askConfirm, dropConfirm } from './ConfirmHost';
 import { AbyssPanel, PartyCard, PitHud } from './AbyssHud';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
@@ -459,6 +459,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     if (!document.activeElement?.closest('.walk-chat')) root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueling, gaming, pit]);
+  // "Do you give up?" goes away with what it was about, before the answer falls on the next one.
+  useEffect(() => dropConfirm, [dueling, gaming, pit]);
   const quitGame = async () => {
     if (await askConfirm(t.isle.leaveAsk)) sayWord('{"g":"leave"}');
     root.current?.focus({ preventScroll: true });
@@ -756,6 +758,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           zoomView(steering.current, 1 + Math.sign(e.deltaY) * 0.09);
         }}
       />
+      {/* Under everything else: its corner is wide, and a button that ends there must still be pressed. */}
+      <Stick steering={steering} />
       <header>
         {phase === 'run' ? (
           <button onClick={stop}>{w.stop}</button>
@@ -901,7 +905,6 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {solo === 'taiko' && <Suspense fallback={<i className="solo-wait" />}><Taiko handle={handle} world={world} onClose={closeSolo} /></Suspense>}
       {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && !solo && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
-      <Stick steering={steering} />
       {phase === 'free' && !coursing && !combat && !gaming && (
         <button className="walk-gest" aria-label={t.company.title} title={t.company.title} aria-pressed={wheel} onClick={() => setWheel((v) => !v)}>
           <WalkSign of="gest" />

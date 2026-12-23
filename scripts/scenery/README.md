@@ -35,3 +35,14 @@ Needs Python with `numpy scipy scikit-image xatlas fast-simplification pillow nu
 `/assets` is cached for a year. A model that is already online and is made again needs a new number in its name: here, in `revisedGraphics`
 (`apps/web/src/three/graphics.ts`), in `scripts/catalogue/list.mjs`, and in `apps/web/src/shopThumbs.ts` when the shop sells it
 (then `node scripts/shop-thumbs.mjs <item>`).
+
+## Pieces turned inside out
+
+The game does not draw the side of a triangle that looks away: a piece whose triangles look inwards shows its far wall, or a hole. After making a model:
+
+```bash
+node scripts/catalogue/inside-out.mjs bait_stall        # reads the files: which pieces look inwards (WHERE=1 says where)
+node scripts/catalogue/holes.mjs out/ bait_stall        # photographs three sides with the insides in magenta
+```
+
+What is open on purpose (a hat seen from below, cloth made of two sheets) is not a defect. `apps/web/test/inside-out.test.ts` checks the shapes made in code.

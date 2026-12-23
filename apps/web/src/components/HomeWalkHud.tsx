@@ -167,7 +167,8 @@ export default function HomeWalkHud({ home, me, world, steering, mine, covered, 
           {mine && (
             <div className="home-tidy">
               <button onClick={onArrange}>🪑 {w.tidy}</button>
-              <button onClick={hideKitten}>🐱 {cat?.how === 'mine' && cat.at ? t.kitten.move : t.kitten.hide}</button>
+              {/* Not on the doormat: a visitor who stands there can only go out, and would never find it. */}
+              <button disabled={near} onClick={hideKitten}>🐱 {cat?.how === 'mine' && cat.at ? t.kitten.move : t.kitten.hide}</button>
             </div>
           )}
           {cat && (cat.how !== 'mine' || cat.at) && (

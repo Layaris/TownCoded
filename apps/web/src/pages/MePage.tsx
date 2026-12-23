@@ -9,7 +9,6 @@ import { navigate, useHash } from '../router';
 import { modelName } from '../modelName';
 import { resetSessionProbe } from '../signedIn';
 import { LookPickers } from './ClaimPage';
-const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 import { DailyGift } from '../components/DailyGift';
 import { RankProgress } from '../components/RankProgress';
 import { Inbox } from '../components/Inbox';
@@ -29,11 +28,13 @@ import { DailyMissions, scrollWhenReady } from '../components/DailyMissions';
 import { AdminConsole } from '../components/AdminConsole';
 import { panelId, SectionTabs, tabId, type SectionTab } from '../components/SectionTabs';
 import './me.css';
+const AvatarStage = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
 
 export default function MePage() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const tools = useGuide(!!session);
+  const [again, setAgain] = useState(0);
   const [cfg, setCfg] = useState<ClientConfig | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -45,13 +46,16 @@ export default function MePage() {
     api
       .get<SessionInfo & { signedIn?: false }>('/session')
       .then((s) => setSession(s.signedIn === false ? null : s))
-      // A refresh that fails (offline, too many requests) must not look like a sign-out.
-      .catch(() => setSession((was) => was ?? null));
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) return setSession(null);
+        // Offline, too many requests, the town at rest: it must not look like a sign-out. The first time it is asked again.
+        setAgain((n) => n + 1);
+      });
 
   useEffect(() => {
     void load();
     // Keep the "working now" status fresh while the page is open.
-    const refresh = setInterval(() => document.visibilityState === 'visible' && void load(), 30_000);
+    const refresh = setInterval(() => document.visibilityState === 'visible' && void load(), 120_000);
     api.get<ClientConfig>('/config').then(setCfg).catch(() => setCfg(null));
     // A fresh GitHub account shows its recovery code once, in the URL fragment.
     const m = /#recovery=([A-Z0-9-]+)/.exec(location.hash);
@@ -61,6 +65,12 @@ export default function MePage() {
     }
     return () => clearInterval(refresh);
   }, []);
+
+  useEffect(() => {
+    if (!again || session !== undefined) return;
+    const wait = setTimeout(() => void load(), Math.min(60_000, 4000 * again));
+    return () => clearTimeout(wait);
+  }, [again, session]);
 
   if (session === undefined) return <div className="loading">{t.common.loading}</div>;
 

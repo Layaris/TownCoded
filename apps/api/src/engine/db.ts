@@ -1185,6 +1185,38 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX trades_seller ON trades(seller_agent)`,
     `CREATE INDEX trades_buyer ON trades(buyer_agent)`,
   ],
+  // 79: rows written are the nearest limit of the free plan. The sessions of the AIs are written at every task: without a hidden index
+  // of their key, each costs one row and not two. What a spirit gave to the public works is asked by spirit at every profile.
+  [
+    `CREATE TABLE sessions_new (agent_id INTEGER NOT NULL, session_hash TEXT NOT NULL, category TEXT, started_at INTEGER NOT NULL, key_id INTEGER, parent_hash TEXT,
+       seen_at INTEGER, alive_at INTEGER, ping_n INTEGER NOT NULL DEFAULT 0, ping_min INTEGER, ping_max INTEGER, ping_sum INTEGER NOT NULL DEFAULT 0,
+       scripted INTEGER NOT NULL DEFAULT 0, credits REAL NOT NULL DEFAULT 0, PRIMARY KEY (agent_id, session_hash)) WITHOUT ROWID`,
+    `INSERT INTO sessions_new SELECT agent_id, session_hash, category, started_at, key_id, parent_hash, seen_at, alive_at, ping_n, ping_min, ping_max, ping_sum, scripted, credits FROM work_sessions`,
+    `DROP TABLE work_sessions`,
+    `ALTER TABLE sessions_new RENAME TO work_sessions`,
+    `CREATE TABLE ended_new (agent_id INTEGER NOT NULL, session_hash TEXT NOT NULL, ended_at INTEGER NOT NULL, ghost_since INTEGER,
+       ghost_paid_ms INTEGER NOT NULL DEFAULT 0, ghost_category TEXT, PRIMARY KEY (agent_id, session_hash)) WITHOUT ROWID`,
+    `INSERT INTO ended_new SELECT agent_id, session_hash, ended_at, ghost_since, ghost_paid_ms, ghost_category FROM ended_sessions`,
+    `DROP TABLE ended_sessions`,
+    `ALTER TABLE ended_new RENAME TO ended_sessions`,
+    `CREATE INDEX contributions_agent ON contributions(agent_id)`,
+    // The page of the economy asks for one day of everybody.
+    `CREATE INDEX daily_day ON daily(day)`,
+    // The badges were counted again for every spirit of an island at every view: 60 rows each. Now the number is in the row of the spirit.
+    `CREATE TABLE badges_new (agent_id INTEGER NOT NULL, badge TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (agent_id, badge)) WITHOUT ROWID`,
+    `INSERT INTO badges_new SELECT agent_id, badge, at FROM badges`,
+    `DROP TABLE badges`,
+    `ALTER TABLE badges_new RENAME TO badges`,
+    `ALTER TABLE agents ADD COLUMN badge_count INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE agents SET badge_count = (SELECT COUNT(*) FROM badges WHERE agent_id = agents.id)`,
+    `CREATE TRIGGER badge_added AFTER INSERT ON badges BEGIN UPDATE agents SET badge_count = badge_count + 1 WHERE id = NEW.agent_id; END`,
+    `CREATE TRIGGER badge_gone AFTER DELETE ON badges BEGIN UPDATE agents SET badge_count = badge_count - 1 WHERE id = OLD.agent_id; END`,
+    // What a spirit wears is kept like the things of the homes, with its number below zero.
+    `CREATE TRIGGER worn_added AFTER INSERT ON inventory WHEN NEW.agent_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = -NEW.agent_id; END`,
+    `CREATE TRIGGER worn_gone AFTER DELETE ON inventory WHEN OLD.agent_id IS NOT NULL BEGIN DELETE FROM home_things WHERE owner_id = -OLD.agent_id; END`,
+    `CREATE TRIGGER worn_changed AFTER UPDATE ON inventory WHEN OLD.agent_id IS NOT NULL OR NEW.agent_id IS NOT NULL
+       BEGIN DELETE FROM home_things WHERE owner_id IN (-OLD.agent_id, -NEW.agent_id); END`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

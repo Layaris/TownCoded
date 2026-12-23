@@ -189,7 +189,7 @@ Approved by the owner on 2026-12-22, to build next in a separate piece of work (
   (taiko, chime, koi, arcade cabinet), “your friend is here now”
 - [x] **Walk into homes**: open the door and walk through other players' rooms, no window to open
 - [x] Light of every hour, sky, clouds, lawn with moving grass, water and lanterns that light around (2026-12-22)
-- [ ] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
+- [x] **Final audit**, after everything above: bugs, interfaces, cleaner code, lighter game and database. Ask the owner
   before deleting any player data
 
 Not chosen: replay of the best move.
@@ -283,6 +283,8 @@ Not chosen: replay of the best move.
 - [x] Night archipelago with island dragon, ruin routes, reversible aura pairs, personal constellations, familiar trips and night stalls.
 - [x] Easier to understand: tips one at a time, surprise of the day, tour with Kon the fox, tidier island bars, better touch controls.
 - [x] Final pass on the graphics: square, great cherry, lawn, clouds, lighter island from afar.
+- [x] Audit of 300 minutes: everything of this round tried one by one, clean-up, big-town measures, rehearsal of the deploy.
+- [x] Second audit, then the single deploy of the branch.
 
 ### Ten ideas of 2026-12-22 (approved by the owner)
 - [x] Five masters after the tengu, one for each class.

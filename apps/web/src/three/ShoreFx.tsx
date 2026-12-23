@@ -87,7 +87,7 @@ export function ShoreFx({ world, light }: { world: WorldSnapshot; light: boolean
     <>
       <group name="Bait stall" position={[stall.x, 0, stall.z]} rotation-y={stall.ry}>
         <SoftGraphic fallback={<mesh geometry={stallModel()} material={isleMaterial()} castShadow={!light} receiveShadow dispose={null} raycast={none} />}>
-          <HomeModel url={`${graphicsAssets}/attivita/bait_stall-v2.glb`} name="bait-stall" shadows={!light} night />
+          <HomeModel url={`${graphicsAssets}/attivita/bait_stall-v3.glb`} name="bait-stall" shadows={!light} night />
         </SoftGraphic>
       </group>
       {[...lines.values()].map((l) => <Rod key={`${l.handle}:${l.born}`} line={l} world={world} />)}

@@ -85,7 +85,6 @@ export function setCourses(list: CourseCard[]) {
   course.list = list;
   tell();
 }
-export const isCoursing = () => !!course.play;
 
 function begin(play: Omit<CoursePlay, 'run' | 'cursor' | 'near' | 'kind'> & { kind?: PieceKind }) {
   course.play = { kind: 'ring', ...play, run: newRun(play.world.pieces[0] ?? { kind: 'start', x: 0, y: 0, z: 0 }), cursor: null, near: -1 };

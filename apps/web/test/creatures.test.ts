@@ -32,7 +32,7 @@ describe('yokai, ghost and fish', () => {
   });
 
   it('the heavy things on the island carry a coarse copy', () => {
-    for (const name of ['attivita/bait_stall-v2', 'ambiente/familiar_pen-v2', 'ambiente/familiar_tomb-v2']) {
+    for (const name of ['attivita/bait_stall-v3', 'ambiente/familiar_pen-v2', 'ambiente/familiar_tomb-v2']) {
       const raw = readFileSync(file(`/assets/towncoded-3d-v1/${name}.glb`));
       const { meshes, accessors } = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString()) as { meshes: { name: string; primitives: { indices: number }[] }[]; accessors: { count: number }[] };
       const corners = (far: boolean) => meshes.filter((m) => (m.name === 'from-afar') === far).flatMap((m) => m.primitives).reduce((n, p) => n + accessors[p.indices]!.count, 0);

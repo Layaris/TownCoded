@@ -47,7 +47,7 @@ export function bokken(far = false): Part[] {
       }, (u, v) => {
         const near = Math.min(...knots.map((n) => Math.abs(u - n)));
         return cane(u).multiplyScalar((near < 0.006 ? 0.55 : near < 0.02 ? 1.08 : 1) * (0.94 + 0.06 * Math.sin(v * 60 + k * 2)));
-      }, true),
+      }),
       color: '#ffffff', roughness: 0.42,
     });
   }
@@ -105,7 +105,7 @@ export function fan(far = false, cherry = false): Part[] {
     const rib = sheet(far ? 3 : 10, far ? 6 : 8, (u, v) => {
       const b = v * TAU, w = edge ? 0.021 + 0.013 * u : 0.0125 * (1 - 0.45 * u), h = edge ? 0.0125 : 0.0075;
       return [Math.sign(Math.sin(b)) * Math.pow(Math.abs(Math.sin(b)), 0.6) * w, Math.cos(b) * h, -0.05 + u * (edge ? long + 0.07 : from + 0.09)];
-    }, undefined, true);
+    });
     parts.push({ geometry: rib.rotateY(a), color: cherry ? (edge ? '#a8683a' : '#d9a566') : edge ? '#33303f' : '#54302a', roughness: edge ? 0.3 : 0.45, metalness: edge ? 0.35 : 0 });
     if (edge) for (let k = 0; k < 7; k++) for (const y of [0.0125, -0.0125]) parts.push(gold(ball([0, y, 0.10 + k * 0.075], 0.0105, [0.8, 0.35, 1.5], 8).rotateY(a)));
   }
@@ -145,7 +145,7 @@ export function spear(far = false): Part[] {
   const parts: Part[] = [];
   const top = 0.98, tail = -0.84;
   const lacquer = blend([[0, '#5d1020'], [0.3, '#a81c28'], [0.7, '#d63a34'], [1, '#c02a2c']]);
-  parts.push({ geometry: sheet(far ? 12 : 60, far ? 8 : 14, (u, v) => { const a = v * TAU, r = 0.0285 - 0.003 * u; return [Math.sin(a) * r, Math.cos(a) * r, tail + (top - tail) * u]; }, (u, v) => lacquer(u).multiplyScalar(0.96 + 0.05 * Math.sin(v * TAU * 2)), true), color: '#ffffff', roughness: 0.24 });
+  parts.push({ geometry: sheet(far ? 12 : 60, far ? 8 : 14, (u, v) => { const a = v * TAU, r = 0.0285 - 0.003 * u; return [Math.sin(a) * r, Math.cos(a) * r, tail + (top - tail) * u]; }, (u, v) => lacquer(u).multiplyScalar(0.96 + 0.05 * Math.sin(v * TAU * 2))), color: '#ffffff', roughness: 0.24 });
   for (const z of [-0.66, -0.30, 0.28, 0.66, 0.86]) {
     parts.push(gold(turned([[0.026, z - 0.032], [0.034, z - 0.028], [0.0335, z + 0.028], [0.026, z + 0.032]], 18)));
     for (const s of [-1, 1]) parts.push(gold(hoop(0.0345, 0.0042, z + s * 0.022, 18), '#ffe08a'));

@@ -39,4 +39,6 @@ body:has(.solo) :is(.walk-talk, .walk-chat) { display:none; }
 @media (max-width:480px) { .solo-score { min-width:112px; } .solo-count { font-size:96px; } }
 @media (prefers-reduced-motion:reduce) { .solo-score > b, .solo-score em { animation:none; } }
 /* Low screens: the card scrolls, what starts the game stays in sight. */
-.solo-card > .row { position:sticky; bottom:-1px; margin-bottom:-4px; padding:8px 0 4px; background:linear-gradient(#17465400,#174654 26%); }
+/* As wide as the card and of its own colour down there: no band around the buttons. */
+.solo-card > .row { position:sticky; bottom:-18px; margin:0 -20px -18px; padding:10px 20px 18px; background:linear-gradient(#11344400,#113444 30%); }
+.walk-hud .solo-card h2 + p { padding-inline:30px; }

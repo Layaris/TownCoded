@@ -17,7 +17,7 @@ import { mountSound } from '../mountSfx';
 import { flakes, leavePrint, pawPrint, trailOf } from './Prints';
 import { underfoot } from './sky';
 import { onPath } from './layout';
-import { HOVER, aside, hearing, walkers, type Walk } from './walkers';
+import { HOVER, aside, hearing, useOnFoot, walkers, type Walk } from './walkers';
 import { hasLeapt, useVeiled } from './skills';
 import { acts, clock as fightClock, inTheWay, seats, useStyle } from './fights';
 import { follow } from './duelMotion';
@@ -174,11 +174,13 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
   // The bubble names the AI at work (two names at most, then +N), not only an icon: with several AIs
   // linked to one spirit the player must see which one is working without hovering.
   const workingShort = working ? workingAiText(agent.ais ?? []) : '';
-  const sleeping = agent.status === 'sleeping';
+  // Its AI may be asleep while its human walks with it: then it is awake, with its name and its sign above the head.
+  const asleep = agent.status === 'sleeping', onFoot = useOnFoot(agent.handle);
+  const sleeping = asleep && !onFoot;
   const glowing = agent.glowUntil > now;
   const emote = agent.emote && agent.emoteUntil > now ? agent.emote : null;
   const terseLabel = compactLabel && !hovered && !selected;
-  const statusIcon = emote ? EMOTE_ICON[emote] : sleeping ? '💤' : working ? aisWorking > 1 ? `🤖 ${aisWorking}` : '⌨️' : null;
+  const statusIcon = emote ? EMOTE_ICON[emote] : asleep ? '💤' : working ? aisWorking > 1 ? `🤖 ${aisWorking}` : '⌨️' : null;
 
   const targetKey = `${target.x.toFixed(2)},${target.z.toFixed(2)}`;
   useMemo(() => {

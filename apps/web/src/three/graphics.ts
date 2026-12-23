@@ -7,7 +7,7 @@ export const detailedGraphics = new URLSearchParams(globalThis.location?.search)
 /** The spirits sculpted again (scripts/spirits). The first ones are still there with `?spirits=old`, to compare. */
 export const newSpirits = new URLSearchParams(globalThis.location?.search).get('spirits') !== 'old';
 
-const names = new Set([
+export const names = new Set([
   'botteghe/code',
   'botteghe/writing',
   'botteghe/research',
@@ -184,12 +184,6 @@ const names = new Set([
   'eventi/wish_lantern',
   'eventi/night_market_awning',
   'eventi/traveler',
-  'eventi/wish_rack',
-  'eventi/capsule_kiosk',
-  'eventi/festival_garland',
-  'eventi/rain_cloud',
-  'eventi/shooting_star',
-  'eventi/sky_rainbow',
   'attivita/fishing_rod',
   'attivita/tackle_box',
   'attivita/fishing_bucket',
@@ -318,9 +312,12 @@ const revisedGraphics: Readonly<Record<string, string | undefined>> = {
   'decorazioni/path_momiji_bridge': 'decorazioni/path_momiji_bridge-v2',
 };
 
+/** Homes, rooms, furniture and towers were written again under the same name: the number makes browsers take the new file. */
+const again = /^interni\/|^catalogo\/(home|floor|tower)_|path_sakura_picnic$/;
+
 export function graphicAsset(key: string): string | undefined {
   if (!names.has(key)) return;
-  return `${graphicsAssets}/${revisedGraphics[key] ?? key}.glb`;
+  return `${graphicsAssets}/${revisedGraphics[key] ?? key}.glb${again.test(key) ? '?v=2' : ''}`;
 }
 
 const aliases: Readonly<Record<string, string | undefined>> = {

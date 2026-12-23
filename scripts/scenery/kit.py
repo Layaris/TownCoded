@@ -12,7 +12,7 @@ from numba import njit, prange
 from scipy import sparse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
-from sculpt import CUT, Creature, Glb, mix, noise, rgb, smooth, strands, unit  # noqa: E402,F401
+from sculpt import CUT, Creature, Glb, mix, noise, rgb, right_way, smooth, strands, unit  # noqa: E402,F401
 
 TAU, PI = 2 * np.pi, np.pi
 
@@ -368,6 +368,7 @@ class Model:
         V, T = shape
         if normals is None:
             V, T = weld(V, T, 1e-6)
+            T = right_way(V, T)
         V, T, N, bump = facing(V, T, crease)
         if normals is not None:
             N = normals

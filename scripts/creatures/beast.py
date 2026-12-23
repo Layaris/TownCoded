@@ -17,7 +17,7 @@ from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
 import io  # noqa: E402
 from sculpt import *  # noqa: E402,F401,F403
-from sculpt import Creature, Glb, CUT, _raster, _spread, _vertex_normals, curve, field, grid, merge, mix, noise, rgb, smooth, sphere, strands, tube, unit, _webp, _linear  # noqa: E402,F401
+from sculpt import Creature, Glb, CUT, _raster, _spread, _vertex_normals, curve, field, grid, merge, mix, noise, rgb, right_way, smooth, sphere, strands, tube, unit, _webp, _linear  # noqa: E402,F401
 
 FAST = 'fast' in sys.argv
 PARENT = dict(root=None, body='root', head='body', tail='body', tip='tail', end='tip', frontL='root', frontLb='frontL', backL='root', backLb='backL', earL='head', earLb='earL', wingL='body', wingLb='wingL')
@@ -63,8 +63,8 @@ class Beast(Creature):
         """A part in plain colours. `color`: one or one for each point; `own`: how much it takes the owner's colour; `bone`: one, or None with `skin`."""
         V, T = np.asarray(V, float), np.asarray(T, int)
         n = len(V)
+        T = right_way(V, T)
         N = _vertex_normals(V, T) if N is None else N
-        # Outside is outside, whoever made the shape.
         full = lambda a, w: np.broadcast_to(np.asarray(a, float), (n, w) if w > 1 else (n,)).copy()
         w = np.zeros((n, len(self.bones)))
         if skin is not None:
