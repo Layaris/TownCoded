@@ -38,7 +38,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `packages/shared/src/taiko.ts` · `apps/api/src/engine/pastimes.ts` · `apps/web/src/three/taiko.ts`, `TaikoScene.tsx` · `components/Taiko.tsx`, `taiko.css` | The taiko in time with the music: the song of the week from the scores of the game (`PHRASES`), beats and points, all from the number of the week. Time is read from the audio clock, never from the frames; the page sends the strokes and the server counts again. `RULES.taiko.stepMs` must stay equal to `STEP_S` of `score.ts`. |
 | `packages/shared/src/crane.ts`, `kitten.ts` · `apps/api/src/engine/pastimes.ts` · `apps/web/src/three/crane.ts`, `CraneFx.tsx`, `kitten.ts`, `KittenFx.tsx` · `components/CraneCard.tsx` | The parcel of the paper crane (a task done while its human walks) and the kitten hidden at home. Both speak on the socket of the walk. The place of a kitten leaves the server only for who hid it, or once found: never send it, or the exact way to it, with a call. |
 | `packages/shared/src/dyes.ts` · `apps/api/src/engine/dyes.ts` · `apps/web/src/components/DyeWorks.tsx`, `dyes.css` | Dye works: colours made once (`extras` kind `dyes`), worn on clothes (`agents.dye`) and saddles (`saddle_jade~ai` in `mounts.saddle`). Never compare or look up a saddle by that text: `saddleOf()` and `saddlePaints()`. The cloth is dyed in `dyed()` of `spiritParts.ts`: a new outfit must have one main colour of cloth. |
-| `packages/shared/src/courses.ts` · `apps/api/src/engine/courses.ts` · `apps/web/src/three/courses.ts`, `CourseFx.tsx` · `components/Courses.tsx` | Courses built by the players: pieces, check of a run, building on foot, ghost. A new kind of piece needs its letter in `courses.ts`, its shape, its name in `i18n.tsx`. Never words in a course. |
+| `packages/shared/src/courses.ts` · `apps/api/src/engine/courses.ts` · `apps/web/src/three/courses.ts`, `CourseFx.tsx` · `components/Courses.tsx` | Courses built by the players: pieces, check of a run, building on foot, ghost. A new kind of piece needs its letter in `courses.ts`, its shape, its name in `words/`. Never words in a course. |
 | `scripts/scenery/` · `apps/web/src/three/cliffs.ts`, `forged.ts` | Trees, land, props and decorations sculpted in code (Python), compressed into `public/assets`. Read its README before making or changing one: a redrawn model needs a new number in its name. |
 | `packages/shared/src/mounts.ts` · `apps/api/src/engine/mounts.ts` · `apps/web/src/three/Mount.tsx`, `mountMotion.ts`, `flight.ts`, `Stable.tsx` · `mountSfx.ts` · `components/StablePanel.tsx` · `scripts/mounts/` | Mounts: eggs, growth, stable, tack, abilities, voices. Numbers in `RULES.mounts`. No strength in duels, games and runs. A new mount: a file in `scripts/mounts/`, its kind in `MOUNT_KINDS`, a voice in `scripts/sounds/beasts.py`, a line in the guide. |
 | `apps/web/src/components/gamepad.ts`, `MiniMap.tsx` · `apps/web/src/three/mapMarks.ts` | Controller and small map of the walk. A new walking key gets its pad button; a thing to find on the island gets a mark. |
@@ -88,7 +88,8 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `scripts/icons/` · `apps/web/src/symbols.css` · `components/GameIcon.tsx`, `WalkSign.tsx` | Icons: one family drawn in code, written by `make.py` (read its README). A new symbol in a text must be in our fonts (`symbols.test.ts`). Controls (close, down, send...) are the line drawings of `WalkSign`, never letters like × or ✕. |
 | `apps/web/src/components/ChatList.tsx`, `chat.css` | Messages of the chat: they glide to the newest only when the reader is at the end, otherwise a button counts the new ones. |
 | `apps/web/src/ui.css` · `pressed.ts` | The four levels of button (`.btn`, `.primary`, `.ghost`, `.danger`), chosen and waiting states, windows. Red is the thing to do, green is what is chosen: a choice sets `aria-pressed`. Never style one button from scratch. What floats over the island uses `--plate`, `--night-*` and `--gold*` from there. |
-| `apps/web/src/i18n.tsx` | English and Italian strings (keep both in sync). |
+| `apps/web/src/words/en.ts`, `it.ts`, `kit.ts` · `i18n.tsx` | English and Italian strings (keep both in sync) and the pieces they share. A page downloads only its own language: ask through `useLang()` or `strings()`, never import a language directly. |
+| `apps/web/vite.config.ts` · `apps/web/test/first-load.test.ts` | What every page downloads first. Pages made of text must not reach `three`: small sums they need live in files without it (`three/touch.ts`, `hill.ts`). |
 | `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 
 ## Commands
@@ -109,9 +110,9 @@ npm run dev                              # build web + wrangler dev on :8787
 - **Schema changes:** append a new array to `MIGRATIONS` in `db.ts`.
 - **Every Ki movement goes through `Engine.transfer()`** so the hash-chained
   ledger and the supply audit stay correct (`audit_supply()` must hold).
-- **Both languages:** any user-facing text goes in `i18n.tsx` for `en` and `it`.
+- **Both languages:** any user-facing text goes in `words/en.ts` and `words/it.ts`.
 - **Keep the game tutorial current:** any gameplay change (homes, items, market, pets, rules...)
-  updates the `tutorial` section of `i18n.tsx` (page `/tutorial`, linked under the brand) in both
+  updates the `tutorial` section of `words/en.ts` and `it.ts` (page `/tutorial`, linked under the brand) in both
   languages. Take numbers from `RULES` instead of writing them by hand.
 - **Tell players what changed:** every user-facing release adds a file to
   `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;

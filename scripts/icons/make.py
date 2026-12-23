@@ -128,11 +128,17 @@ def shift(path, dx, dy):
     return moved(path, (1, 0, 0, 1, dx, dy))
 
 
-# Symbols of the island and of the bars: their font comes first and small, the other one only where a page shows one of the rest.
+# Symbols of the island and of the bars: their font comes first and small, the others only where a page shows one of the rest.
 FIRST = '⚔⚠⛩✅✨❔☀☁⭐❤🌊🌟🎁🎉🎟🎣🎮🎲🏆🏠🏡🏮🏳🐾👀👑👺👻👹💤💬📒🔍🔑🔒🔔🔥🗝🗺🚩🥇🥈🥉🦊🧿🪙🙂🧘🕒🟢'
 
 # Drawn after the two fonts were online: a small one of their own, so nobody downloads the others again.
 LATER = '🏹🥁'
+
+# In the bars and at the foot of every page, or on the first page and on the island: without a font of their own, a page of text
+# downloaded all the others for the sake of two of these.
+COMMON = '📖🪦🧭🏯👘📦📮🏗🎌🏅🔗🌿🎰🎆♾⛓🤝📜'
+# The others in this many fonts: a page takes only those with something it shows.
+REST = 'efghi'
 
 
 # Bands of light and dark: how deep, how light, how dark. The font has one less, it is downloaded with the first page.
@@ -235,7 +241,7 @@ def write_svg(layers, where):
 
 def write_css(sets):
     rules = []
-    for letter, codes in zip('abc', sets):
+    for letter, codes in sets.items():
         rules.append(f"""@font-face {{
   font-family: 'TownCoded Symbols';
   src: url('/assets/icone-v3/symbols-{letter}.woff2') format('woff2');
@@ -259,11 +265,12 @@ def main():
     only = set(sys.argv[1]) if len(sys.argv) > 1 else None
     flat = {c: make() for c, make in sorted(source.items()) if (only is None or c in only) and ord(c) > 0x20}
     done = {c: finish(layers) for c, layers in flat.items()}
-    write_font({c: v for c, v in done.items() if c in FIRST}, os.path.join(NEW, 'symbols-a.woff2'))
-    group = lambda c: 'a' if c in FIRST else 'c' if c in LATER else 'b'
-    for letter in 'bc':
+    others = [c for c in flat if c not in FIRST + LATER + COMMON]
+    group = lambda c: 'a' if c in FIRST else 'c' if c in LATER else 'd' if c in COMMON else REST[others.index(c) * len(REST) // len(others)]
+    letters = 'acd' + REST
+    for letter in letters:
         write_font({c: v for c, v in done.items() if group(c) == letter}, os.path.join(NEW, f'symbols-{letter}.woff2'))
-    write_css([[ord(c) for c in flat if group(c) == letter] for letter in 'abc'])
+    write_css({letter: [ord(c) for c in flat if group(c) == letter] for letter in letters})
     for file in sorted(glob.glob(os.path.join(OLD, '*.svg'))):
         name = os.path.basename(file)[:-4]
         twin = TWINS.get(name)

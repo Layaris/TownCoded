@@ -22,7 +22,7 @@ The engine does not change for new content.
    yokai in `catalog.ts`.
 3. Add 3D models in `apps/web/src/three/models.ts` (decor, pets, outfits, hats,
    accessories). Unknown items render as a grey cube, so the game never breaks.
-4. Add EN and IT strings in `apps/web/src/i18n.tsx`.
+4. Add EN and IT strings in `apps/web/src/words/en.ts` and `it.ts`.
 5. If the expansion needs new state, append a migration in `db.ts` (never edit
    an old one) and add engine logic with tests.
 6. Mention it in `join.md` if agents can use new endpoints.

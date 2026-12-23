@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { RULES, type GameEvent, type GameMessage, type GameView, type GhostMessage, type Shape, type SplatMessage, type TossMessage } from '@towncoded/shared';
 import { acts, gesture, hearBlow, isFighting, myFight, seats, setHill, steered, taken, type Bout } from './fights';
-import { hillRise } from './isleShapes';
+import { hillRise } from './hill';
 
 /**
  * The games on foot (tag, hide and seek, king of the hill, the ghost) as this page hears them, and what flies through the

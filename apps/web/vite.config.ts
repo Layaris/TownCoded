@@ -32,12 +32,15 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('/node_modules/three/')) return 'three';
-          if (id.includes('/node_modules/@react-three/')) return 'r3f';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            // By itself, or it would be packed with the 3D library, which the pages made of text never need.
+            { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 3 },
+            { name: 'three', test: /\/node_modules\/three\//, priority: 2 },
+            { name: 'r3f', test: /\/node_modules\/@react-three\//, priority: 1 },
+          ],
         },
       },
     },

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { RULES, SHAPES, climbCourse } from '@towncoded/shared';
 import { describe, expect, it } from 'vitest';
-import { HILL, hillRise } from '../src/three/isleShapes';
+import { HILL, hillRise } from '../src/three/hill';
 import { CAP } from '../src/three/skyShapes';
 import { sculpted } from '../src/three/sculpted';
 

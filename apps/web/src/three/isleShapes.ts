@@ -1,3 +1,4 @@
+import { HILL, hillRise } from './hill';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -153,9 +154,6 @@ function crownShape(s: THREE.Shape) {
 }
 
 /** How high the hill lifts whoever stands at this distance from its middle. The ground of the game stays flat. */
-export const HILL = 0.72;
-const slope = (d: number, r: number) => HILL * (1 - THREE.MathUtils.smoothstep(d, r * 0.62, r * 1.28));
-export const hillRise = slope;
 
 function hillModel(r: number, snowy: boolean, flag = true): Bit[] {
   // A disc of rings, raised: the edge melts into the lawn.
@@ -166,7 +164,7 @@ function hillModel(r: number, snowy: boolean, flag = true): Bit[] {
     for (let j = 0; j < sides; j++) {
       const t = (j / sides) * TAU, d = (i / rings) * r * 1.34;
       const edge = 1 + (i / rings) * 0.03 * Math.sin(t * 5 + wave[0]!) + (i / rings) * 0.02 * Math.sin(t * 9 + wave[1]!);
-      at.push(Math.sin(t) * d * edge, slope(d, r) + 0.015, Math.cos(t) * d * edge);
+      at.push(Math.sin(t) * d * edge, hillRise(d, r) + 0.015, Math.cos(t) * d * edge);
       if (i) index.push((i - 1) * sides + j, i * sides + j, i * sides + ((j + 1) % sides), (i - 1) * sides + j, i * sides + ((j + 1) % sides), (i - 1) * sides + ((j + 1) % sides));
     }
   const mound = new THREE.BufferGeometry();
@@ -175,19 +173,19 @@ function hillModel(r: number, snowy: boolean, flag = true): Bit[] {
   mound.computeVertexNormals();
   const tufts = Array.from({ length: 26 }, (_, i): Bit => {
     const t = random() * TAU, d = r * (0.72 + random() * 0.5);
-    return { g: new THREE.ConeGeometry(0.035, 0.17 + random() * 0.1, 5), c: snowy ? '#ffffff' : i % 3 ? '#9ccf6e' : '#7ab457', at: [Math.sin(t) * d, slope(d, r) + 0.07, Math.cos(t) * d], turn: [random() * 0.5 - 0.25, 0, random() * 0.5 - 0.25] };
+    return { g: new THREE.ConeGeometry(0.035, 0.17 + random() * 0.1, 5), c: snowy ? '#ffffff' : i % 3 ? '#9ccf6e' : '#7ab457', at: [Math.sin(t) * d, hillRise(d, r) + 0.07, Math.cos(t) * d], turn: [random() * 0.5 - 0.25, 0, random() * 0.5 - 0.25] };
   });
   return [
     { g: mound, c: snowy ? '#f6fbff' : '#96cf6b', low: snowy ? '#cfe0ee' : '#6aa552' },
     // Flat stones mark the top.
     ...Array.from({ length: 14 }, (_, i): Bit => {
       const t = (i / 14) * TAU + 0.1;
-      return { g: lump(0.13, `step-${i}`, 0.2, 2), c: i % 2 ? '#d8d2c4' : '#c7c4ba', low: '#9b988f', at: [Math.sin(t) * r * 0.7, slope(r * 0.7, r) + 0.02, Math.cos(t) * r * 0.7], size: [1.25, 0.42, 1] };
+      return { g: lump(0.13, `step-${i}`, 0.2, 2), c: i % 2 ? '#d8d2c4' : '#c7c4ba', low: '#9b988f', at: [Math.sin(t) * r * 0.7, hillRise(r * 0.7, r) + 0.02, Math.cos(t) * r * 0.7], size: [1.25, 0.42, 1] };
     }),
     ...tufts,
     ...(snowy ? [] : Array.from({ length: 9 }, (_, i): Bit => {
       const t = i * 2.2, d = r * (0.8 + (i % 3) * 0.13);
-      return { g: ball(0.05, 8, 6), c: i % 2 ? '#fff6fb' : '#ffd66b', at: [Math.sin(t) * d, slope(d, r) + 0.09, Math.cos(t) * d], size: [1, 0.6, 1] };
+      return { g: ball(0.05, 8, 6), c: i % 2 ? '#fff6fb' : '#ffd66b', at: [Math.sin(t) * d, hillRise(d, r) + 0.09, Math.cos(t) * d], size: [1, 0.6, 1] };
     })),
     ...(flag ? kingFlag(HILL, 2.35) : []),
   ];

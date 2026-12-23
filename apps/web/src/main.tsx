@@ -1,7 +1,7 @@
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { LangProvider, strings } from './i18n';
+import { App, openPage } from './App';
+import { LangProvider, initialLang, loadWords, strings } from './i18n';
 import { ThemeProvider } from './theme';
 import './styles.css';
 import './town-paper.css';
@@ -60,14 +60,21 @@ class Crash extends Component<{ children: ReactNode }, { broken: boolean }> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Crash>
-      <LangProvider>
-        <ThemeProvider>
-          <App />
-        </ThemeProvider>
-      </LangProvider>
-    </Crash>
-  </StrictMode>,
-);
+openPage();
+const lang = initialLang();
+// The other language is better than a blank page.
+void loadWords(lang)
+  .catch(() => loadWords(lang === 'it' ? 'en' : 'it'))
+  .then(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <Crash>
+          <LangProvider>
+            <ThemeProvider>
+              <App />
+            </ThemeProvider>
+          </LangProvider>
+        </Crash>
+      </StrictMode>,
+    ),
+  );

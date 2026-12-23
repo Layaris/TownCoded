@@ -20,7 +20,7 @@ TownCoded nello stesso momento. Serve a non rompere il lavoro degli altri.
 | Grafica 3D (modelli GLB) | `apps/web/public/assets/`, `apps/web/src/three/` | Zona dell'AI della grafica (ChatGPT). Le altre AI non cambiano i modelli: scrivono in `docs/MODELLI-DA-FARE.md` cosa serve. |
 | Motore del gioco | `apps/api/src/engine/`, `packages/shared/src/` | Zona di Claude (logica, economia, regole). |
 | Database | `apps/api/src/engine/db.ts` | **Una sola AI alla volta** aggiunge una "migrazione" (in fondo alla lista). Due migrazioni nello stesso momento hanno lo stesso numero e rompono il sito. |
-| Testi del sito | `apps/web/src/i18n.tsx` | Tutti lo toccano: solo **aggiungere** righe, mai riordinare o riformattare il file. Sempre inglese **e** italiano. |
+| Testi del sito | `apps/web/src/words/en.ts` e `it.ts` | Tutti lo toccano: solo **aggiungere** righe, mai riordinare o riformattare il file. Sempre inglese **e** italiano. |
 | Novità per i giocatori | `apps/web/src/news/` | Un **file nuovo** per ogni voce (`news/README.md` dice come). Non toccare `changelog.ts`. |
 | Stato e piani | `docs/status/`, `docs/ROADMAP.md` | Un **file nuovo** in `docs/status/` per ogni lavoro finito (`docs/status/README.md` dice come), invece di righe in `STATUS.md`. |
 

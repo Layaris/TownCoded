@@ -14,7 +14,7 @@ const gilt = (p, n, c) => c.set(DEEP).lerp(k2.set(GOLD), smoothstep(n.y, -0.7, 0
 /** A flat crown, for banners: the outline of the old one. */
 const crest = (k, depth) => new THREE.ExtrudeGeometry(new THREE.Shape([[-0.2, 0], [0.2, 0], [0.24, 0.24], [0.11, 0.13], [0, 0.3], [-0.11, 0.13], [-0.24, 0.24]].map(([x, y]) => new THREE.Vector2(x * k, y * k))), { depth, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.004, bevelSegments: 1 });
 
-// --- the hill: the game lifts whoever stands on it by this very curve (HILL and slope() of isleShapes.ts) --------------------------
+// --- the hill: the game lifts whoever stands on it by this very curve (HILL and hillRise() of hill.ts) --------------------------
 const HILL = 0.72, R = 2.35, slope = (d) => HILL * (1 - smoothstep(d, R * 0.62, R * 1.28));
 function hill(m, snow) {
   const wave = [m.random() * TAU, m.random() * TAU], s = 3.7, rings = m.afar ? 7 : 26, sides = m.afar ? 24 : 84;

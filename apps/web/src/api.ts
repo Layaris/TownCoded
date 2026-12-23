@@ -31,10 +31,21 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   return data as T;
 }
 
+/** Reads on their way: several pieces of a page that open together ask the same thing, and one answer is enough for all. */
+const asking = new Map<string, Promise<unknown>>();
+function read<T>(path: string): Promise<T> {
+  // After a write everybody wants to know how it is now.
+  if (posts) return request<T>('GET', path);
+  const on = asking.get(path) ?? request<T>('GET', path).finally(() => asking.delete(path));
+  asking.set(path, on);
+  return on as Promise<T>;
+}
+
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
+  get: read,
   post: <T>(path: string, body: unknown = {}) => {
     posts++;
+    asking.clear();
     return request<T>('POST', path, body).finally(() => posts--);
   },
 };
