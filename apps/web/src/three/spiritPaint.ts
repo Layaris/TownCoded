@@ -81,8 +81,8 @@ float hairNoise(vec2 p) {
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 
 /* --- the face: x to its left, y up, in the measures of the head (EYE, NOSE, MOUTH of scripts/spirits/head.py). --- */
-const vec2 EYE = vec2(.169, 1.690);
-const float BIG = 1.14;
+const vec2 EYE = vec2(.174, 1.692);
+const float BIG = 1.25;
 const float IN = .080, OUT = .088;   // from the middle of the eye to its two corners
 // The line between the corners: the outer one is a little higher.
 float corners(float u) { return mix(-.019, .013, u); }
@@ -123,7 +123,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
 
   // Mouth: two soft lips and the line between them; open, a rounded D with teeth and tongue.
   float open = uMood.y, half_ = mix(.050, .045, fine_) + .020 * open + .009 * max(uMood.x, 0.0), mx = q.x / half_;
-  float bend = uMood.x * (.013 + .008 * open);
+  float bend = uMood.x * (.019 + .004 * open);
   float bow = .0016 * (1.0 - 1.6 * exp(-mx * mx * 14.0)) * (1.0 - open);
   float top = 1.4865 + bend * (mx * mx - .42) * (1.0 - .5 * open) + bow;
   vec3 ink = mix(skin * vec3(.36, .14, .12), vec3(.16, .050, .045), .5);
@@ -154,7 +154,7 @@ vec3 face(vec3 skin, vec2 q, float w, vec3 toEye) {
   // Brows: single hairs laid along an arch, thin where they end.
   vec2 e = vec2(m.x, q.y - uMood.z * .020);
   float bu = clamp((e.x - .078) / .190, 0.0, 1.0), tilt = uMood.w * .032;
-  float arch = 1.8120 + mix(.000, .010, fine_) + mix(.016, .024, fine_) * sin(min(bu * 1.30, 1.0) * 1.5708) - .032 * smoothstep(.55, 1.0, bu) * bu + tilt * (1.0 - 1.6 * bu);
+  float arch = 1.8180 + mix(.000, .010, fine_) + mix(.016, .024, fine_) * sin(min(bu * 1.30, 1.0) * 1.5708) - .032 * smoothstep(.55, 1.0, bu) * bu + tilt * (1.0 - 1.6 * bu);
   float thick_ = mix(.0122, .0082, fine_) * smoothstep(-.20, .20, bu) * (1.0 - .86 * smoothstep(.35, 1.0, bu)) + .0012;
   float lean_ = (e.y - arch) / thick_;
   // Combed towards the temple, and up where they begin; seen only from close.
