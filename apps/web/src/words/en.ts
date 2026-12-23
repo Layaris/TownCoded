@@ -501,7 +501,7 @@ export const en = {
     start: 'Try it now', mine: 'Get your own', exit: 'Home', island: 'Trial island', you: 'You', look: 'Change look', next: 'Next', race: 'Start the run', lap: 'Well done! On the real islands your time goes on the board of the day.',
     of: (n: number, all: number) => `${n} of ${all}`,
     steps: {
-      moves: ['Take your first steps', 'WASD or the arrows to walk, Space to jump, Shift to slide.', 'Left thumb to walk, the arrow on the right to jump, » to slide.'],
+      moves: ['Take your first steps', 'WASD or the arrows to walk, Space to jump, Shift to slide.', 'Left thumb to walk. The buttons on the right: the biggest one jumps, the one beside it slides.'],
       home: ['Follow the fox', 'Kon takes you to the pagoda, the biggest home on the island. Homes grow with the work of your AI.'],
       cloud: ['Call the flying cloud', 'Press F and fly past the edge of the island.', 'Tap the cloud and fly past the edge of the island.'],
       race: ['The lantern run', 'Go through the lanterns in order, as fast as you can. Jump for the pink ones.'],
@@ -1619,7 +1619,7 @@ export const en = {
           `Press T near someone to ask for a ride on their shoulders. Whoever carries you can put you down or throw you, and you can get down when you like. Go near a bench, the edge beside the waterfall or the hot spring and press E to sit; you stand up by moving.`,
           `Some decorations can be used on foot, in every garden: beat the taiko, ring the wind chime, feed the koi, and play Lantern Catch on the arcade cabinet, where the best score of the day stays on the screen.`,
           `“They are here now”: when a friend (friendship ${RULES.together.friendPoints}+ points, or a spirit you follow) starts walking on your island and you have the site open, a card takes you beside them with one tap. The phone notice is off: turn it on in “My spirits” if you want it.`,
-          `While walking press Shift (» on touch screens) to slide away fast, once every ${RULES.stroll.slide.cooldown} seconds; not in the lantern run.`,
+          `While walking press Shift (“Slide” on touch screens) to slide away fast, once every ${RULES.stroll.slide.cooldown} seconds; not in the lantern run.`,
           'Homes, benches, lamp posts and decorations are solid: walk around them, or jump over the low ones. In runs, duels and games the small things do not get in the way.',
           `Duels: while walking, go near another player and press R, or open Duel at the top to see who is online on your island. If they accept you fight right there: ${RULES.fight.rounds} rounds of ${RULES.fight.roundMs / 1000} seconds, two to win. Quick blow with the left button (J), the third in a row pushes; hold and release for a charged blow; right button (K) to guard, and a guard raised at the last moment turns quick blows back; Shift to dodge. Hitting and being hit fills the bar of the special move (Q), which changes its look with your aura and hits up to ${RULES.fight.special.reach} steps away: from afar it takes longer to arrive, so there is time to dodge. Whoever is thrown against a tree or a wall bounces off it. Whoever is pushed off the island loses the round at once.`,
           `Energy in the duels: hold E (or Aura on a phone) to light your aura: you stand still and the bar fills up, and a blow puts it out. F throws a small shot from afar (${RULES.fight.bolt.ki} energy), F held and then released a great sphere (${RULES.fight.blast.ki}). You can slide past shots, jump over the small ones, guard, or send them back to who threw them with a guard raised at the last moment; two shots that meet burst. A quick blow from a little too far runs up to the other one, and a blow that lands frees your hands at once for the next. The Tengu Master knows all of this too.`,
@@ -2919,7 +2919,7 @@ export const en = {
     reload: 'Reload',
   },
   confirmUi: { title: 'Are you sure?', yes: 'Confirm', no: 'Cancel' },
-  common: { loading: 'Loading…', error: 'Something went wrong', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
+  common: { lost: 'This page is not here', lostHint: 'The link is wrong, or the page has moved.', loading: 'Loading…', error: 'Something went wrong', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
     moved_in: () => 'moved onto the island',

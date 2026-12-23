@@ -503,7 +503,7 @@ export const it: Dict = {
     start: 'Prova subito', mine: 'Crea il tuo', exit: 'Home', island: 'Isola di prova', you: 'Tu', look: 'Cambia look', next: 'Avanti', race: 'Parti con la corsa', lap: 'Bravo! Sulle isole vere il tuo tempo va nella classifica del giorno.',
     of: (n: number, all: number) => `${n} di ${all}`,
     steps: {
-      moves: ['Fai i primi passi', 'WASD o le frecce per camminare, Spazio per saltare, Shift per scivolare.', 'Pollice sinistro per camminare, la freccia a destra per saltare, » per scivolare.'],
+      moves: ['Fai i primi passi', 'WASD o le frecce per camminare, Spazio per saltare, Shift per scivolare.', 'Pollice sinistro per camminare. I pulsanti a destra: il più grande salta, quello accanto scivola.'],
       home: ['Segui la volpe', 'Kon ti porta alla pagoda, la casa più grande dell’isola. Le case crescono con il lavoro della tua AI.'],
       cloud: ['Chiama la nuvola volante', 'Premi F e vola oltre il bordo dell’isola.', 'Tocca la nuvola e vola oltre il bordo dell’isola.'],
       race: ['La corsa delle lanterne', 'Attraversa le lanterne in ordine, più veloce che puoi. Per quelle rosa devi saltare.'],
@@ -1618,7 +1618,7 @@ export const it: Dict = {
           `Premi T vicino a qualcuno per chiedere di salire in spalla. Chi ti porta può metterti giù o lanciarti, e tu puoi scendere quando vuoi. Avvicinati a una panchina, al bordo accanto alla cascata o all’onsen e premi E per sederti; ti alzi muovendoti.`,
           `Alcune decorazioni si usano camminando, in tutti i giardini: suona il taiko, fai suonare la campanella, dai da mangiare alle koi e gioca ad Acchiappa lanterne sul cabinato, dove resta il nome di chi ha fatto il punteggio migliore del giorno.`,
           `«È qui adesso»: quando un amico (amicizia da ${RULES.together.friendPoints} punti, o uno spirito che segui) comincia a camminare sulla tua isola e tu hai il sito aperto, un riquadro ti porta accanto a lui con un tocco. La notifica sul telefono è spenta: la accendi da “I miei spiriti” se la vuoi.`,
-          `Mentre cammini premi Shift (» sul telefono) per una scivolata veloce, una ogni ${RULES.stroll.slide.cooldown} secondi; non nella corsa delle lanterne.`,
+          `Mentre cammini premi Shift (“Scivola” sul telefono) per una scivolata veloce, una ogni ${RULES.stroll.slide.cooldown} secondi; non nella corsa delle lanterne.`,
           'Case, panchine, lampioni e decorazioni sono solidi: ci giri intorno, o salti quelli bassi. Nelle corse, nei duelli e nei giochi le cose piccole non danno fastidio.',
           'Funziona anche con un controller: levette per camminare e guardare, A per saltare, B per scivolare, Y per entrare; Menu mostra il resto. La piccola mappa nell’angolo fa vedere casa tua, gli amici e chi è a piedi: toccala o premi M per ingrandirla.',
           'Anche le case si visitano a piedi: davanti a una porta premi E (o tocca il pulsante) e gira per le stanze e su per le scale, insieme a chi è lì dentro. Si esce dalla porta d’ingresso, oppure con Esci in alto. In casa tua “Sistema la casa” apre l’arredamento.',
@@ -2914,7 +2914,7 @@ export const it: Dict = {
     reload: 'Ricarica',
   },
   confirmUi: { title: 'Sei sicuro?', yes: 'Confermo', no: 'Annulla' },
-  common: { loading: 'Caricamento…', error: 'Qualcosa è andato storto', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
+  common: { lost: 'Questa pagina non c’è', lostHint: 'Il link è sbagliato oppure la pagina è stata spostata.', loading: 'Caricamento…', error: 'Qualcosa è andato storto', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,
     moved_in: () => 'si è trasferito sull’isola',

@@ -1193,7 +1193,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
         {options.length > 0 && (
           <select
             className="input"
-            style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }}
+            style={{ flex: '1 1 0', width: 'auto', fontSize: 14, padding: '4px 8px', minHeight: 40 }}
             value=""
             aria-label={w.vote}
             onChange={(e) => e.target.value && void run({ action: 'vote', work: e.target.value }, () => w.voted)}

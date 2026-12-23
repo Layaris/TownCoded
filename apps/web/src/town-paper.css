@@ -147,3 +147,8 @@
   .town-paper .topnav .navlinks > .me-link { min-height: 44px; display: inline-flex; align-items: center; }
   .town-paper footer.site :is(a, .linklike) { display: inline-block; padding-block: 6px; }
 }
+
+/* An iPhone zooms the whole page into a field with words smaller than 16px, and leaves it zoomed. */
+@media (hover: none) and (pointer: coarse) {
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) { font-size: 16px !important; }
+}

@@ -154,10 +154,9 @@ export function App() {
           {route.page === 'clan' && <ClansPage tag={route.tag} />}
           {route.page === 'notfound' && (
             <div className="container page empty">
-              <h1>404</h1>
-              <p>
-                <a href="/">TownCoded</a>
-              </p>
+              <h1>{t.common.lost}</h1>
+              <p>{t.common.lostHint}</p>
+              <a className="btn primary" href="/world">{t.nav.world}</a>
             </div>
           )}
         </Suspense>
