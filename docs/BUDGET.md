@@ -59,6 +59,7 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   island (`island_id = ? OR island_id IS NULL` with an `ORDER BY` reads them all). Now the things of the homes are remembered
   until they change (`kept()` in `core.ts`) and the news come from two short walks along the index: about 280 rows instead of 4,000 in the
   measured town (12 homes, 130 things each). `test/worker/righe.test.ts` keeps it so. The snapshot row of the table above was too optimistic.
+- **Who reads what** is counted by action (`apps/api/src/reads.ts`): admin console, or `GET /api/v1/usage`. Look there before guessing.
 - When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
   requests, cached for 30 s.

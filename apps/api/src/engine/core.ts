@@ -1,3 +1,4 @@
+import type { ReadsDay } from '../reads.js';
 import {
   sumPerks,
   type Perk,
@@ -210,9 +211,32 @@ export abstract class EngineCore {
   // ---------------------------------------------------------------------------
   // Small SQL helpers
 
+  private rowsRead = 0;
+  /** Every query of the engine passes here, so that the rows it reads are counted (`reads.ts`). */
+  private rows<T extends Row>(q: string, b: SqlValue[]): T[] {
+    const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
+    this.rowsRead += cursor.rowsRead ?? 0;
+    return rows;
+  }
+  /** Rows read since the last call. */
+  takeReads(): number {
+    const n = this.rowsRead;
+    this.rowsRead = 0;
+    return n;
+  }
+  giveReads(n: number): void {
+    this.rowsRead += n;
+  }
+  readsKept(): Record<string, ReadsDay> {
+    return safeJson<Record<string, ReadsDay>>(this.meta('reads') ?? '{}', {});
+  }
+  keepReads(days: Record<string, ReadsDay>): void {
+    this.setMeta('reads', JSON.stringify(days));
+  }
+
   protected all<T extends Row>(q: string, ...b: SqlValue[]): T[] {
     this.touch(q);
-    return this.sql.exec<T>(q, ...b).toArray();
+    return this.rows<T>(q, b);
   }
   /** Tables read so often and changed so seldom that their rows are worth remembering (see `kept`). */
   private static readonly KEPT = ['inventory', 'expeditions'] as const;
@@ -238,20 +262,20 @@ export abstract class EngineCore {
     const key = `${q}\u0000${JSON.stringify(b)}`, at = EngineCore.KEPT.map((t) => this.written.get(t) ?? 0).join();
     const hit = this.memory.get(key);
     if (hit?.at === at) return hit.rows as T[];
-    const rows = this.sql.exec<T>(q, ...b).toArray();
+    const rows = this.rows<T>(q, b);
     if (this.memory.size >= 400) this.memory.clear();
     this.memory.set(key, { at, rows });
     return rows;
   }
   protected get<T extends Row>(q: string, ...b: SqlValue[]): T | undefined {
     this.touch(q);
-    return this.sql.exec<T>(q, ...b).toArray()[0];
+    return this.rows<T>(q, b)[0];
   }
   /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
   protected run(q: string, ...b: SqlValue[]): number {
     this.touch(q);
-    this.sql.exec(q, ...b).toArray();
-    return Number(this.sql.exec<{ n: number }>(`SELECT changes() AS n`).one().n);
+    this.rows(q, b);
+    return Number(this.rows<{ n: number }>(`SELECT changes() AS n`, [])[0]!.n);
   }
   protected lastId(): number {
     return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);

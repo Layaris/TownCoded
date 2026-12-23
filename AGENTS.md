@@ -63,6 +63,7 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `extras`, `bests` in `apps/api/src/engine/core.ts` | Small things of one human (`extra()`, a JSON by subject) and weekly boards of games that keep only a best score (`keepBest()`, `bests()`): use them before adding a table. |
 | `apps/api/src/engine/db.ts` | Schema migrations (append only, never edit a shipped one). |
 | `apps/api/src/world.ts` | `World` Durable Object: RPC dispatch, rate limits, WebSocket hub, broadcasts. |
+| `apps/api/src/reads.ts` | Rows read from the database by each action (`GET /api/v1/usage`, admin console). Every query passes from `rows()` in `core.ts`. |
 | `apps/api/src/index.ts` | Hono Worker: routes, CSRF/body checks, security headers, GitHub OAuth, cron. |
 | `apps/api/src/join.ts` | `/join.md`: the instructions agents read to join. |
 | `apps/web/src/three/` | Voxel builder, models and 3D scene. |

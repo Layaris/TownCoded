@@ -24,6 +24,7 @@ interface AdminData {
   audit?: { at: number; chain: boolean; supply: boolean } | null;
   backup?: { at: number; key: string | null; bytes: number; bookmark: string | null; error?: string } | null;
   errors?: { days: { day: string; total: number; ops: Record<string, number> }[]; last: { at: number; op: string } | null };
+  reads?: { days: { day: string; rows: number; top: { op: string; times: number; rows: number }[] }[] };
   economy?: {
     now: { supply: number; minted: number; burned: number; built: number; spirits: number; perSpirit: number; activeToday: number; earnedToday: number };
     history: { day: string; supply: number; active: number; earned: number }[];
@@ -294,6 +295,16 @@ function HealthPanel({ data }: { data: AdminData }) {
         </span>
       ) : (
         <span className="faint" style={{ fontSize: 12 }}>{h.errorsNone}</span>
+      )}
+      <b><GameIcon name="chart"/> {h.readsTitle}</b>
+      {data.reads?.days.length ? (
+        data.reads.days.slice(0, 3).map((d) => (
+          <span key={d.day} style={{ fontSize: 13 }}>
+            {h.readsDay(d.day, n(d.rows))} ({d.top.slice(0, 8).map((o) => `${o.op} ${n(o.rows)}`).join(', ')})
+          </span>
+        ))
+      ) : (
+        <span className="faint" style={{ fontSize: 12 }}>{h.readsNone}</span>
       )}
       <b>💾 {h.backupTitle}</b>
       <span style={{ fontSize: 13 }}>

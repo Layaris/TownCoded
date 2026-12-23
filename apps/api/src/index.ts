@@ -143,6 +143,7 @@ app.get('/llms.txt', (c) => {
 const v1 = new Hono<App>();
 
 v1.get('/health', (c) => c.json({ ok: true }));
+v1.get('/usage', (c) => call(c, 'usage'));
 // The public push key: a secret when set, else the one the World object made for itself (asked once per isolate).
 let vapidPublic: string | null = null;
 v1.get('/config', async (c) => {

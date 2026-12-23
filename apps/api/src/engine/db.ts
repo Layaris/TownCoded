@@ -9,6 +9,8 @@ export interface SqlCursor<T> {
   toArray(): T[];
   one(): T;
   readonly rowsWritten: number;
+  /** Only in the real Durable Object. */
+  readonly rowsRead?: number;
 }
 
 export interface Sql {
