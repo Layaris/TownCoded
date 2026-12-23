@@ -169,7 +169,7 @@ export const RULES = {
     blast: { ki: 40, windup: 200, busy: 480, reach: 16, speed: 11.5, turn: 0.8, size: 1.25, top: 1.5, damage: 19, push: 13, lift: 3.4, stun: 540, holdMs: 480 },
     /**
      * The classes, chosen in secret in `pickMs` before the first round. `life` divides the damage taken (the bar is always
-     * 100), `power` multiplies the damage given, `pace` the walking speed. Balanced with simulated duels (classi.test.ts).
+     * 100), `power` multiplies the damage given, `pace` the walking speed. Balanced with simulated duels (classi.test.ts, EACH=80).
      */
     pickMs: 12_000,
     classes: {
