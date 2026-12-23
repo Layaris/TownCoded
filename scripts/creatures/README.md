@@ -16,7 +16,9 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 | `paws.py` | On four legs: cats, foxes, shiba, deer. |
 | `folk.py` | On two: tanuki, red panda, rabbits. |
 | `sky.py` | Birds, baby dragon, koi and little sky dragon, lights. |
-| `yokai.py` | The six yokai of the week and the ghost of the island. |
+| `lords.py` | The six yokai of the week, which are also the lords of the pagoda (`BOSS` in `pitLook.ts`; how they lean and rear is in `foeMotion.ts`). Who walks comes over the island on a cloud: `ON_FOOT`. |
+| `hosts.py` | The four who sell in the square and the traveller. `keeper` stands behind a counter (no legs to see), `guest` walks. |
+| `yokai.py` | The ghost of the island. |
 | `pit.py` | The eight foes of the Upside-down Pagoda (`foe:` in `creature.ts`, moved by `PitFoes.tsx`). |
 | `fish.py` | The 16 fish of the album and the 10 of the waterfall: one tile long, nose at +z, centred on 0. |
 
@@ -33,4 +35,5 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 - **A fish of the album changed?** Its drawing `immagini-album/<id>-v2.webp` is a photo of the model (600 x 460, side view, nose on the left):
   take it again from the page of the thumbnails (`life:fish:<id>`, `from=1,.14,.45`) with a new number in `albumArt.ts`.
 - **Graveyard**: the same files with `finish` `stone` or `ghost` (`familiar:fox:#a7abb4::stone`), no models of their own.
+- `smile` of `Beast` lifts the corners of the mouth: every pet and familiar has one.
 - Never cut a groove thinner than the detail of the sculpture (it breaks into teeth): paint and emboss it, as `gill()` of `fish.py`.

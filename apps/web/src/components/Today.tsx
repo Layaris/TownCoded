@@ -69,7 +69,7 @@ export function Today({session, agent, go}: {
   const fish = acts?.fish && acts.fish.left > 0 && acts.fish.nextAt <= now;
   const harvest = acts?.garden?.readyAt != null && acts.garden.readyAt <= now;
   return <><section className="today-board">
-    <div className="today-intro" style={{ backgroundImage: `linear-gradient(#10233900 45%, #102339e6), url(${graphicsAssets}/brand/oggi-${seasonTheme(seasonAt(now))}-v2.webp)` }}>
+    <div className="today-intro" style={{ backgroundImage: `linear-gradient(#10233900 45%, #102339e6), url(${graphicsAssets}/brand/oggi-${seasonTheme(seasonAt(now))}-v3.webp)` }}>
       <span>{t.vive.today} · {plot?.islandName ?? 'TownCoded'}</span>
       <h2>{agent.name}</h2>
       <div className="today-flex"><strong>{agent.ki.toLocaleString(lang)} Ki</strong>

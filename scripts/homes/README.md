@@ -8,6 +8,7 @@ Sculpted in Python, everything from numbers: run a script again and the same mod
 - `furniture.py` the twelve pieces of furniture, `rooms.py` the six added rooms and the main room (`washitsu-2` ... `-5` by width, `f` with the shelf of the fish tank). Rooms use the furniture too. What hangs on the left wall goes in `left_wall()`, less than a hand from it; rugs are flat (`rug()`): neither is solid.
 - `homes.py` the five homes seen from the island and the pictures of the added floors. `fit()` stretches each into the box the game knows.
 - `tower_*` in `homes.py`: base, floor and top of the pagodas of four floors and more, piled up by `Tower.tsx` for any height (`towerPlan.ts`).
+- `under_eave()` in `homes.py`: what is seen from below a roof (red rafters, beam, brackets, golden corner). Walkers look up: a new roof needs it.
 - `pack.mjs` compresses and puts the files in place.
 
 ```bash

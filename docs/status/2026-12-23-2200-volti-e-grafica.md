@@ -1,0 +1,15 @@
+# Faces and graphics, 500 minutes (2026-12-23)
+
+Asked by the owner: the faces online looked too round and unnatural; the rest of the graphics "beyond the limits". No migration, no rules, no server code.
+
+- **Spirits**: an oval head with chin, jaw, nose, lips and ears (`scripts/spirits/head.py`), eyes and smile painted again (`spiritPaint.ts`), curls, spikes and
+  single hairs in the locks, folds in the cloth, hands with fingers, the paper charm of the newcomers, portraits of the classes. All 21 hats and masks tried on the new hair.
+- **The picture itself**, on computers only: dark corners, short shadows, sharpness (`deep.ts`). A slow computer gives it up by itself.
+- **Close to the ground**: snow carved by the wind, sand in ripples, cooled lava (`groundRelief.ts`); stone with chips and mica on every grey thing (`handGrain.ts`).
+- **Animals**: the six yokai, also lords of the pagoda, made again (`lords.py`), those who walk ride a cloud; four hosts of the fair and the traveller (`hosts.py`); pets smile.
+- **Places**: carved edge under the boards of the pagoda; red rafters and golden corners under every roof; cedar plaque of the building sites; boulders and cut
+  crystals at the great cherry; winter trees with heaped snow; volcano, fire, maples, bamboo, pines and firs of the rings with real leaves.
+- **Sky**: no knot overhead, white sun, high clouds dragged by the wind, richer Milky Way, a moon with its seas, also over the graveyard with its burning hitodama.
+- **Weight**: 559 draw calls on a computer, 294 on a phone (limits 1200 and 600), measured with `island-weight.mjs`, which now counts every step of the picture.
+- **Never tried**: a real phone, a real graphics card (all looked at with software drawing).
+- **Next**: the owner looks at the photos and says when to publish. Not merged: he asked to wait.
