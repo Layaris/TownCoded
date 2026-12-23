@@ -13,7 +13,8 @@ import { Dangers, Flames, Gusts, Thread, useCommotion } from './PitDangers';
 import { Foes, preloadFoes } from './PitFoes';
 import { PitPals } from './PitPals';
 import { PitRig, nearest } from './PitRig';
-import { ROOM_FOR, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
+import { ROOM_OF, belowMaterial, belowShape, halosOf, type Keepsake } from './pitAir';
+import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
@@ -102,9 +103,10 @@ function Room({ p, boss, lite, world }: AbyssSceneProps & { boss: AbyssBoss }) {
       <Night mood={mood} />
       <Lights p={p} mood={mood} lite={lite} />
       <Boards p={p} mood={mood} />
+      <Below p={p} mood={mood} lite={lite} />
       <Around p={p} mood={mood} lite={lite} />
       <Motes p={p} mood={mood} lite={lite} />
-      <Foes p={p} agents={copied} lite={lite} />
+      <Foes p={p} agents={copied} lite={lite} rim={mood.lamps[0]![0]} />
       <Dangers p={p} sparks={sparks} calm={calm} />
       <PitPals sparks={sparks} />
       <Thread p={p} />
@@ -174,11 +176,77 @@ function Lights({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   );
 }
 
+const wallSize = (mood: Mood): [number, number] => (mood.walls === 2 ? [14, 11] : [16.5, 16.5]);
+const wallTones = (mood: Mood): [string, string] => (mood.walls === 2 ? ['#ff6a4a', '#5a86ff'] : mood.walls === 3 ? [mood.lamps[0]![0], mood.lamps[0]![0]] : ['#ffb765', '#ffb765']);
+
+/** The mist or the water under the boards, and what the lord of the bottom keeps around its room. */
+function Below({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
+  const own = p.plan.kind === 'boss' ? ROOM_OF[p.boss] : null, kind = own?.below ?? 'mist', level = own?.level ?? -3.1;
+  const { shape, material } = useMemo(() => {
+    const [hx, hz] = mood.walls ? wallSize(mood) : [95, 95];
+    return { shape: belowShape(hx, hz, mood.walls > 0, kind === 'sea' ? (lite ? 12 : 24) : 1), material: belowMaterial(kind, mood, hx, mood.walls > 0, p.plan.kind === 'boss' ? 11 : p.plan.kind === 'lanterns' ? 12 : 8) };
+  }, [p.plan, mood, kind, lite]);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  useFrame(({ clock }) => void (material.uniforms.uTime!.value = clock.elapsedTime));
+  return (
+    <>
+      <mesh geometry={shape} material={material} position-y={level} renderOrder={-1} frustumCulled={false} />
+      {own?.things.map((o, i) => <Kept key={`${p.boss}${i}`} thing={o} />)}
+    </>
+  );
+}
+function Kept({ thing }: { thing: Keepsake }) {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(), thing.at.length);
+    thing.at.forEach(([x, y, z, k, yaw], i) => m.setMatrixAt(i, put(x, y, z, k, yaw)));
+    m.frustumCulled = false;
+    return m;
+  }, [thing]);
+  useEffect(() => () => {
+    mesh.geometry.dispose();
+    mesh.dispose();
+  }, [mesh]);
+  const calm = useReducedMotion(), o = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock }) => {
+    if (!thing.bobs || calm) return;
+    const t = clock.elapsedTime;
+    thing.at.forEach(([x, y, z, k, yaw], i) => {
+      o.position.set(x, y + Math.sin(t * 0.8 + i * 1.9) * 0.09, z);
+      o.rotation.set(Math.sin(t * 0.6 + i) * 0.05, yaw, Math.cos(t * 0.7 + i * 2.3) * 0.05);
+      o.scale.setScalar(k);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <primitive object={mesh} dispose={null} />;
+}
+/** The light in the air around every lantern. */
+function Halos({ at, color }: { at: readonly (readonly [number, number, number, number])[]; color: string }) {
+  const { shape, material } = useMemo(() => halosOf(at, color), [at, color]);
+  useEffect(() => () => {
+    shape.dispose();
+    material.dispose();
+  }, [shape, material]);
+  const size = useThree((s) => s.size), dpr = useThree((s) => s.viewport.dpr);
+  useFrame(({ clock }) => {
+    material.uniforms.uTime!.value = clock.elapsedTime;
+    material.uniforms.uTall!.value = size.height * dpr;
+  });
+  return <points geometry={shape} material={material} frustumCulled={false} renderOrder={5} />;
+}
+
 /** The floor: one mesh, its pieces moved by a small picture. */
 function Boards({ p, mood }: { p: Descent; mood: Mood }) {
   const { shape, material, state } = useMemo(() => {
     const state = new THREE.DataTexture(new Float32Array(ROOM_FOR * 4), ROOM_FOR, 1, THREE.RGBAFormat, THREE.FloatType);
-    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state, p.plan.kind === 'lanterns' || p.plan.kind === 'boss' ? 1 : 0), state };
+    return { shape: boardsOf(p.plan, mood), material: boardsMaterial(state, {
+      seal: p.plan.kind === 'lanterns' ? 1 : p.plan.kind === 'boss' ? 2 + SEALS.indexOf(p.boss) : 0, wall: mood.walls ? wallSize(mood) : [0, 0], posts: p.plan.posts,
+      ...(mood.walls ? { tone: wallTones(mood)[0], other: wallTones(mood)[1] } : { tone: mood.haze, other: mood.haze }),
+    }), state };
   }, [p.plan, mood]);
   useEffect(() => () => {
     shape.dispose();
@@ -258,9 +326,16 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
   }, [kind, plan]);
   const wall = useMemo(() => {
     if (!mood.walls) return null;
-    const tones = mood.walls === 2 ? ['#ff6a4a', '#5a86ff'] : mood.walls === 3 ? [mood.lamps[0]![0], mood.lamps[0]![0]] : ['#ffb765', '#ffb765'];
-    return { shape: mood.walls === 2 ? wallsShape(14, 11) : wallsShape(16.5, 16.5), material: wallMaterial(mood, tones[0]!, tones[1]!) };
-  }, [mood]);
+    return { shape: wallsShape(...wallSize(mood)), material: wallMaterial(mood, ...wallTones(mood), kind === 'boss' ? 2 + SEALS.indexOf(p.boss) : 0) };
+  }, [mood, kind, p.boss]);
+  // The heart of each lantern: the model hangs from its cord.
+  const halos = useMemo(() => {
+    const at = new THREE.Vector3(), k = new THREE.Vector3(), q = new THREE.Quaternion();
+    const out = set.lanterns.map((m) => { m.decompose(at, q, k); return [at.x, at.y - 0.85 * k.y, at.z, 2.3 * k.y] as [number, number, number, number]; });
+    for (const m of set.arches) { m.decompose(at, q, k); for (const s of [-4.4, 4.4]) out.push([at.x + s, 3.35, at.z, 2.4]); }
+    if (kind === 'boss' && ROOM_OF[p.boss].halo) for (const [x, y, z, s] of ROOM_OF[p.boss].things[0]!.at) out.push([x, y + 0.6 * s, z, 1.5 * s]);
+    return out;
+  }, [set, kind, p.boss]);
   useEffect(() => () => {
     wall?.shape.dispose();
     wall?.material.dispose();
@@ -283,6 +358,7 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
       {wall && <mesh geometry={wall.shape} material={wall.material} renderOrder={-2} />}
       {set.tiers.length > 0 && <Many model="abissi/tier" at={set.tiers} far={lite} />}
       {set.towers.length > 0 && <Many model="abissi/tier" at={set.towers} far />}
+      {halos.length > 0 && <Halos at={halos} color={kind === 'parade' ? '#8fb4ff' : p.boss === 'bakeneko' && kind === 'boss' ? '#b89aff' : '#ffb05c'} />}
       {set.lanterns.length > 0 && <Many model="abissi/lantern" at={set.lanterns} sway={0.05} />}
       {set.pillars.length > 0 && <Many model="abissi/pillar" at={set.pillars} castShadow={!lite} />}
       {set.poles.length > 0 && <Many model="abissi/pillar" at={set.poles} castShadow={!lite} />}

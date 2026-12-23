@@ -10,6 +10,7 @@ import { FOE_SCALE, FoeMind } from './foeMotion';
 import { seats } from './fights';
 import { enableMeshopt } from './gltf';
 import type { Build } from './petRig';
+import { foeCoat } from './pitCoat';
 import { lump } from './isleShapes';
 
 /** Whoever lives in the pagoda, drawn where the server says and moving by itself. */
@@ -51,12 +52,16 @@ const shade = new THREE.ShaderMaterial({
 });
 const shadeShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-function Sculpted({ f, lite }: { f: FoeSeen; lite: boolean }) {
+function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) {
   const look = modelOf(f.kind)!;
   const { scene, asset } = useLoader(GLTFLoader, look.url, enableMeshopt);
   const body = useMemo(() => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: null, castShadow: !lite, receiveShadow: true }), [scene, asset, lite]);
   const mind = useMemo(() => new FoeMind(body, f.kind), [body, f.kind]);
-  useEffect(() => () => body.dispose(), [body]);
+  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1), [body, rim, f.kind]);
+  useEffect(() => () => {
+    coat.dispose();
+    body.dispose();
+  }, [body, coat]);
   const place = useRef<THREE.Group>(null), sway = useRef<THREE.Group>(null), ground = useRef<THREE.Mesh>(null);
   const life = useRef({ stride: 0, speed: 0, falls: 0 });
   const size = FOE_SCALE[f.kind] ?? 1, big = !isSmall(f.kind);
@@ -75,23 +80,25 @@ function Sculpted({ f, lite }: { f: FoeSeen; lite: boolean }) {
     l.stride += (l.speed * dt * 2.6) / Math.max(0.8, big ? size * 0.9 : size);
     if (!f.dead) seats.set(f.handle, { x: at.x, y: at.y, z: at.z, yaw: at.yaw });
     const o = mind.move({ pose: f.dead ? 'down' : f.pose, t: (now - f.since) / 1000, now: now / 1000, dt, speed: l.speed, stride: l.stride, hurt: Math.max(0, 1 - (now - f.hurt) / 220), seed: f.slot * 1.7 });
-    let here = o.here, sink = 0;
+    let here = o.here, sink = 0, gone = 0;
     if (f.dead) {
       const t = (now - f.dead.at) / 1000;
       if (f.dead.how === 'fall') sink = 9 * t * t;
       else if (f.dead.how === 'burst') here *= Math.max(0, 1 + t * 3 - t * t * 40);
-      else here *= Math.max(0, 1 - Math.max(0, t - (big ? 0.7 : 0.15)) * (big ? 1.4 : 2.6));
-    }
+      // It burns away from the edges, like paper.
+      else gone = Math.max(0, t - (big ? 0.5 : 0.1)) * (big ? 0.85 : 1.6);
+    } else gone = 1 - (now - f.born) / (big ? 1100 : 600);
+    coat.set(gone, Math.max(0, 1 - (now - f.hurt) / 200));
     g.position.set(at.x, at.y - sink, at.z);
     g.rotation.y = at.yaw;
-    g.visible = here > 0.01;
+    g.visible = here > 0.01 && gone < 1;
     s.position.set(0, o.y * size, o.z);
     s.rotation.set(o.lean, o.turn, o.roll);
     s.scale.set(size * o.wide * here, size * o.tall * here, size * o.wide * here);
     body.detail(lite && !big);
     if (ground.current) {
       ground.current.position.y = -at.y + sink + 0.02;
-      ground.current.scale.setScalar(Math.max(0.01, (big ? 3 : 1.35) * here * Math.max(0.3, 1 - at.y * 0.14)));
+      ground.current.scale.setScalar(Math.max(0.01, (big ? 3 : 1.35) * here * (1 - Math.max(0, gone)) * Math.max(0.3, 1 - at.y * 0.14)));
       ground.current.visible = f.kind !== 'umibozu' && !sink && f.pose !== 'hide';
     }
     if (held.current) held.current.visible = f.pose === 'wind' && !f.dead;
@@ -142,7 +149,7 @@ function Double({ f, agent }: { f: FoeSeen; agent: AgentView }) {
   );
 }
 
-export function Foes({ p, agents, lite }: { p: Descent; agents: readonly (AgentView | undefined)[]; lite: boolean }) {
+export function Foes({ p, agents, lite, rim }: { p: Descent; agents: readonly (AgentView | undefined)[]; lite: boolean; rim: string }) {
   const [, look] = useState('');
   useFrame(() => {
     const now = performance.now();
@@ -154,7 +161,7 @@ export function Foes({ p, agents, lite }: { p: Descent; agents: readonly (AgentV
     <>
       {[...p.foes.values(), ...p.fallen].map((f) => (
         <Suspense key={`${f.slot}:${f.born}`} fallback={null}>
-          {f.kind === 'double' ? agents[f.like ?? 0] && <Double f={f} agent={agents[f.like ?? 0]!} /> : <Sculpted f={f} lite={lite} />}
+          {f.kind === 'double' ? agents[f.like ?? 0] && <Double f={f} agent={agents[f.like ?? 0]!} /> : <Sculpted f={f} lite={lite} rim={rim} />}
         </Suspense>
       ))}
     </>
