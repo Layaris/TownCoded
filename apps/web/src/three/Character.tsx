@@ -14,7 +14,7 @@ import { useSpeech } from './speech';
 import { Charm, Cloud, Gadget, Shoe } from './StrollGear';
 import { footfall } from '../sfx';
 import { mountSound } from '../mountSfx';
-import { flakes, leavePrint, pawPrint, trailOf } from './Prints';
+import { inSnow, flakes, leavePrint, pawPrint, trailOf } from './Prints';
 import { underfoot } from './sky';
 import { onPath } from './layout';
 import { HOVER, aside, hearing, useOnFoot, walkers, type Walk } from './walkers';
@@ -106,7 +106,7 @@ function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, grou
   for (const { x, z, front } of rig.steps) {
     const px = at.x + (x * cos + z * sin) * scale, pz = at.z + (z * cos - x * sin) * scale;
     if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'nue_abyss' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'lion_snow' ? 'lion' : 'tiger', px, ground, pz, yaw, scale, speed > 4.5);
-    if (front) footfall('step', onPath(px, pz), loud * 0.8, aside(px, pz));
+    if (front) footfall('step', onPath(px, pz), loud * 0.8, aside(px, pz), inSnow(px, pz));
   }
 }
 
@@ -266,7 +266,7 @@ export function Character({ agent, rising, pose, delivery, onDelivered, target, 
         }
       }
       // Crouched steps are silent.
-      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z));
+      if (step && !(step === 'step' && (walk.crouch || walk.slide || walk.cloud))) footfall(step, under > 0 || onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z), under <= 0 && inSnow(s.pos.x, s.pos.z));
       if (!drive && step === 'step' && !walk.cloud && !walk.slide) {
         const trail = trailOf(agent.shoes, s.pos.x, s.pos.z);
         if (trail) leavePrint(trail, s.pos.x, under + rise(s.pos.x, s.pos.z), s.pos.z, g.rotation.y);
