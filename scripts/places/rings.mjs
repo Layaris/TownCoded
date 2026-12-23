@@ -183,7 +183,7 @@ function culm(m, lay, x, z, high) {
   for (let k = 0; k < 6; k++) {
     const h = high * (0.56 + 0.45 * (k + 0.5) / 6), [cx, cy, cz] = spine(h), a = k * 2.4 + 1, d = 0.26 * (1.5 - h / high);
     sprays(m, [cx + Math.cos(a) * d, cy, cz + Math.sin(a) * d], 0.4 * (1.45 - 0.7 * h / high), { squash: [1.15, 0.62, 1.15], count: m.afar ? 4 : 8, size: m.afar ? 0.62 : 0.48, tile: 5, below: 0.1, lean: 0.6,
-      tone: (t, c) => c.set('#4f8a35').lerp(k2.set('#a9cc4c'), smoothstep(t, -0.6, 0.3)).lerp(k2.set('#e6f08c'), smoothstep(t, 0.2, 1) * 0.7) });
+      tone: (t, c) => c.set('#3f7d26').lerp(k2.set('#8fc232'), smoothstep(t, -0.6, 0.3)).lerp(k2.set('#d6e85c'), smoothstep(t, 0.2, 1) * 0.7) });
   }
 }
 function grove(m, seed, count) {

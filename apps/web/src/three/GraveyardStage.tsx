@@ -13,6 +13,10 @@ import { glowTexture, seeded } from './voxel';
 import { Vox } from './Vox';
 import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
+import { SkyDome } from './SkyDome';
+import { skyLight } from './skyLight';
+import { noiseTexture } from './townLight';
+import { useReducedMotion } from './useReducedMotion';
 
 const GAP = 1.7;
 
@@ -52,21 +56,20 @@ export function GraveyardStage({
   useEffect(() => () => ground.dispose(), [ground]);
   useEffect(() => () => plants.dispose(), [plants]);
   useEffect(() => () => { paint.land.dispose(); paint.plants.dispose(); }, [paint]);
-  const camZ = 7.4 + Math.min(rows, 6) * 1.2;
+  const still = useReducedMotion(), camZ = 7.4 + Math.min(rows, 6) * 1.2;
   return (
     <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 4.4 + Math.min(rows, 6) * 0.5, camZ] }} onCreated={({ camera }) => camera.lookAt(0, 0.5, -depth / 2 + 0.6)}>
       <Release />
       <DeepPicture />
       <Suspense fallback={null}>
         <FarDetail />
-        <primitive object={nightSky()} attach="background" />
-        <fog attach="fog" args={['#8f8cc0', camZ + depth + 3, camZ + depth + 34]} />
+        <SkyDome light={moonlight} night={1} still={still} moonTurn={Math.PI + .24} moonSize={2.1} />
+        <fog attach="fog" args={['#3f4880', camZ + depth + 3, camZ + depth + 34]} />
         {/* A clear full moon: the stones must be readable, only the sky says it is night. */}
-        <hemisphereLight args={['#dfe5ff', '#5d6f74', 1.3]} />
-        <directionalLight position={[-5, 9, 7]} intensity={1.75} color="#dfe6ff" castShadow shadow-mapSize={[1024, 1024]}
+        <hemisphereLight args={['#cfd8ff', '#56677a', 1.12]} />
+        <directionalLight position={[-5, 9, 7]} intensity={1.6} color="#d3ddff" castShadow shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-14} shadow-bias={-0.0008} />
         <directionalLight position={[6, 5, -9]} intensity={1.3} color="#a9b6ff" />
-        <Moon back={depth} />
         <mesh geometry={ground} material={paint.land} position={[0, 0, -depth / 2]} receiveShadow />
         <mesh geometry={plants} material={paint.plants} receiveShadow />
         <Vox model="decor:torii:sakura" parts={() => decorParts('torii')} position={[0, 0, -depth - 1.1]} scale={1.5} />
@@ -172,66 +175,12 @@ function plantPaint() {
   return material;
 }
 
-let sky: THREE.CanvasTexture | undefined;
-/** Blue night above, lilac haze near the ground. */
-function nightSky() {
-  if (sky) return sky;
-  const canvas = document.createElement('canvas');
-  canvas.width = 4;
-  canvas.height = 256;
-  const g = canvas.getContext('2d')!;
-  const fade = g.createLinearGradient(0, 0, 0, 256);
-  fade.addColorStop(0, '#2b3470');
-  fade.addColorStop(.45, '#5c62a6');
-  fade.addColorStop(.75, '#a79fce');
-  fade.addColorStop(1, '#8580b4');
-  g.fillStyle = fade;
-  g.fillRect(0, 0, 4, 256);
-  sky = new THREE.CanvasTexture(canvas);
-  sky.colorSpace = THREE.SRGBColorSpace;
-  return sky;
-}
-
-let face: THREE.CanvasTexture | undefined;
-/** The seas of the full moon, and its shaded rim. */
-function moonFace() {
-  if (face) return face;
-  const canvas = document.createElement('canvas'), size = canvas.width = canvas.height = 256, random = seeded('moon');
-  const g = canvas.getContext('2d')!, spot = (x: number, y: number, r: number, color: string) => {
-    const fade = g.createRadialGradient(x, y, 0, x, y, r);
-    fade.addColorStop(0, `rgba(${color},.34)`);
-    fade.addColorStop(.6, `rgba(${color},.2)`);
-    fade.addColorStop(1, `rgba(${color},0)`);
-    g.fillStyle = fade;
-    g.fillRect(0, 0, size, size);
-  };
-  g.fillStyle = '#fff6da';
-  g.fillRect(0, 0, size, size);
-  for (const [x, y, r] of [[92, 84, 46], [140, 72, 34], [78, 134, 40], [160, 118, 30], [120, 170, 26], [186, 96, 22]] as const) for (let i = 0; i < 4; i++) spot(x + (random() - .5) * 26, y + (random() - .5) * 26, r * (.6 + random() * .5), '176,172,196');
-  for (let i = 0; i < 26; i++) spot(random() * size, random() * size, 3 + random() * 7, i % 2 ? '255,255,255' : '196,190,204');
-  const rim = g.createRadialGradient(110, 108, 60, 128, 128, 128);
-  rim.addColorStop(0, 'rgba(150,150,205,0)');
-  rim.addColorStop(1, 'rgba(150,150,205,.5)');
-  g.fillStyle = rim;
-  g.fillRect(0, 0, size, size);
-  face = new THREE.CanvasTexture(canvas);
-  face.colorSpace = THREE.SRGBColorSpace;
-  return face;
-}
-
-function Moon({ back }: { back: number }) {
-  return (
-    <group position={[-3.4, 1.5, -back - 13]}>
-      <sprite scale={[8, 8, 1]}>
-        <spriteMaterial map={glowTexture()} color="#fff3cf" transparent opacity={0.55} depthWrite={false} fog={false} blending={THREE.AdditiveBlending} />
-      </sprite>
-      <mesh position={[0, 0, 1.5]}>
-        <circleGeometry args={[1.25, 48]} />
-        <meshBasicMaterial map={moonFace()} fog={false} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
+/** The night of the island a little clearer and more lilac: the stones must be readable. */
+const moonlight = (() => {
+  const light = skyLight(23);
+  light.horizon.set('#6a68a8'); light.low.set('#5d5f9c'); light.high.set('#232f68');
+  return light;
+})();
 
 function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombView; x: number; z: number; index: number; selected: boolean; onSelect: (id: number) => void; label: string | null }) {
   const f = familiarFor(tomb.model);
@@ -289,18 +238,38 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
   );
 }
 
-/** A hitodama: a soft blue flame drifting between the graves. */
+/** The flame of a hitodama: a round heart that burns white, a tail that rises and tears, a wide faint light around. */
+const wispPaint = (color: string) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  uniforms: { tone: { value: new THREE.Color(color) }, clock: { value: 0 }, lean: { value: 0 }, grain: { value: noiseTexture() } },
+  vertexShader: 'varying vec2 at; void main() { at = position.xy * 2.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * vec2(1.7, 2.1) * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * c; }',
+  fragmentShader: `
+    uniform vec3 tone; uniform float clock, lean; uniform sampler2D grain; varying vec2 at;
+    void main() {
+      vec2 p = vec2(at.x * 1.7, at.y * 2.1) - vec2(0., -.55);
+      float up = max(0., p.y), wind = texture2D(grain, vec2(p.x * .06 + .3, p.y * .16 - clock * .22)).r - .5, fine = texture2D(grain, vec2(p.x * .3, p.y * .34 - clock * .5)).g - .5;
+      p.x -= (lean * .55 + wind * .9) * up * up * .8 + fine * .16 * up;
+      float wide = p.y < 0. ? sqrt(max(0., .16 - p.y * p.y)) - step(p.y, -.4) : .40 * pow(max(0., 1. - p.y / 1.45), 1.35);
+      float skin = smoothstep(-.10, .16, wide - abs(p.x) + fine * .22 * smoothstep(.1, .9, p.y)) * smoothstep(1.45, .5, p.y);
+      float heart = exp(-dot(p, p) * 15.), halo = exp(-dot(p, p) * 1.9) * .22 * smoothstep(1., .55, length(at));
+      vec3 color = tone * (skin * (1.05 - .25 * up) + halo) + vec3(.86, .95, 1.) * heart * .95;
+      gl_FragColor = vec4(color, skin * .62 + heart * .3);
+      #include <colorspace_fragment>
+    }`,
+});
+const wisp = new THREE.PlaneGeometry(1, 1);
+/** A hitodama: a soft blue flame drifting between the graves; its tail stays behind. */
 function Wisp({ index, width, depth }: { index: number; width: number; depth: number }) {
-  const ref = useRef<THREE.Sprite>(null);
-  useFrame(({ clock }) => {
+  const ref = useRef<THREE.Mesh>(null);
+  const paint = useMemo(() => wispPaint(index % 2 ? '#4fb4ff' : '#8f7dff'), [index]);
+  useEffect(() => () => paint.dispose(), [paint]);
+  useFrame(({ clock }, dt) => {
     const s = ref.current;
     if (!s) return;
-    const t = clock.elapsedTime * 0.25 + index * 2.1;
-    s.position.set(Math.sin(t * 1.1) * (width / 2 - 0.8), 1.1 + Math.sin(t * 3) * 0.35, -depth / 2 + 0.6 + Math.cos(t * 0.8) * (depth / 2 + 0.4));
+    const t = clock.elapsedTime * 0.25 + index * 2.1, x = Math.sin(t * 1.1) * (width / 2 - 0.8);
+    paint.uniforms.lean!.value = THREE.MathUtils.clamp((s.position.x - x) / Math.max(dt, .001), -1, 1);
+    paint.uniforms.clock!.value = clock.elapsedTime + index * 7;
+    s.position.set(x, 1.1 + Math.sin(t * 3) * 0.35, -depth / 2 + 0.6 + Math.cos(t * 0.8) * (depth / 2 + 0.4));
   });
-  return (
-    <sprite ref={ref} scale={[0.75, 0.75, 1]}>
-      <spriteMaterial map={glowTexture()} color={index % 2 ? '#7ad7ff' : '#b9a7ff'} transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
-    </sprite>
-  );
+  return <mesh ref={ref} geometry={wisp} material={paint} scale={.62} frustumCulled={false} raycast={() => {}} />;
 }

@@ -15,7 +15,7 @@ const vertexShader = `
 `;
 const fragmentShader = `
   uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
-  uniform float lean, moon, glowPower, cover, drift, dark, dusk, north; uniform sampler2D grain;
+  uniform float lean, moon, glowPower, cover, drift, dark, dusk, north, moonSize; uniform sampler2D grain;
   uniform vec3 bolt, shotAt, shotFrom; uniform float shot;
   varying vec3 direction;
   float jag(float y) { return texture2D(grain, vec2(y * .55, bolt.y)).r * .42 + texture2D(grain, vec2(y * 1.15, bolt.y + .3)).g * .085 + texture2D(grain, vec2(y * 5.1, bolt.y + .6)).b * .025; }
@@ -120,11 +120,17 @@ const fragmentShader = `
       color += shot * vec3(.80, .88, 1.) * (exp(-off * 900.) * along * along + exp(-distance(d, shotAt) * 300.) * .9);
     }
     if (moon > .01) {
-      float away = distance(d, moonAt);
-      float disc = 1. - smoothstep(.037, .0388, away);
-      vec3 q = (d - moonAt) * 27.;
-      float seas = .5 + .5 * sin(q.x * 3.1 + 1.3 * sin(q.y * 2.7 + 1.)) * sin(q.y * 3.7 + q.z * 2.3 + .6);
-      vec3 face = mix(vec3(.80, .85, .97), vec3(1., .965, .86), smoothstep(-.8, .9, q.x + q.y)) * (1. - .13 * smoothstep(.45, .85, seas));
+      float away = distance(d, moonAt) / moonSize;
+      float disc = 1. - smoothstep(.0372, .0390, away);
+      // The face it always shows: grey seas with torn shores, bright craters with their rays, a rim a little darker.
+      vec3 east = normalize(cross(vec3(0., 1., 0.), moonAt)); vec3 tall = cross(moonAt, east);
+      vec2 q = vec2(dot(d, east), dot(d, tall)) / (.038 * moonSize), bent = q * (1. + .22 * dot(q, q));
+      vec3 broad = texture2D(grain, bent * .085 + .31).rgb, fine = texture2D(grain, bent * .27 + .7).rgb;
+      float seas = smoothstep(.43, .55, broad.r * .64 + fine.r * .36 + .10 * dot(q, vec2(-.5, .45)));
+      float pits = (texture2D(grain, bent * .62).g - .5) * .30 + (fine.b - .5) * .10;
+      float tycho = distance(q, vec2(.10, -.62)), rays = exp(-tycho * 9.) * .5 + smoothstep(.55, .75, texture2D(grain, vec2(atan(q.x - .10, q.y + .62) * .55, .3)).g) * exp(-tycho * 1.8) * .16;
+      vec3 face = mix(vec3(.98, .945, .85), vec3(.56, .59, .69), seas * .80) * (1. + pits) + rays * .22;
+      face *= mix(.70, 1.02, sqrt(max(0., 1. - dot(q, q) * .94)));
       color += moon * vec3(.50, .58, .88) * (.42 * exp(-away * 13.) + .20 * exp(-away * 4.));
       color = mix(color, face, disc * moon);
     }
@@ -147,14 +153,16 @@ export function strike(camera: THREE.Camera) {
 const NEXT_STAR = 11;
 
 /** The whole sky in one mesh: gradient, glow of the sun, moon. `night`: 0 day, 1 night. */
-export function SkyDome({ light, night, still, moonless = false, winter = false }: { light: SkyLight; night: number; still: boolean; moonless?: boolean; winter?: boolean }) {
+export function SkyDome({ light, night, still, moonless = false, winter = false, moonTurn = MOON_TURN, moonSize = 1 }: {
+  light: SkyLight; night: number; still: boolean; moonless?: boolean; winter?: boolean; /** Where the moon stands and how large, on a stage that looks elsewhere. */ moonTurn?: number; moonSize?: number;
+}) {
   const star = useRef({ wait: 4, life: 0, turn: 0, up: 0, way: 1 });
   const material = useMemo(() => new THREE.ShaderMaterial({
     vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, depthTest: false,
     uniforms: {
       zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
       glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
-      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
+      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, moonSize: { value: moonSize }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
       north: { value: 0 }, bolt: { value: skyBolt }, shot: { value: 0 }, shotAt: { value: new THREE.Vector3(0, 1, 0) }, shotFrom: { value: new THREE.Vector3(0, 1, .1) },
     },
     // The first frame starts from the right colours; later ones are blended below.
@@ -192,7 +200,7 @@ export function SkyDome({ light, night, still, moonless = false, winter = false 
     }
     // From above, sun and moon come down with the view so they still show over the island.
     place(u.sunAt!.value as THREE.Vector3, Math.atan2(light.keyAt.x, light.keyAt.z), Math.asin(light.keyAt.y / light.keyAt.length()), down, camera);
-    place(u.moonAt!.value as THREE.Vector3, MOON_TURN, .42, down, camera);
+    place(u.moonAt!.value as THREE.Vector3, moonTurn, .42, down, camera);
     u.moon!.value = moonless ? 0 : THREE.MathUtils.smoothstep(night, .72, .95) * (1 - Math.min(1, light.cover * 1.5));
   });
   return <mesh name="Cielo" renderOrder={-100} frustumCulled={false} raycast={() => {}} material={material}>
