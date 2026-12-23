@@ -171,11 +171,11 @@ export const RULES = {
      */
     pickMs: 12_000,
     classes: {
-      ninja: { life: 0.88, power: 1.17, pace: 1.1 },
+      ninja: { life: 0.88, power: 1.14, pace: 1.1 },
       samurai: { life: 0.9, power: 1.1, pace: 1 },
-      onmyoji: { life: 0.98, power: 1, pace: 1.02 },
-      oni: { life: 1.24, power: 0.94, pace: 0.9 },
-      miko: { life: 1.16, power: 0.92, pace: 1 },
+      onmyoji: { life: 1, power: 1.04, pace: 1.02 },
+      oni: { life: 1.2, power: 0.92, pace: 0.9 },
+      miko: { life: 1.2, power: 0.94, pace: 1 },
     },
     /** The abilities: energy, and how long before the same one again. Those that strike have their blow below, under the same name. */
     skills: {

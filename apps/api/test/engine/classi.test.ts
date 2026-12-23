@@ -274,14 +274,50 @@ describe('Classes of the duels', () => {
     expect(e.p.hp).toBe(100);
   });
 
+  it('nobody is held for ever: after three blows in a row the next one leaves the hands free, and a guard held through it is no perfect guard', () => {
+    const d = ring('samurai', 'ninja');
+    // As a page far away does it: a press a little after the hands are free again.
+    const strike = () => {
+      while (d.at.now < Math.max(d.p.busy, d.p.stunned) + 50) d.pass(25);
+      d.place(1.6);
+      d.act(0, 'fast');
+      d.pass(F.third.windup + 25);
+    };
+    for (let i = 0; i < 3; i++) strike();
+    expect(d.hits()).toMatchObject([{ blow: 'fast' }, { blow: 'fast' }, { blow: 'third', stun: F.third.stun }]);
+    strike();
+    const fourth = d.hits().at(-1)!;
+    expect(fourth).toMatchObject({ how: 'hit', breath: true, stun: 0 });
+    expect(Math.hypot(...fourth.push)).toBe(0);
+    expect(fourth.damage).toBeLessThan(d.hits()[0]!.damage);
+    // The one who strikes has no quick follow-up this time.
+    expect(d.p.busy - d.at.now).toBeGreaterThan(F.flowMs);
+    d.pass(Math.max(25, d.q.stunned - d.at.now));
+    d.act(1, 'guard');
+    expect(d.q.guard).not.toBeNull();
+    strike();
+    expect(d.hits().at(-1)).toMatchObject({ how: 'block' });
+    // Left alone for a moment, the count begins again; and a guard raised calmly just in time is perfect.
+    d.act(1, 'drop');
+    d.pass(1200);
+    strike();
+    expect(d.hits().at(-1)).toMatchObject({ how: 'hit', stun: F.fast.stun });
+    d.pass(1000);
+    d.place(1.6);
+    d.act(0, 'fast');
+    d.act(1, 'guard');
+    d.pass(150);
+    expect(d.hits().at(-1)).toMatchObject({ how: 'parry' });
+  });
+
   it('no class wins or loses too often', () => {
     const won = Object.fromEntries(FIGHT_CLASSES.map((c) => [c, 0])) as Record<FightClass, number>;
-    for (const [i, a] of FIGHT_CLASSES.entries()) for (const b of FIGHT_CLASSES.slice(i + 1)) for (let n = 0; n < 10; n++) {
+    for (const [i, a] of FIGHT_CLASSES.entries()) for (const b of FIGHT_CLASSES.slice(i + 1)) for (let n = 0; n < 16; n++) {
       const sides: [FightClass, FightClass] = n % 2 ? [a, b] : [b, a];
       const { winner } = duel(sides, n);
       if (winner != null) won[sides[winner]]++;
     }
-    const each = 40;
+    const each = 64;
     for (const c of FIGHT_CLASSES) {
       expect(won[c], c).toBeGreaterThan(each * 0.28);
       expect(won[c], c).toBeLessThan(each * 0.72);
@@ -296,7 +332,7 @@ describe('Classes of the duels', () => {
       for (const a of FIGHT_CLASSES) for (const b of FIGHT_CLASSES) {
         if (a >= b) continue;
         let won = 0, n = 0;
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < Number(process.env.EACH ?? 40); i++) {
           const r = duel(i % 2 ? [a, b] : [b, a], i, level).winner;
           if (r == null) continue;
           n++;
