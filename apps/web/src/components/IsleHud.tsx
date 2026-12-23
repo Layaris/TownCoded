@@ -235,7 +235,7 @@ function Result({ g, handle, onAgain, onClose }: { g: GameView; handle: string; 
 }
 
 /** Start a game, see the ranking of the week and spend the tokens. */
-export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, onClose }: { onSolo: (what: 'ride') => void; handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
+export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, onClose }: { onSolo: (what: 'ride' | 'taiko') => void; handle: string; world: WorldSnapshot; steering: MutableRefObject<Steering>; onBasket: () => void; onStart: (kind: IsleGameKind) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const w = t.isle;
   const why = useWhy();
@@ -297,6 +297,11 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, 
               <span aria-hidden="true">🏹</span>
               <div><b>{t.ride.title}</b><p>{t.ride.short}</p></div>
               <button className="walk-gold" disabled={on} onClick={() => onSolo('ride')}>{w.start}</button>
+            </li>
+            <li>
+              <span aria-hidden="true">🥁</span>
+              <div><b>{t.taiko.title}</b><p>{t.taiko.short}</p></div>
+              <button className="walk-gold" disabled={on} onClick={() => onSolo('taiko')}>{w.start}</button>
             </li>
           </ul>
         </>

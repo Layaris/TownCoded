@@ -40,7 +40,8 @@ import { Shore, type ShoreKeys } from './Shore';
 import './walk.css';
 
 const Yabusame = lazy(() => import('./Yabusame'));
-type Solo = 'ride';
+const Taiko = lazy(() => import('./Taiko'));
+type Solo = 'ride' | 'taiko';
 
 const COUNTDOWN_MS = 3000;
 /** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
@@ -897,6 +898,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         root.current?.focus({ preventScroll: true });
       }} />}
       {solo === 'ride' && <Suspense fallback={<i className="solo-wait" />}><Yabusame handle={handle} world={world} onClose={closeSolo} /></Suspense>}
+      {solo === 'taiko' && <Suspense fallback={<i className="solo-wait" />}><Taiko handle={handle} world={world} onClose={closeSolo} /></Suspense>}
       {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && !solo && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       <Stick steering={steering} />

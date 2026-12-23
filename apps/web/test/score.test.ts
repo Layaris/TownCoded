@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SEASON_THEMES } from '@towncoded/shared';
-import { SCALES, STEPS, drums, flute, hourOf, melody, pitch } from '../src/score';
+import { RULES, SEASON_THEMES } from '@towncoded/shared';
+import { SCALES, STEPS, STEP_S, drums, flute, hourOf, melody, pitch } from '../src/score';
 
 const semitones = (freq: number) => ((Math.round(12 * Math.log2(freq / 293.665)) % 12) + 12) % 12;
 
@@ -20,6 +20,9 @@ describe('music of the island', () => {
         expect(n.at + n.steps).toBeLessThanOrEqual(STEPS);
       }
     }
+  });
+  it('has the pace on which the beats of the taiko are written', () => {
+    expect(STEP_S * 1000).toBeCloseTo(RULES.taiko.stepMs);
   });
   it('changes with the season and the hour', () => {
     const song = (season: (typeof SEASON_THEMES)[number], hour: number) => JSON.stringify([0, 1, 2, 3].map((bar) => melody(bar, { season, hour })));

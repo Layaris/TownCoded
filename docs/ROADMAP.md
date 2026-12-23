@@ -294,4 +294,4 @@ Not chosen: replay of the best move.
 - [x] The crane's parcel when the AI finishes a task while its human walks.
 - [x] Dye works for clothes and saddles.
 - [x] The kitten hidden at home.
-- [ ] Taiko in time with the music.
+- [x] Taiko in time with the music.

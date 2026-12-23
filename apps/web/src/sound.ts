@@ -81,8 +81,9 @@ export class Band {
   private step = 0;
   private next: number;
 
-  constructor(private readonly a: Ctx, private readonly out: AudioNode) {
-    this.next = a.currentTime + 0.04;
+  /** `from`: when the first step sounds, for who must play along. */
+  constructor(private readonly a: Ctx, private readonly out: AudioNode, from = a.currentTime + 0.04) {
+    this.next = from;
     this.rhythm = a.createGain();
     this.air = a.createGain();
     this.tint = a.createBiquadFilter();
