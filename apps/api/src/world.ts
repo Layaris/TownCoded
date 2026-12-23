@@ -1289,6 +1289,11 @@ export class World extends DurableObject<Env> {
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can look after the mounts.');
         this.limit(`stable:${a.id}`, 40, 60_000);
         return ok(b.step === 'make' ? e.makeTack(a, b.tack) : b.step === 'wear' ? e.wearTack(a, b.kind, b.tack, b.on) : e.stable(a));
+      // The taiko in time with the music.
+      case 'taiko':
+        if (!human) throw new GameError(403, 'humans_only', 'Only your human can play the drum.');
+        this.limit(`taiko:${a.id}`, 20, 60_000);
+        return ok(b.step === 'finish' ? e.taikoFinish(a, b.week, b.strokes) : e.taikoView(a));
       // The dye works: colours for clothes and saddles.
       case 'dyes':
         if (!human) throw new GameError(403, 'humans_only', 'Only your human can choose the colours.');

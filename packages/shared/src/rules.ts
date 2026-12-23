@@ -97,6 +97,15 @@ export const RULES = {
     goals: [{ points: 100, tokens: 2 }, { points: 200, tokens: 3 }, { points: 300, tokens: 4 }], board: 10,
   },
   /**
+   * The taiko in time with the music: ms of a step of the music (the same as STEP_S of the page) and bars of a song. How near a
+   * stroke must fall to be perfect or good, and what a good one is worth of a perfect one. Of the 1000 points `rowShare` are for the longest
+   * row. `gapMs`: least time between two strokes; `most`: strokes of a song at most.
+   */
+  taiko: {
+    stepMs: 290, bars: 16, perfectMs: 50, goodMs: 115, good: 0.6, rowShare: 100, gapMs: 30, most: 700,
+    goals: [{ points: 400, tokens: 2 }, { points: 650, tokens: 3 }, { points: 850, tokens: 4 }], board: 10,
+  },
+  /**
    * Courses built by the players: how many pieces besides the start, how many rings (least, most), how high one can build
    * and how far past the shore, the size of a ring and of the start. Tokens (inside the daily cap): to who finishes one for
    * the first time, to who beats the time of the builder, to the builder for each new spirit that finishes it.

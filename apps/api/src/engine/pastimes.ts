@@ -1,4 +1,4 @@
-import { CROPS, RIDE_MS, RULES, rideGoals, scoreRide, type CraneGift, type KittenNews, type RideResult, type SoloView } from '@towncoded/shared';
+import { CROPS, RIDE_MS, RULES, rideGoals, scoreRide, scoreTaiko, TAIKO_MS, taikoGoals, type CraneGift, type KittenNews, type RideResult, type SoloView, type TaikoResult } from '@towncoded/shared';
 import { EngineAbyss } from './abyss.js';
 import { fail, safeJson, tradeOf, type AgentRow } from './types.js';
 import { dayKey, randomInt, weekNumber, weekStartAfter } from './util.js';
@@ -58,6 +58,26 @@ export abstract class EnginePastimes extends EngineAbyss {
       return { score, goals: rideGoals(score.points), ...this.soloDone('yabusame', agent, score.points, RULES.yabusame.goals, 'archery_record') };
     });
     return { ...this.rideView(agent), ...done };
+  }
+
+  protected everDrummed(ownerId: number): boolean {
+    return !!this.extra<{ at?: number }>(ownerId, 'taiko', {}).at;
+  }
+  taikoView(agent: AgentRow): SoloView {
+    return this.soloView('taiko', agent, RULES.taiko.board, RULES.taiko.goals);
+  }
+  taikoFinish(agent: AgentRow, week: unknown, strokes: unknown): TaikoResult {
+    const done = this.tx(() => {
+      if (week !== weekNumber(this.now(), this.tz)) fail(409, 'taiko_week', 'A new week has started: the song has changed.');
+      const score = scoreTaiko(week as number, strokes);
+      if (!score) fail(400, 'bad_taiko', 'These are not the strokes of a song.');
+      // Nobody can have finished sooner than the music.
+      const all = this.extra<{ at?: number }>(agent.owner_id!, 'taiko', {}), now = this.now();
+      if (all.at && now - all.at < TAIKO_MS - 1200) fail(429, 'too_soon', 'The last song is still playing.');
+      this.setExtra(agent.owner_id!, 'taiko', { at: now });
+      return { score, goals: taikoGoals(score.points), ...this.soloDone('taiko', agent, score.points, RULES.taiko.goals, 'taiko_record') };
+    });
+    return { ...this.taikoView(agent), ...done };
   }
 
   // -------------------------------------------------------------------------

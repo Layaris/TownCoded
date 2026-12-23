@@ -614,7 +614,7 @@ function Festival({ g, season, world, lite }: { g: Gallop; season: SeasonTheme; 
 const ORIGIN = new THREE.Vector3();
 
 /** Petals, leaves or snow in the air around the rider: they fall in the shader, around the eye. */
-function Petals({ season, n }: { season: SeasonTheme; n: number }) {
+export function Petals({ season, n }: { season: SeasonTheme; n: number }) {
   const { shape, material } = useMemo(() => {
     const shape = new THREE.BufferGeometry(), at = new Float32Array(n * 3), seed = new Float32Array(n), random = seeded('petals');
     for (let i = 0; i < n; i++) {

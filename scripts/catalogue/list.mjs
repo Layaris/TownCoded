@@ -45,6 +45,7 @@ const DOUBLES = /^(catalogo\/(well|notice_board|shrine|ramen_alley|onsen|arcade_
 /** Id, what it is, where it is heard. The file is in `apps/web/src/`. */
 const SOUNDS = [
   ['Musica', 'sound.ts', 'Musica dell’isola', 'koto, vetro, flauto, archi e tamburi registrati; le note le scrive score.ts e seguono stagione, ora e passo'],
+  ['Musica', 'three/taiko.ts', 'Canzone della settimana al taiko', 'sedici battute degli stessi strumenti, cambiano stagione e ora'],
   ['Passi e movimento', 'sfx.ts · footfall', 'Passi su erba e su pietra', 'step'], ['Passi e movimento', 'sfx.ts · footfall', 'Salto e atterraggio', 'jump, land'], ['Passi e movimento', 'sfx.ts · footfall', 'Scivolata', 'slide'], ['Passi e movimento', 'sfx.ts · footfall', 'Colpo d’ala e planata', 'flap'],
   ['Attività', 'sfx.ts · play', 'Pesca classica', 'cast, bite, catch, rare, escape'], ['Attività', 'sfx.ts · play', 'Orto: semina e raccolto', 'plant, harvest'], ['Attività', 'sfx.ts · play', 'Passaggio di livello', 'levelup'], ['Attività', 'sfx.ts · play', 'Missione completata', 'mission'], ['Attività', 'sfx.ts · play', 'Fuochi d’artificio', 'firework'], ['Attività', 'sfx.ts · play', 'Lanterna dei desideri', 'lantern'],
   ['Duelli', 'sfx.ts · fightSound', 'Colpi a mani nude', 'swing, kick, hit, smash'], ['Duelli', 'sfx.ts · fightSound', 'Parata, parata perfetta, guardia rotta', 'block, parry, break'], ['Duelli', 'sfx.ts · fightSound', 'Carica e colpo caricato', 'charge, strike'], ['Duelli', 'sfx.ts · fightSound', 'Caduta, KO e gong', 'fall, ko, gong'],
@@ -129,6 +130,18 @@ export function buildList(game, root) {
     shape('Fantasma dell’isola', 'isle:ghostModel'), shape('Collina del re', 'isle:hillMesh:[false]'), shape('Collina del re con la neve', 'isle:hillMesh:[true]'), shape('Bomba di fuochi', 'isle:bombModel'), shape('Maschera di chi ce l’ha', 'isle:oniModel'), shape('Corona del campione', 'isle:crownModel'), shape('Piedistallo del campione del mese', 'statue:plinthModel'), shape('Cuscino della corona', 'statue:cushionModel'),
     ...SHAPES.map((s) => shape(`Travestimento: ${HIDE[s] ?? s}`, `isle:shapeModel:["${s}"]`)),
   ]);
+  const web = (...files) => files.map((f) => `apps/web/src/${f}`);
+  section('Le dieci idee', 'Maestri, mosse e trasformazione dei duelli, aiuti dei famigli, giochi da soli, pacchi, gattino e tintoria.', [
+    { ...scenes('I cinque maestri delle classi', 'allenamento dei duelli', 'idee-maestri-cinque'), wide: true, from: web('three/masterShapes.ts', 'three/Master.tsx') },
+    ...['sfera', 'pioggia', 'raggio', 'onda'].map((it) => ({ ...scenes(`Supermossa del giocatore: ${it}`, 'colore e suono li sceglie chi la crea', `idee-supermossa-${it}`), from: web('three/OwnMoveFx.tsx') })),
+    { ...scenes('Trasformazione a energia piena', 'duelli', 'idee-trasformazione-1', 'idee-trasformazione-2'), wide: true, from: web('three/changed.ts') },
+    { ...scenes('Aiuto di un famiglio nella pagoda', 'nove aiuti, uno per ogni famiglio; nella foto la volpe', 'idee-famiglio-aiuto-volpe'), wide: true, from: ['packages/shared/src/abyssPals.ts'] },
+    { ...scenes('Tiro con l’arco in sella', 'percorso, bersagli, arco e frecce', 'idee-arco-galoppo', 'idee-arco-tiro'), wide: true, from: web('three/YabusameScene.tsx') },
+    { ...scenes('A ritmo di taiko', 'palco, tamburo, bacchette, lanterne e corsia dei colpi', 'idee-taiko-canzone', 'idee-taiko-telefono'), wide: true, from: web('three/TaikoScene.tsx', 'components/Taiko.tsx') },
+    { ...scenes('Gru di carta e il suo pacco', 'in volo e aperto', 'idee-gru-in-volo', 'idee-gru-pacco'), wide: true, from: web('three/CraneFx.tsx') }, shape('Pacco della gru', 'crane:parcelModel'),
+    { ...scenes('Gattino nascosto in casa', '', 'idee-gattino-trovato'), wide: true, from: web('three/KittenFx.tsx') },
+    { ...scenes('Tintoria', 'undici colori per vestiti e selle', 'idee-tintoria-vestito', 'idee-tintoria-sella'), wide: true, from: web('components/DyeWorks.tsx') },
+  ]);
   section('Pesca', 'Sopra i pesci della pesca classica, sotto i dieci pesci fantastici della cascata.', [
     ...glb(GEAR, 'attivita/'),
     ...FISH.map((f) => ({ it: f.name.it, id: f.id, note: 'disegno e modello', pics: [`asset:${SHELF}/immagini-album/${f.id}-v2.webp`, `tank:${f.id}`] })),
@@ -204,7 +217,7 @@ export function buildList(game, root) {
 export function leftOut(sections, root, graphicAsset) {
   const shown = new Set();
   for (const s of sections) for (const e of s.entries) for (const p of e.pics ?? []) if (p.startsWith('glb:')) shown.add(p.slice(4));
-  const covered = /^(abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album|tesoro)\//;
+  const covered = /^(spiriti|abiti|accessori|barbe|capelli|copricapi|famigli|cavalcature|album|tesoro)\//;
   const folder = join(root, SHELF);
   return readdirSync(folder, { recursive: true }).map(String).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4).replaceAll('\\', '/')).filter((f) => {
     if (shown.has(f) || covered.test(f) || DOUBLES.test(f)) return false;

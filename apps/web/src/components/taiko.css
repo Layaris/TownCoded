@@ -1,0 +1,27 @@
+.walk-hud .taiko .solo-score { left:max(12px,env(safe-area-inset-left)); transform:none; min-width:104px; }
+.taiko .solo-score em { left:0; }
+.taiko-lane { position:absolute; top:max(58px,calc(env(safe-area-inset-top) + 50px)); left:0; width:100%; height:clamp(128px,24vh,176px); pointer-events:none; }
+.taiko-word { position:absolute; top:calc(max(58px,env(safe-area-inset-top) + 50px) + clamp(128px,24vh,176px) + 12px); left:max(12px,6%); font:400 30px/1 var(--shout); color:#fff6dc; -webkit-text-stroke:5px #2a1830; paint-order:stroke fill; pointer-events:none; animation:taiko-word .62s ease-out both; }
+.taiko-word[data-how=perfect] { font-size:38px; color:#ffd34d; }
+.taiko-word:is([data-how=wrong],[data-how=lost]) { font-size:24px; color:#c9c4d6; }
+@keyframes taiko-word { from { scale:.6; } 20% { scale:1.12; } 34% { scale:1; } 70% { opacity:1; } to { opacity:0; translate:0 -14px; } }
+/* The drum under the fingers: skin in the middle, rim all around. Only where there are fingers. */
+.taiko-face { display:none; position:absolute; left:50%; bottom:max(-60px,-8vw); width:min(100vw,440px); aspect-ratio:1; translate:-50% 0; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle,#f6e6c2 0 42%,#dcbf8b 60%,#0000 61%),repeating-conic-gradient(#8f3f1e 0 9deg,#a8552f 9deg 18deg); border:5px solid #3a201a; box-shadow:0 -4px 26px #0007,inset 0 0 0 6px #5f2a16; opacity:.93; animation:taiko-hit .16s ease-out; }
+.taiko-face i { position:absolute; inset:19%; border-radius:50%; border:3px solid #b98f54; }
+.taiko-face[data-hit=skin] i { animation:taiko-skin .22s ease-out; }
+.taiko-face[data-hit=rim] { animation:taiko-hit .16s ease-out,taiko-rim .22s ease-out; }
+@keyframes taiko-hit { from { scale:.975; } }
+@keyframes taiko-skin { from { background:#ff6a3ab0; } }
+@keyframes taiko-rim { from { box-shadow:0 0 0 6px #58b4ff,0 -4px 26px #0007,inset 0 0 0 26px #58b4ff90; } }
+@media (any-pointer:coarse) { .taiko-face { display:block; } }
+/* A phone on its side: the drum leaves the stage in sight. */
+@media (any-pointer:coarse) and (orientation:landscape) { .taiko-face { width:min(78vh,360px); left:auto; right:3vw; translate:0 0; bottom:-14vh; } }
+.walk-card .taiko-signs { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 16px; margin:8px 0; padding:0; list-style:none; font-weight:700; }
+.walk-card .taiko-signs li { display:flex; align-items:center; gap:7px; padding:0; background:none; border:0; }
+.walk-card .taiko-signs li > i { float:none; flex:none; width:26px; height:26px; border:3px solid #fff3da; border-radius:50%; background:radial-gradient(circle,#fff3da 0 24%,#e0452f 27%); box-shadow:0 0 0 2px #2a1830; }
+.walk-card .taiko-signs li > i[data-of=rim] { background:radial-gradient(circle,#1f5f9b 0 32%,#fff3da 35% 48%,#3d8fd6 51%); }
+.walk-card .taiko-signs li > i[data-of=big] { width:32px; height:32px; border-color:#ffd34d; background:radial-gradient(circle,#ffd34d 0 24%,#e0452f 27%); }
+@media (prefers-reduced-motion:reduce) { .taiko-face, .taiko-face[data-hit] { animation:none; } }
+.taiko .solo-score > b { animation-name:taiko-up; }
+@keyframes taiko-up { from { scale:1.1; } }

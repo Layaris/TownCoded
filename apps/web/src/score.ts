@@ -1,4 +1,4 @@
-import type { SeasonTheme } from '@towncoded/shared';
+import { PHRASES, type SeasonTheme } from '@towncoded/shared';
 
 /**
  * What the music of the island plays: pure numbers, no sound. The season gives the scale and the melody, the hour of the
@@ -28,33 +28,6 @@ export const SCALES: Record<SeasonTheme, readonly number[]> = {
   matsuri: [0, 2, 4, 7, 9],
   momiji: [0, 1, 5, 7, 8],
   yuki: [0, 3, 5, 7, 10],
-};
-/** Four phrases for each season: [step, degree of the scale] with 5 for the octave above. */
-const PHRASES: Record<SeasonTheme, readonly (readonly (readonly [number, number])[])[]> = {
-  sakura: [
-    [[0, 0], [2, 2], [4, 3], [7, 4], [10, 3]],
-    [[0, 5], [3, 4], [5, 3], [8, 2], [11, 3]],
-    [[0, 2], [2, 3], [4, 4], [6, 5], [10, 6]],
-    [[0, 4], [3, 3], [6, 1], [9, 0]],
-  ],
-  matsuri: [
-    [[0, 0], [2, 1], [3, 2], [6, 3], [8, 4], [11, 3]],
-    [[0, 5], [2, 4], [4, 3], [6, 4], [8, 2], [12, 1]],
-    [[0, 3], [1, 4], [3, 5], [6, 6], [8, 5], [11, 4]],
-    [[0, 4], [2, 3], [4, 2], [7, 1], [10, 0]],
-  ],
-  momiji: [
-    [[0, 0], [2, 3], [4, 2], [7, 0]],
-    [[0, 2], [2, 4], [4, 3], [7, 2]],
-    [[0, 3], [2, 5], [4, 4], [7, 3]],
-    [[0, 4], [2, 2], [4, 1], [7, 0]],
-  ],
-  yuki: [
-    [[0, 0], [5, 3], [9, 4]],
-    [[0, 5], [6, 4], [10, 2]],
-    [[0, 3], [4, 4], [10, 6]],
-    [[0, 2], [6, 1], [11, 0]],
-  ],
 };
 /** Long notes of the flute heard in flight, over the phrases above. */
 const FLUTE: readonly (readonly [number, number, number][])[] = [

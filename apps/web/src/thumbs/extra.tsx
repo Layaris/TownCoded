@@ -25,13 +25,14 @@ import { isLeafy, painted, takeAfar } from '../three/painted';
 import { RingPieceModel } from '../three/RingThemes';
 import * as shore from '../three/shoreShapes';
 import * as sky from '../three/skyShapes';
+import * as crane from '../three/CraneFx';
 import { paintMaterial } from '../three/painted';
 import { Vox } from '../three/Vox';
 import { HomeModel } from '../three/HomeModel';
 import { Washitsu } from '../three/Washitsu';
 import { weaponModel } from '../three/Weapons';
 
-const MODULES: Record<string, Record<string, unknown>> = { isle, sky, shore, master, statue };
+const MODULES: Record<string, Record<string, unknown>> = { isle, sky, shore, master, statue, crane };
 const center = new THREE.Vector3();
 
 function Glb({ path }: { path: string }) {
