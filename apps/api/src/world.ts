@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
-import { ReadTally } from './reads.js';
+import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
 import { FightHall } from './fights.js';
 import { indoors, isHome, outside, walkerOf, type Walker } from './indoors.js';
@@ -300,6 +300,7 @@ export class World extends DurableObject<Env> {
 
   private async open(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    if (this.reads.share() >= SAVING.last) return new Response('The town rests until midnight UTC', { status: 503 });
     const url = new URL(request.url);
     if (url.pathname.endsWith('/chat/live')) return this.openChat(request);
     if (url.pathname.endsWith('/walk/live')) return this.openWalk(request);
@@ -629,7 +630,12 @@ export class World extends DurableObject<Env> {
       }
       if (this.pendingPush.size) await this.wake(Date.now() + BROADCAST_DELAY_MS);
     }
-    const dirty = this.pending.size ? [...this.pending] : [0];
+    this.tellViewers();
+  }
+
+  private tellViewers(): void {
+    if (!this.pending.size) return;
+    const dirty = [...this.pending];
     this.pending.clear();
     const all = dirty.includes(0);
     const islands = new Set<number>();
@@ -664,11 +670,20 @@ export class World extends DurableObject<Env> {
         }
       }
     }
+    // Who opens the site gets a fresh view anyway: with nobody watching there is nobody to tell.
     const dirty = this.engine.takeDirty();
-    if (!dirty.length && !this.pendingPush.size) return;
-    for (const d of dirty) this.pending.add(d);
-    await this.wake(Date.now() + BROADCAST_DELAY_MS);
+    if (dirty.length && this.ctx.getWebSockets().some((ws) => this.ctx.getTags(ws).some((t) => t.startsWith('i:')))) {
+      for (const d of dirty) this.pending.add(d);
+      // A timer and not the alarm: setting the alarm writes a row and ringing is a request, at every task of every AI.
+      this.telling ??= setTimeout(() => {
+        this.telling = null;
+        this.tellViewers();
+        this.reads.charge('alarm');
+      }, this.reads.share() > SAVING.spare ? 10 * BROADCAST_DELAY_MS : BROADCAST_DELAY_MS);
+    }
+    if (this.pendingPush.size) await this.wake(Date.now() + BROADCAST_DELAY_MS);
   }
+  private telling: ReturnType<typeof setTimeout> | null = null;
 
   // ---------------------------------------------------------------------------
   // RPC entry point used by the Worker.
@@ -680,11 +695,24 @@ export class World extends DurableObject<Env> {
     return r;
   }
 
+  /** Near the end of the daily allowance the town keeps what is left for what matters most (`SAVING` in reads.ts). */
+  private spared(op: string, cx: CallContext): boolean {
+    if (op === 'signal' || op === 'usage' || op === 'session' || op.startsWith('admin')) return true;
+    let share = 0;
+    try {
+      share = this.reads.share();
+    } catch {
+      // The allowance is really over: the action itself will say so.
+    }
+    return share < SAVING.spare || (share < SAVING.last && (cx.session != null || cx.token != null));
+  }
+
   private async answer(op: string, cx: CallContext, body: Record<string, unknown>): Promise<CallResult> {
     this.workload.calls++;
     if (cx.origin && !this.env.PUBLIC_URL) this.engine.baseUrl = cx.origin;
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
+    if (!this.spared(op, cx)) return { status: 503, body: { ...RESTING, limit: 'saving' } };
     try {
       if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
       if (op === 'keyShow') return { status: 200, body: await this.showKey(cx, body.id) };
@@ -827,10 +855,12 @@ export class World extends DurableObject<Env> {
         this.limit(`search:${ip}`, 30, 60_000);
         return ok(e.search(b.q));
       case 'profile':
+        this.limit(`read:${ip}`, 120, 60_000);
         return ok(e.profile(b.handle));
       case 'leaderboard': {
-        // Sorting every spirit is the priciest read; one result every 15 s keeps it close to the live residents list.
-        if (!this.boardCache || Date.now() - this.boardCache.at > 15_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
+        this.limit(`read:${ip}`, 120, 60_000);
+        // Sorting every spirit is the priciest read; one result a minute keeps it close to the live residents list.
+        if (!this.boardCache || Date.now() - this.boardCache.at > 60_000) this.boardCache = { at: Date.now(), data: e.leaderboard() };
         return ok(this.boardCache.data);
       }
       case 'diary':
@@ -1015,6 +1045,7 @@ export class World extends DurableObject<Env> {
       }
       // Which actions read the database: names and numbers only, so anybody may look.
       case 'usage':
+        this.limit(`read:${ip}`, 120, 60_000);
         return ok(this.reads.view());
       case 'adminSessions':
         this.requireAdmin(cx);

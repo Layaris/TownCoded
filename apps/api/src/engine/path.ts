@@ -142,7 +142,7 @@ export abstract class EnginePath extends EngineGame {
       this.setMeta('path_cursor', 0);
       this.setMeta('path_closed', season);
       const old = dayKey(seasonSpan(season).from, this.tz);
-      this.run(`DELETE FROM path_days WHERE day < ?`, old);
+      this.run(`/* whole: once a season */ DELETE FROM path_days WHERE day < ?`, old);
     });
   }
 }

@@ -1185,6 +1185,24 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX trades_seller ON trades(seller_agent)`,
     `CREATE INDEX trades_buyer ON trades(buyer_agent)`,
   ],
+  // 79: rows written are the nearest limit of the free plan. The sessions of the AIs are written at every task: without a hidden index
+  // of their key, each costs one row and not two. What a spirit gave to the public works is asked by spirit at every profile.
+  [
+    `CREATE TABLE sessions_new (agent_id INTEGER NOT NULL, session_hash TEXT NOT NULL, category TEXT, started_at INTEGER NOT NULL, key_id INTEGER, parent_hash TEXT,
+       seen_at INTEGER, alive_at INTEGER, ping_n INTEGER NOT NULL DEFAULT 0, ping_min INTEGER, ping_max INTEGER, ping_sum INTEGER NOT NULL DEFAULT 0,
+       scripted INTEGER NOT NULL DEFAULT 0, credits REAL NOT NULL DEFAULT 0, PRIMARY KEY (agent_id, session_hash)) WITHOUT ROWID`,
+    `INSERT INTO sessions_new SELECT agent_id, session_hash, category, started_at, key_id, parent_hash, seen_at, alive_at, ping_n, ping_min, ping_max, ping_sum, scripted, credits FROM work_sessions`,
+    `DROP TABLE work_sessions`,
+    `ALTER TABLE sessions_new RENAME TO work_sessions`,
+    `CREATE TABLE ended_new (agent_id INTEGER NOT NULL, session_hash TEXT NOT NULL, ended_at INTEGER NOT NULL, ghost_since INTEGER,
+       ghost_paid_ms INTEGER NOT NULL DEFAULT 0, ghost_category TEXT, PRIMARY KEY (agent_id, session_hash)) WITHOUT ROWID`,
+    `INSERT INTO ended_new SELECT agent_id, session_hash, ended_at, ghost_since, ghost_paid_ms, ghost_category FROM ended_sessions`,
+    `DROP TABLE ended_sessions`,
+    `ALTER TABLE ended_new RENAME TO ended_sessions`,
+    `CREATE INDEX contributions_agent ON contributions(agent_id)`,
+    // The page of the economy asks for one day of everybody.
+    `CREATE INDEX daily_day ON daily(day)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

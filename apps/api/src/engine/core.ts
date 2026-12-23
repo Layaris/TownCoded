@@ -218,28 +218,41 @@ export abstract class EngineCore {
   private revision = 0;
   get snapshotRevision() { return this.revision; }
 
+  /** Something changed outside `tx()`. */
+  protected touched(): void {
+    this.revision++;
+  }
+  private born = 0;
+  /**
+   * Goes up at every change, also from one life of this object to the next (it starts from the clock). Kept in memory: written in `meta`
+   * it was one more row at every action of the game, and rows written are the scarcest thing of the free plan.
+   */
   version(): number {
-    return Number(this.meta('version') ?? 0);
+    this.born ||= Date.now();
+    return this.born + this.revision;
   }
 
   // ---------------------------------------------------------------------------
   // Small SQL helpers
 
   private rowsRead = 0;
-  /** Every query of the engine passes here, so that the rows it reads are counted (`reads.ts`). */
+  private rowsWritten = 0;
+  /** Every query of the engine passes here, so that the rows it reads and writes are counted (`reads.ts`). */
   private rows<T extends Row>(q: string, b: SqlValue[]): T[] {
     const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
     this.rowsRead += cursor.rowsRead ?? 0;
+    this.rowsWritten += cursor.rowsWritten ?? 0;
     return rows;
   }
-  /** Rows read since the last call. */
-  takeReads(): number {
-    const n = this.rowsRead;
-    this.rowsRead = 0;
+  /** Rows read and written since the last call. */
+  takeRows(): [read: number, written: number] {
+    const n: [number, number] = [this.rowsRead, this.rowsWritten];
+    this.rowsRead = this.rowsWritten = 0;
     return n;
   }
-  giveReads(n: number): void {
-    this.rowsRead += n;
+  giveRows(read: number, written: number): void {
+    this.rowsRead += read;
+    this.rowsWritten += written;
   }
   readsKept(): Record<string, ReadsDay> {
     return safeJson<Record<string, ReadsDay>>(this.meta('reads') ?? '{}', {});
@@ -291,16 +304,16 @@ export abstract class EngineCore {
   protected lastId(): number {
     return Number(this.get<{ id: number }>(`SELECT last_insert_rowid() AS id`)!.id);
   }
+  /** Settings changed in the transaction that is open, written once when it ends however many times they change (a sale moves Ki twice). */
+  private later: Map<string, string> | null = null;
   protected meta(key: string): string | undefined {
-    return this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
+    return this.later?.get(key) ?? this.get<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key)?.value;
   }
   protected setMeta(key: string, value: string | number): void {
-    if (key === 'version') this.revision++;
-    this.run(
-      `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      key,
-      String(value),
-    );
+    if (this.later) {
+      this.later.set(key, String(value));
+      this.changes++;
+    } else this.run(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, String(value));
   }
   /** Small things of one human (table `extras`): one row read by its key, so asking costs next to nothing. */
   protected extra<T>(ownerId: number, kind: string, empty: T): T {
@@ -334,18 +347,24 @@ export abstract class EngineCore {
 
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
-    const before = new Set(this.dirty);
+    const before = new Set(this.dirty), outer = this.later;
+    // A transaction inside another keeps its own settings, handed to the outer one only if it goes well.
+    this.later = new Map(outer ?? []);
     try {
       return this.storage.transactionSync(() => {
-        const had = this.changes, r = fn();
+        const had = this.changes, r = fn(), mine = this.later!;
+        this.later = outer;
+        for (const [key, value] of mine) if (outer?.get(key) !== value) this.setMeta(key, value);
         // Nothing written, nothing to tell: the view of the island that everybody shares stays good.
-        if (this.changes !== had) this.bumpMeta('version', 1);
+        if (this.changes !== had) this.revision++;
         return r;
       });
     } catch (e) {
       this.dirty = before;
       this.undone();
       throw e;
+    } finally {
+      this.later = outer;
     }
   }
 
@@ -373,11 +392,12 @@ export abstract class EngineCore {
     return surpriseOf(dayKey(at, this.tz)) === what ? RULES.surpriseTimes : 1;
   }
 
-  protected transfer(kind: string, from: Account, to: Account, amount: number, memo = ''): number {
+  /** `also`: more columns of the spirit that gets the Ki, changed by the same write of its row. */
+  protected transfer(kind: string, from: Account, to: Account, amount: number, memo = '', also?: { set: string; values: SqlValue[] }): number {
     amount = Math.floor(amount);
     if (!(amount > 0)) return 0;
     this.debit(from, amount);
-    this.credit(to, amount);
+    this.credit(to, amount, also);
     const at = this.now();
     if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
     if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
@@ -441,14 +461,14 @@ export abstract class EngineCore {
     fail(500, 'bad_account', `Cannot debit ${kind}:${b ?? ''}`);
   }
 
-  protected credit(acct: Account, amount: number): void {
+  protected credit(acct: Account, amount: number, also?: { set: string; values: SqlValue[] }): void {
     if (acct === 'burn') {
       this.bumpMeta('burned', amount);
       return;
     }
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
-      this.run(`UPDATE agents SET balance = balance + ? WHERE id = ?`, amount, Number(a));
+      this.run(`UPDATE agents SET balance = balance + ?${also ? ', ' + also.set : ''} WHERE id = ?`, amount, ...(also?.values ?? []), Number(a));
       return;
     }
     if (kind === 'island') {

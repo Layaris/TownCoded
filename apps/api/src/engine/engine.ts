@@ -695,8 +695,8 @@ export class Engine extends EngineGuide {
       for (const w of PUBLIC_WORKS)
         this.run(`INSERT OR REPLACE INTO island_works (island_id, work_id, funded, completed_at) VALUES (1, ?, ?, ?)`, w.id, w.cost, now);
       this.run(`UPDATE islands SET ascension = 3 WHERE id = 1`);
-      this.bumpMeta('version', 1);
     });
+    this.touched();
     this.markDirty(0);
     return { created };
   }

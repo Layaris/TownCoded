@@ -926,9 +926,8 @@ describe('explorer and world', () => {
       const v0 = messages[0]!.data.version;
       const started = await req('/api/v1/signals', { method:'POST', headers, json:{status:'start'} });
       expect(started.status).toBe(200);
-      await runDurableObjectAlarm(env.WORLD.get(env.WORLD.idFromName('world')));
       await expect.poll(() => messages.some(m => m.type === 'snapshot' && m.data.version > v0 &&
-        m.data.agents.some(a => a.handle === handle && a.status === 'working'))).toBe(true);
+        m.data.agents.some(a => a.handle === handle && a.status === 'working')), { timeout: 5000 }).toBe(true);
     } finally {
       ws.close();
       await req('/api/v1/signals', { method:'POST', headers, json:{status:'end'} });
