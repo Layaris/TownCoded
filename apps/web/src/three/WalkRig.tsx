@@ -16,7 +16,7 @@ import { Kon, type KonHandle } from './Kon';
 import { SoftGraphic } from './GraphicAppear';
 import { HOVER, dropWalker, listen, putWalker, walkers } from './walkers';
 import { saySlam, setStones } from './duelMotion';
-import { acts, clock, gesture, jolt, legs, myFight, onFight, press, pump, sayWord, seats, shake } from './fights';
+import { acts, clock, gesture, jolt, legs, myFight, onFight, press, pump, reeling, sayWord, seats, shake } from './fights';
 import { myPace } from './skills';
 import { canToss, myGame, onPlay, rise, tossed } from './playground';
 import { fallsOf, fly } from './flight';
@@ -124,6 +124,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const foe = useRef<THREE.Vector3 | null>(null);
   const stage = useRef('');
   /** Where an ability is running our spirit to. */
+  /** When a slide was last asked for. */
+  const early = useRef(-1e9);
   const led = useRef<{ fx: number; fz: number; x: number; z: number; at: number; ms: number } | null>(null);
   /** How much of the way to the camera is free, as the view shows it. */
   const free = useRef(1);
@@ -314,7 +316,12 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
       stopClimb();
     }
     const gear = b.cloud ? riding : onFoot;
-    if (s.slide && !still && !held && !run && !building && !(b.hurt && b.hurt > 0) && startSlide(b, wish, (b.paws && skill?.dashes) || 1)) {
+    // In a fight a slide asked a moment too early, still thrown or waiting for the last one, starts as soon as it can.
+    if (s.slide) early.current = performance.now();
+    const reel = !!(duel || hill) && reeling();
+    const slides = s.slide || (!!(duel || hill) && performance.now() - early.current < 260);
+    if (slides && !reel && !still && !held && !run && !building && !(b.hurt && b.hurt > 0) && startSlide(b, wish, (b.paws && skill?.dashes) || 1)) {
+      early.current = -1e9;
       if (duel || hill) press('dodge');
       s.onSlide?.();
       s.onMove?.('slide');
