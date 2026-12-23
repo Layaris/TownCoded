@@ -88,8 +88,8 @@ const veilFragment = (kind: number) => `
     // The skins melt into one another where the fire boils, and threads of light run up through them.
     float boil = n2(vec2(p.x*7. + seed*3., p.y*3.2 - t*2.6))*.6 + n2(vec2(p.x*15., p.y*6.5 - t*4.4))*.4;
     float run = threads(p, 6.5, 1.9, f) * smoothstep(.02, .10, f) * smoothstep(2.25, 1.2, p.y);
-    vec3 col = mix(shadow*1.25, silk*(.72+.5*boil), m);
-    col = mix(col, vec3(1., .42, .10)*(.78+.42*boil), max(i, smoothstep(.05, .13, f + (boil-.5)*.12)*.65));
+    vec3 col = mix(shadow*1.25, silk*(.84+.42*boil), m);
+    col = mix(col, vec3(1., .40, .10)*(.82+.40*boil), max(i, smoothstep(.07, .16, f + (boil-.5)*.12)*.55));
     col = mix(col, light*vec3(1., .92, .80), max(w*.80, smoothstep(.14, .26, f + (boil-.5)*.18)*smoothstep(1.9, 1.1, p.y))*.9);
     col = mix(col, vec3(1., .95, .78), clamp(run, 0., 1.)*.75);
     col = mix(col, shadow*1.1, (1.-boil)*(1.-w)*m*.28);
