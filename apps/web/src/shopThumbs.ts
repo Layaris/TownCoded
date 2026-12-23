@@ -16,11 +16,18 @@ const sculpted = new Set(['neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'mo
 /** Trees and bushes with leaves cut out of a picture. */
 const leafy = new Set(['sakura_tree', 'bonsai', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_winter_camellia', 'path_sakura_picnic', 'path_sakura_tree', 'path_momiji_bridge']);
 
+/** Photographed again with gold and lacquer that mirror the light, and auras that move inside. */
+const polished = new Set(['golden_maneki', 'maneki_neko', 'daruma', 'golden_lantern', 'taiko_drum', 'sky_bell', 'spirit_fox_statue', 'path_matsuri_mikoshi', 'isle_cup', 'arcade_cabinet',
+  'aura_crimson', 'aura_azure', 'aura_sovereign', 'aura_abyss', 'aura_golden', 'aura_thunder', 'trail_sparkles', 'hachimaki', 'geta_thunder', 'spirit_orb', 'bokken', 'fan', 'lantern', 'umbrella_paper', 'halo',
+  'isle_kabuto', 'isle_daruma', 'isle_frog', 'isle_lantern', 'kitsune_mask', 'festival_mask', 'path_matsuri_mask', 'path_momiji_mushroom', 'oni_horns', 'cat_ears', 'charm_crane', 'charm_tengu', 'fan_tengu',
+  'kimono', 'kitsune_robe', 'starlight_robe', 'haori', 'happi', 'hakama', 'yukata']);
+const isPolished = (id: string) => polished.has(id) || id.startsWith('shiny_') || id.startsWith('mythic_');
+
 /** Drawn again more than once. */
 const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4', goldfish_bag: '-v4', spirit_orb: '-v4', teru_bozu: '-v4', shiny_teru_bozu: '-v4', mythic_teru_bozu: '-v4', isle_hill_flag: '-v3' };
 
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
-  const version = again[id] ?? (sculpted.has(id) || worn.has(id) || leafy.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
+  const version = (isPolished(id) ? '-v6' : null) ?? again[id] ?? (sculpted.has(id) || worn.has(id) || leafy.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
   return `/assets/anteprime-negozio-v1/${id}${version}.png`;
 }
