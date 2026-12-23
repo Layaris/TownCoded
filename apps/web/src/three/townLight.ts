@@ -69,6 +69,35 @@ const HEAD = `
   uniform float townOn, townReach, townDusk, townClouds, townWet; uniform sampler2D townLamps, townNoise;
   uniform vec2 townDrift; uniform vec3 townRim, townZenith, townHorizon, townBelow;
 `;
+/**
+ * What gold, lacquer and glaze mirror where there is no town around them (shop, wardrobe, rooms, the pagoda) and on what the
+ * spirits wear: the sky and the floor of the scene, with a window of soft light on the side of the sun. It is made of the lights
+ * that are really there, so in a dark place it is dark.
+ */
+export const STUDIO = /* glsl */ `
+vec3 studioGloss(vec3 n, vec3 toEye, vec3 tone, float rough, float metal) {
+  vec3 back = reflect(-toEye, n), look = (vec4(back, 0.) * viewMatrix).xyz;
+  float polish = 1. - rough, soft = mix(.8, .06, polish);
+  vec3 sky = ambientLightColor, floor_ = ambientLightColor;
+  #if NUM_HEMI_LIGHTS > 0
+    sky += hemisphereLights[0].skyColor; floor_ += hemisphereLights[0].groundColor;
+  #endif
+  // Dark floor, bright horizon, a calmer sky: the bands that make metal look like metal.
+  float up = smoothstep(-soft, soft, look.y + .04);
+  vec3 seen = mix(floor_ * mix(.55, .26, polish), sky * mix(1.28, .74, smoothstep(.0, .9, look.y)), up);
+  #if NUM_DIR_LIGHTS > 0
+    vec3 sun = directionalLights[0].direction, across = normalize(cross(sun, vec3(.17, .98, .05)));
+    vec2 pane = vec2(dot(back, across), dot(back, cross(across, sun)));
+    float ahead = smoothstep(.0, .3, dot(back, sun)), edge = mix(.42, .07, polish);
+    float window = (1. - smoothstep(.36 - edge, .36 + edge, abs(pane.x))) * (1. - smoothstep(.30 - edge, .30 + edge, abs(pane.y))) * ahead;
+    seen += directionalLights[0].color * window * mix(.35, 1.05, polish);
+  #endif
+  // Metal takes from the sky the light, not the blue.
+  seen = mix(seen, vec3(dot(seen, vec3(.3, .5, .2))) * vec3(1.07, 1., .91), .7 * metal) * RECIPROCAL_PI;
+  vec3 gloss = tone + (max(vec3(polish), tone) - tone) * pow(1. - saturate(dot(n, toEye)), 5.);
+  return seen * gloss * mix(polish * polish, 1.75, metal);
+}
+`;
 /** Before the light: what the rain falls on gets darker and smoother. Roofs, stones and planks, hardly what stands upright. */
 const WET = `
   float townSoaked = 0., townPuddle = 0.;
@@ -126,6 +155,9 @@ const BODY = `
       reflectedLight.indirectDiffuse += lamp * (diffuseColor.rgb * .82 + vec3(.05, .032, .022));
     }
   }
+  #ifndef TOWN_GROUND
+  else if (metalnessFactor > .05 || material.roughness < .62) reflectedLight.indirectSpecular += studioGloss(normal, normalize(vViewPosition), material.specularColorBlended, material.roughness, metalnessFactor);
+  #endif
 `;
 
 /** Adds the light of the town to a MeshStandardMaterial. `ground`: the land itself, that touches nothing below. */
@@ -133,6 +165,7 @@ export function townLight(shader: THREE.WebGLProgramParametersWithUniforms, grou
   town.townNoise.value ??= noiseTexture();
   Object.assign(shader.uniforms, town);
   shader.fragmentShader = (ground ? '#define TOWN_GROUND\n' : '') + HEAD + shader.fragmentShader
+    .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${ground ? '' : STUDIO}`)
     .replace('#include <lights_physical_fragment>', `${WET}\n#include <lights_physical_fragment>`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${BODY}`);
 }

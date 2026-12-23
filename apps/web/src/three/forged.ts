@@ -9,7 +9,7 @@ type Std = THREE.MeshStandardMaterial;
 interface Metal { low: THREE.Color; mid: THREE.Color; high: THREE.Color; keep: number; metal: number; rough: number; light?: THREE.Color }
 const color = (hex: string) => new THREE.Color(hex);
 const METALS: Record<Forge, Metal> = {
-  shiny: { low: color('#8a5312'), mid: color('#f2b53c'), high: color('#ffe28a'), keep: .2, metal: .55, rough: .3 },
+  shiny: { low: color('#b06a14'), mid: color('#ffc03e'), high: color('#ffe9a0'), keep: .16, metal: .8, rough: .2 },
   mythic: { low: color('#23135c'), mid: color('#7d55dd'), high: color('#f1e6ff'), keep: .26, metal: .15, rough: .24, light: color('#1c0e4a') },
 };
 

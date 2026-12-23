@@ -151,11 +151,29 @@ function waraji(side: number) {
   parts.push(...wing(side, (t, k) => ink(t).multiplyScalar(stripes(t, k)), '#bff5e8', 0.16, 0.38));
   return paintParts(parts);
 }
+/** The top of a geta: one board, its grain running from heel to toe, bent around a knot. */
+function board(y: number) {
+  const dark = new THREE.Color('#5d2c1b'), light = new THREE.Color('#a8603c');
+  const at = (u: number, v: number): [number, number] => {
+    const c = Math.max(-1, Math.min(1, u * 2 - 1)), k = 0.93, s = Math.sqrt(1 - Math.pow(Math.abs(c), 2 / 0.9));
+    return [(v * 2 - 1) * Math.pow(Math.max(0, s), 0.85) * (0.142 + 0.012 * c) * k, 0.03 + c * 0.232 * k];
+  };
+  return sheet(30, 34, (u, v) => { const [x, z] = at(u, v); return [x, y, z]; }, (u, v) => {
+    const [x, z] = at(u, v), knot = Math.exp(-((x + 0.03) ** 2 * 900 + (z + 0.06) ** 2 * 260));
+    const line = Math.sin(x * 210 + Math.sin(z * 13) * 1.6 + knot * 7) * 0.5 + 0.5;
+    return c1.copy(dark).lerp(light, Math.min(1, 0.22 + 0.62 * line * line + 0.10 * Math.sin(x * 61 + z * 7))).multiplyScalar(1 - 0.45 * knot);
+  }, false);
+}
 function geta(side: number) {
   const parts: Part[] = [];
   // Lacquered wood on two teeth, a line of gold around the board.
   parts.push({ geometry: slab(0.062, 0.104, 0.98, true), color: '#7a4632', roughness: 0.38 });
   parts.push({ geometry: cord(Array.from({ length: 20 }, (_, i) => outline((i / 20) * TAU, 0.985, 0.084)), 0.0062, 60, 5, true), color: '#f2c24e', roughness: 0.3, metalness: 0.45 });
+  parts.push({ geometry: board(0.1045), color: '#ffffff', roughness: 0.3 });
+  // A bolt of thunder inlaid in gold where the heel rests, and a second thread of gold inside the edge.
+  parts.push({ geometry: cord(Array.from({ length: 20 }, (_, i) => outline((i / 20) * TAU, 0.86, 0.1045)), 0.0022, 60, 4, true), color: '#f2c24e', roughness: 0.28, metalness: 0.6 });
+  const zig = new THREE.Shape([[0.012, 0.062], [-0.030, -0.006], [-0.004, -0.004], [-0.016, -0.060], [0.030, 0.012], [0.006, 0.010], [0.034, 0.062]].map(([x, y]) => new THREE.Vector2(x! * side, y!)));
+  parts.push({ geometry: new THREE.ExtrudeGeometry(zig, { depth: 0.002, bevelEnabled: true, bevelSize: 0.0015, bevelThickness: 0.0015, bevelSegments: 1 }).rotateX(-Math.PI / 2).translate(0, 0.1045, -0.085), color: '#ffd35e', roughness: 0.26, metalness: 0.6 });
   for (const z of [-0.075, 0.125]) {
     const tooth = new THREE.BoxGeometry(0.235, 0.07, 0.05, 1, 3, 1), p = tooth.attributes.position!;
     // Wider where it touches the ground.
@@ -166,6 +184,11 @@ function geta(side: number) {
   const gold = (geometry: THREE.BufferGeometry, color = '#ffc93f') => parts.push({ geometry, color, roughness: 0.42, metalness: 0.2, glow: color, shine: 0.14 });
   for (const s of [-1, 1]) {
     gold(cord([[0, 0.10, 0.205], [s * 0.062, 0.182, 0.165], [s * 0.132, 0.178, 0.085], [s * 0.142, 0.10, 0.005]], (t) => 0.023 - 0.004 * Math.abs(t - 0.5), 18, 8));
+    // Stitches along the strap.
+    for (let i = 1; i < 9; i++) {
+      const p = new THREE.CatmullRomCurve3([[0, 0.10, 0.205], [s * 0.062, 0.182, 0.165], [s * 0.132, 0.178, 0.085], [s * 0.142, 0.10, 0.005]].map((q) => new THREE.Vector3(...(q as V3)))).getPointAt(i / 9.5);
+      parts.push({ geometry: ball([p.x + s * 0.004, p.y + 0.0195, p.z + 0.006], 0.0046, [1, 0.7, 1], 6), color: '#fff6d2', roughness: 0.5 });
+    }
   }
   parts.push({ geometry: ball([0, 0.112, 0.206], 0.020), color: '#c8372f', roughness: 0.4 });
   const ink = blend([[0, '#fff3b8'], [0.5, '#ffd34f'], [1, '#f08a1e']]);

@@ -12,9 +12,9 @@ import { hatParts } from '../src/three/wornShapes';
 /** The game does not draw the side of a triangle that looks away: a piece turned inside out shows its far wall, or nothing. */
 test('no shape made in code is turned inside out', () => {
   const wrong: string[] = [];
-  const look = (name: string, shape: THREE.BufferGeometry | readonly { geometry: THREE.BufferGeometry; glass?: unknown }[] | null) => {
+  const look = (name: string, shape: THREE.BufferGeometry | readonly { geometry: THREE.BufferGeometry; glass?: unknown; lining?: true }[] | null) => {
     if (!shape) return;
-    for (const g of 'attributes' in shape ? [shape] : shape.filter((p) => !p.glass).map((p) => p.geometry)) {
+    for (const g of 'attributes' in shape ? [shape] : shape.filter((p) => !p.glass && !p.lining).map((p) => p.geometry)) {
       const at = g.attributes.position!.array, index = g.index?.array ?? Uint32Array.from({ length: at.length / 3 }, (_, i) => i);
       for (const piece of inwards(at, index, 12)) wrong.push(`${name}: ${piece.triangles} triangles near ${piece.at}`);
     }

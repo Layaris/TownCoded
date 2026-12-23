@@ -27,7 +27,8 @@ function see(opacity: number, edge: string, glow: number) {
 }
 let clear: THREE.MeshStandardMaterial | undefined, sky: THREE.MeshStandardMaterial | undefined;
 /** The bag of the goldfish and the ball of the spirits: made once, only if somebody holds them. */
-const bagGlass = () => (clear ??= see(0.13, '#5fd0ff', 0.04)), orbGlass = () => (sky ??= see(0.24, '#4fb4ff', 0.22));
+const bagGlass = () => (clear ??= see(0.13, '#5fd0ff', 0.04)), orbGlass = () => (sky ??= see(0.07, '#4fb4ff', 0.10));
+const MILK = new THREE.Color('#8fc8ff');
 const lacquer = (g: THREE.BufferGeometry) => paint(g, '#241a22', 0.22, '#2a2030', 0.2);
 const turned = (points: readonly (readonly [number, number])[], sides = 24) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
 
@@ -106,6 +107,11 @@ function woodenSword(): Part[] {
 function spiritOrb(): Worn[] {
   const at: V3 = [0.04, 0.17, 0.25], R = 0.17, parts: Worn[] = [];
   const light = (g: THREE.BufferGeometry, color: string, shine = 0.8): Part => paint(g, color, 0.3, color, shine);
+  // The night at the bottom of the ball: only its far side is seen, deep blue above and violet below, with a milky way.
+  parts.push({ lining: true, ...paint(sheet(20, 36, (u, k) => { const q = u * PI, b = k * TAU, r = R * 0.965; return [at[0] + Math.sin(q) * Math.cos(b) * r, at[1] + Math.cos(q) * r, at[2] + Math.sin(q) * Math.sin(b) * r]; }, (u, k) => {
+    const milk = Math.exp(-((u - 0.5 - 0.20 * Math.sin(k * TAU + 0.8)) ** 2) * 60) * (0.55 + 0.45 * Math.sin(k * 37) * Math.sin(k * 23 + u * 9));
+    return mix('#1a2a78', '#5a2c9c', u).lerp(MILK, Math.max(0, milk) * 0.62);
+  }, false), '#ffffff', 0.7, '#2a3aa0', 0.35) });
   // A soul with two tails that turn around it.
   parts.push(light(ball(at, 0.048, [1, 1, 1], 20), '#f2ffff', 1));
   for (let i = 0; i < 3; i++) {

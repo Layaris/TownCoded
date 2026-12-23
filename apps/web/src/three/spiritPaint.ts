@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STUDIO } from './townLight';
 
 /**
  * The paint of the spirits. One material draws skin, hair, cloth, gold and the whole face: eyes, brows and mouth are not
@@ -380,6 +381,20 @@ if (kind > .5 && kind < 1.5) {
 }
 `;
 
+/** Gold and lacquer mirror the place around, silk has a soft light that runs along its folds. */
+const GLOSS = /* glsl */ `
+if (kind > 3.5) {
+  if (metalnessFactor > .05 || material.roughness < .62) reflectedLight.indirectSpecular += studioGloss(normal, normalize(vViewPosition), material.specularColorBlended, material.roughness, metalnessFactor) * shade;
+} else if (kind < .5) {
+  vec3 V = normalize(vViewPosition), up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+  // Kimono, night robe, haori and fox robe are silk; the rest is cotton.
+  float id_ = floor(vFlow.z + .5), silk = id_ == 1.0 || id_ == 2.0 || id_ == 5.0 || id_ == 6.0 ? 1.0 : .35;
+  vec3 light_ = clamp(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)), vec3(0.0), vec3(1.2));
+  float along = dot(normal, normalize(normalize(up_ * .9 + V * .6) + V));
+  reflectedLight.indirectSpecular += (diffuseColor.rgb * .9 + .05) * light_ * shade * silk * (.34 * smoothstep(.72, .99, along));
+}
+`;
+
 export function spiritMaterial(face: FaceState, side: THREE.Side = THREE.FrontSide) {
   const material = new THREE.MeshStandardMaterial({ side, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
@@ -395,14 +410,15 @@ export function spiritMaterial(face: FaceState, side: THREE.Side = THREE.FrontSi
         #include <defaultnormal_vertex>`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAGMENT_HEAD}`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STUDIO}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROUGH}`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kind > 3.5 && kind < 4.5 ? .35 : kind > .5 && kind < 1.5 ? 0.0 : vMark.w;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kind > 3.5 && kind < 4.5 ? .62 : kind > .5 && kind < 1.5 ? 0.0 : vMark.w;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${STRANDS}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
       // The hair throws only a light shade on the face: hard edges there would draw wrinkles.
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/\? (getShadow\([^;]*\)) : 1\.0;/g, '? (kind > 1.5 && kind < 3.5 ? mix(1.0, $1, .4) : $1) : 1.0;'))
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR}\n${GLOSS}`);
   };
   material.customProgramCacheKey = () => 'spirit';
   return material;
