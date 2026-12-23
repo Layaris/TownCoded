@@ -39,7 +39,8 @@ const TWINS = new Set<RingPiece>(['grove', 'firs', 'palms']);
 const filesOf = (theme: RingTheme) => PIECES[theme].flatMap((kind) => (TWINS.has(kind) ? [kind, `${kind}-b`] : [kind]));
 /** Sculpted a second time: a new name, because browsers keep a file for a year. */
 const AGAIN: Readonly<Record<string, number | undefined>> = { stoneLamp: 2, snowLamp: 2, seaPine: 3, cone: 2, brazier: 2, maple: 2, grove: 2, 'grove-b': 2, firs: 2, 'firs-b': 2 };
-const urlOf = (file: string) => `${graphicsAssets}/anelli/${file}${AGAIN[file] ? `-v${AGAIN[file]}` : ''}.glb`;
+export const ringFile = (file: string) => `anelli/${file}${AGAIN[file] ? `-v${AGAIN[file]}` : ''}.glb`;
+const urlOf = (file: string) => `${graphicsAssets}/${ringFile(file)}`;
 
 function read(root: THREE.Object3D): Poured {
   const at: number[] = [], normal: number[] = [], color: number[] = [], fx: number[] = [], uv: number[] = [], index: number[] = [];

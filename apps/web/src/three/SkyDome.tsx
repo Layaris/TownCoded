@@ -62,7 +62,7 @@ const fragmentShader = `
       vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * fromTop * 1.15 / (clamp(up, 0., 1.6) + .50));
       q += (texture2D(grain, q * .10 + 3.1).rg - .5) * vec2(.10, .22);
       float hair = texture2D(grain, vec2(q.x * .22 + drift * .6, q.y * 1.30)).g * .5 + texture2D(grain, vec2(q.x * .55 + drift, q.y * 4.1 + .3)).g * .3 + texture2D(grain, vec2(q.x * 1.6 + drift, q.y * 9. + .6)).b * .2;
-      float patches = smoothstep(.44, .74, texture2D(grain, q * .27 + vec2(drift * .5, .7)).r * .7 + texture2D(grain, q * .9 + drift).r * .3);
+      float patches = smoothstep(.38, .72, texture2D(grain, q * .31 + vec2(drift * .5, .7) + (hair - .5) * .12).r * .52 + texture2D(grain, q * .9 + drift + (hair - .5) * .2).r * .30 + texture2D(grain, q * 2.1).r * .18);
       float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
       color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
     }

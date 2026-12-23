@@ -172,7 +172,7 @@ function culm(m, lay, x, z, high) {
   for (let k = 0; k < twigs; k++) {
     const h = high * (0.44 + 0.56 * Math.sqrt((k + 0.6) / twigs)), [cx, cy, cz] = spine(h), a = k * 2.4 + lay(), reach = 0.34 + lay() * 0.42 * (1.35 - h / high), tip = [cx + Math.cos(a) * reach, cy + 0.1 + lay() * 0.12, cz + Math.sin(a) * reach];
     if (!m.afar) m.put(tube([[cx, cy, cz], [lerp(cx, tip[0], 0.5), lerp(cy, tip[1], 0.75), lerp(cz, tip[2], 0.5)], tip], 0.009, { n: 3, sides: 4 }), '#8fa648', { mat: 'sway-11', dirt: 0 });
-    const n = m.afar ? 5 : 11;
+    const n = m.afar ? 4 : 8;
     for (let j = 0; j < n; j++) {
       const b = a + (j - (n - 1) / 2) * (m.afar ? 0.6 : 0.36) + (m.random() - 0.5) * 0.5, long = (0.24 + m.random() * 0.2) * (m.afar ? 1.35 : 1), t = 0.3 + 0.7 * ((j * 4) % n) / n, base = [lerp(cx, tip[0], t), lerp(cy, tip[1], t), lerp(cz, tip[2], t)];
       list.push({ from: base, to: [base[0] + Math.cos(b) * long, base[1] - long * (0.25 + m.random() * 0.55), base[2] + Math.sin(b) * long], wide: m.afar ? 0.13 : 0.058, sag: 0.08, tone: (h / high) * 0.5 - 0.25 });
@@ -182,7 +182,7 @@ function culm(m, lay, x, z, high) {
   // And lighter clouds of them, cut out of the picture.
   for (let k = 0; k < 6; k++) {
     const h = high * (0.56 + 0.45 * (k + 0.5) / 6), [cx, cy, cz] = spine(h), a = k * 2.4 + 1, d = 0.26 * (1.5 - h / high);
-    sprays(m, [cx + Math.cos(a) * d, cy, cz + Math.sin(a) * d], 0.4 * (1.45 - 0.7 * h / high), { squash: [1.15, 0.62, 1.15], count: m.afar ? 4 : 9, size: m.afar ? 0.62 : 0.46, tile: 5, below: 0.1, lean: 0.6,
+    sprays(m, [cx + Math.cos(a) * d, cy, cz + Math.sin(a) * d], 0.4 * (1.45 - 0.7 * h / high), { squash: [1.15, 0.62, 1.15], count: m.afar ? 4 : 8, size: m.afar ? 0.62 : 0.48, tile: 5, below: 0.1, lean: 0.6,
       tone: (t, c) => c.set('#4f8a35').lerp(k2.set('#a9cc4c'), smoothstep(t, -0.6, 0.3)).lerp(k2.set('#e6f08c'), smoothstep(t, 0.2, 1) * 0.7) });
   }
 }
@@ -393,7 +393,7 @@ const pieces = {
     const R = 1.55, H = 2.15, lay = seeded('cone'), streams = [0, 1, 2].map((k) => k * 2.1 + 0.55 + lay() * 0.7);
     const shape = [[1.02, -0.02], [0.86, 0.075], [0.72, 0.185], [0.6, 0.315], [0.5, 0.46], [0.42, 0.61], [0.36, 0.76], [0.318, 0.9], [0.296, 0.985], [0.275, 1.01], [0.25, 0.985], [0.215, 0.92], [0.2, 0.9]];
     const lava = (a, h) => { let hot = 0; for (const [k, s] of streams.entries()) { const way = s + Math.sin(h * 4 + k * 2) * 0.2 + 0.06 * Math.sin(h * 17 + k), off = Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))); hot = Math.max(hot, (1 - smoothstep(off, 0.05, 0.11 + h * 0.16)) * smoothstep(h, 0.02 + k * 0.14, 0.1 + k * 0.14)); } return hot; };
-    const rows = 58, cols = 128, seen = (u) => { const t = u * (shape.length - 1), i = Math.min(shape.length - 2, Math.floor(t)); return [lerp(shape[i][0], shape[i + 1][0], t - i), lerp(shape[i][1], shape[i + 1][1], t - i)]; };
+    const rows = few ? 44 : 58, cols = few ? 92 : 128, seen = (u) => { const t = u * (shape.length - 1), i = Math.min(shape.length - 2, Math.floor(t)); return [lerp(shape[i][0], shape[i + 1][0], t - i), lerp(shape[i][1], shape[i + 1][1], t - i)]; };
     // Rain has dug the ash: sharp gullies that part again as they come down, round backs between them. 0 at the bottom, 1 on the back.
     const back = (a, h) => { const w = a + 0.5 * (noise(Math.cos(a) * 2.2 + 4, h * 2.4, Math.sin(a) * 2.2) - 0.5), big = Math.abs(Math.sin(w * 3.5)) ** 0.75, small = Math.abs(Math.sin(w * 8.5 + 1.3 + h * 0.8)) ** 0.75; return lerp(big, small, 0.25 + 0.3 * (1 - h)); };
     // The lip is broken, lower where the lava comes out.
