@@ -319,38 +319,42 @@ def hair_bun():
     return h.finish(HEAD)
 
 
-def snail(h, c, n, r, w, phase=0.0, hand=1, turns=1.45, tone=1.0, rise=.5, sides=9):
-    """A curl: a lock that winds around itself, its middle standing out of the head."""
-    n = unit(np.asarray(n, float))
-    e = unit(np.cross(n, [.13, 1, .21])); f = np.cross(n, e)
-    t = np.linspace(0, 1, 18)
-    a = phase + hand * t * turns * 2 * np.pi
-    k = r * (1 - .80 * t ** .9)
-    pts = np.asarray(c) + (np.cos(a) * k)[:, None] * e + (np.sin(a) * k)[:, None] * f + (r * rise * t ** 1.3)[:, None] * n
-    h.lock(list(pts), w, root=.35, full=.45, point=3.4, high=.85, rows=26, sides=sides, out=n, tone=tone)
+def wave(h, start, end, w, lift, waves=1.6, amp=9, hook=.05, phase=0.0, tone=1.0, rows=40):
+    """A lock that runs down the head in soft bends, now over and now under its neighbours, and closes in a ring at the end."""
+    t = np.linspace(0, 1, 13)
+    a, b = np.asarray(start, float), np.asarray(end, float)
+    turn = np.sin(t * waves * 2 * np.pi + phase)
+    pts = []
+    for k, s in zip(t, turn):
+        phi, th = a + (b - a) * k
+        r = max(np.cos(np.radians(th)), .35)
+        pts.append(at(phi + s * amp * np.sin(np.pi * min(k * 1.3 + .1, 1)) / r, th, lift * (.55 + .45 * min(k * 3, 1)) + .022 * np.cos(k * waves * 4 * np.pi + phase)))
+    e, d = pts[-1], unit(pts[-1] - pts[-2])
+    n = way(b[0], b[1])
+    side = unit(np.cross(d, n)) * (1 if turn[-2] < turn[-1] else -1)
+    for q in np.linspace(.6, 4.6, 9):
+        k = hook * (1 - .09 * q)
+        pts.append(e + d * np.sin(q) * k + side * (1 - np.cos(q)) * k + n * .012 * q)
+    h.lock(pts, w, root=.45, full=.50, point=2.6, high=.72, rows=rows, sides=8, tone=tone)
 
 
-def curls(h, line, r, count, lift, spread=1.62, sides=9):
-    """Curls all over the scalp, above line(|phi|)."""
-    k = np.arange(count) + .5
-    th = np.degrees(np.arcsin(1 - spread * k / count))
-    phi = (k * 137.50776) % 360 - 180
-    for i, (p, t) in enumerate(zip(phi, th)):
-        if t < line(abs(p)):
-            continue
-        s = r * h.r.uniform(.90, 1.15)
-        snail(h, at(p, t, lift + h.r.uniform(-.008, .012)), way(p, t + 10), s, s * .56, h.r.uniform(0, 6.28), 1 if i % 2 else -1, tone=h.r.uniform(.94, 1.06), sides=sides)
-
-
-FOREHEAD = ((-.390, 1.900, .092), (-.255, 1.965, .112), (-.300, 1.862, .066), (-.085, 1.940, .120), (.030, 2.010, .100), (.105, 1.915, .092), (.235, 1.972, .116), (.300, 1.880, .074), (.395, 1.905, .092))
+def mop(h, rows, tone=1.0, cut=40):
+    """rows: (how many, height where they start, where they end(phi), width, lift, turned by)."""
+    for count, top, low, w, lift, turn in rows:
+        for i in range(count):
+            phi = -180 + 360 * (i + .5) / count + turn + h.r.uniform(-4, 4)
+            phi = (phi + 180) % 360 - 180
+            e = low(abs(phi))
+            if e is None:
+                continue
+            wave(h, (phi * .9, top + h.r.uniform(-3, 3)), (phi + h.r.uniform(-5, 5), e + h.r.uniform(-3, 3)), w * h.r.uniform(.9, 1.1), lift + h.r.uniform(-.008, .010), h.r.uniform(1.2, 1.7), h.r.uniform(7, 10), w * h.r.uniform(.62, .85), h.r.uniform(0, 6.28), tone * h.r.uniform(.94, 1.07), cut)
 
 
 def hair_curly():
     h = Hair('curly', 17)
-    h.cap(lambda f: np.minimum(NATURAL(f), 26), .060, tone=.78)
-    curls(h, lambda f: float(np.interp(f, [0, 35, 52, 64, 72, 84, 100, 125, 180], [36, 33, 24, 4, -8, -4, -8, -28, -38])), .138, 70, .072)
-    for i, (x, y, r) in enumerate(FOREHEAD):
-        snail(h, face_at(x, y, .040), [x * 1.4, .25, 1], r, r * .56, i * 2.1, 1 if i % 2 else -1)
+    h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.70)
+    edge = lambda f: float(np.interp(f, [0, 35, 52, 64, 72, 84, 100, 125, 180], [24, 21, 16, 3, -7, -4, -9, -28, -37]))
+    mop(h, ((18, 44, edge, .074, .078, 0), (16, 60, lambda f: edge(f) + (18 if f > 60 else 10), .078, .112, 11), (13, 76, lambda f: max(edge(f) + 32, 38), .080, .138, 4), (8, 87, lambda f: 60, .076, .158, 20)))
     return h.finish(HEAD)
 
 
@@ -370,8 +374,9 @@ def ringlet(h, start, end, r, w, turns, tone=1.0, phase=0.0, sway=(0, 0, 0)):
 
 def hair_curly_long():
     h = Hair('curly_long', 19)
-    h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.78)
-    curls(h, lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [36, 33, 26, 12, 4])), .136, 64, .068, sides=8)
+    h.cap(lambda f: np.minimum(NATURAL(f), 27), .060, tone=.70)
+    edge = lambda f: float(np.interp(f, [0, 30, 50, 70, 180], [25, 22, 17, 6, 2]))
+    mop(h, ((14, 46, edge, .074, .074, 0), (12, 64, lambda f: edge(f) + 12, .078, .106, 13), (8, 84, lambda f: 48, .078, .136, 6)), cut=30)
     # A darker curtain under the curls, so nothing shows through.
     for phi in np.linspace(112, 248, 8):
         p = phi if phi < 180 else phi - 360
@@ -387,8 +392,6 @@ def hair_curly_long():
         ringlet(h, at(p, 20, .110), around(p, 1.27 + .04 * (i % 2), (.625, .60)), .042, .066, 2.5, phase=i * 2.3, tone=1.05, sway=np.array([np.sin(np.radians(p)), 0, np.cos(np.radians(p))]) * .05)
     for s in (-1, 1):
         ringlet(h, at(s * 56, 22, .070), [s * .475, 1.30, .275], .036, .054, 3.0, phase=1 + s, sway=[s * .055, 0, .02], tone=1.03)
-    for i, (x, y, r) in enumerate(FOREHEAD):
-        snail(h, face_at(x, y + .015, .040), [x * 1.4, .25, 1], r, r * .56, i * 2.6, -1 if i % 2 else 1)
     return h.finish(back_skin)
 
 
