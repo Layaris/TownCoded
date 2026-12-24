@@ -16,6 +16,31 @@ export function mended(ask: typeof fetch): typeof fetch {
   };
 }
 
+const MODEL = /(\/assets\/[^?#]+\.glb)(?=[?#]|$)/;
+
+/**
+ * Cloudflare sends the models as they are, though packed they weigh two fifths less. The build leaves a packed copy near each (`x.glbz`,
+ * see `packModels` in vite.config.ts): it is asked for first and opened here. If anything goes wrong the plain model is asked for.
+ */
+export function unpacked(ask: typeof fetch): typeof fetch {
+  if (typeof DecompressionStream === 'undefined') return ask;
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!MODEL.test(url)) return ask(input, init);
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    try {
+      const answer = await ask(url.replace(MODEL, '$1z'), { signal });
+      if (answer.ok) {
+        const file = await new Response(new Blob([await answer.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        return new Response(file, { headers: { 'content-type': 'model/gltf-binary', 'content-length': String(file.byteLength) } });
+      }
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+    return ask(input, init);
+  };
+}
+
 /** The pieces of the pages are not asked with `fetch`: read again those of this visit, so that the wrong ones are replaced. */
 export const mendPieces = (failed: string) =>
   Promise.allSettled(

@@ -1,3 +1,5 @@
+import { light } from './light';
+
 const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'firework_stand', 'golden_lantern', 'ltd_dragon_kite', 'ltd_hina_dolls', 'ltd_kadomatsu', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_setsubun_altar',
   'ltd_snow_lantern', 'ltd_winter_camellia', 'ramen_stall', 'torii', 'wind_chime', 'floor_1', 'floor_2', 'pagoda_floor', 'ltd_uguisu',
   'isle_snowman', 'isle_ghost_jar', 'isle_hill_flag', 'isle_cup', 'gyotaku_board', 'sky_bell', 'path_sakura_picnic',
@@ -35,5 +37,5 @@ const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', k
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
   const version = (isFaced(id) ? '-v7' : isPolished(id) ? '-v6' : null) ?? again[id] ?? (sculpted.has(id) || worn.has(id) || leafy.has(id) ? '-v3' : null) ?? (id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
-  return `/assets/anteprime-negozio-v1/${id}${version}.png`;
+  return light(`/assets/anteprime-negozio-v1/${id}${version}.png`);
 }

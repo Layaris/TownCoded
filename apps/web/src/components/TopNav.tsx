@@ -1,6 +1,7 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang } from '../i18n';
+import { light } from '../light';
 import { usePath } from '../router';
 import { graphicsAssets } from '../three/graphics';
 import { useTheme } from '../theme';
@@ -129,8 +130,8 @@ export function TopNav({ overlay = false, hud, menu: places, settings, actions, 
         <a className="brand" href="/">
           {illustrated ? (
             <picture className="island-brand">
-              <source media="(max-width: 850px)" srcSet={`${graphicsAssets}/brand/towncoded-marchio.png`} />
-              <img src={`${graphicsAssets}/brand/towncoded-logo${dark ? '-scuro' : ''}.png`} alt="TownCoded" />
+              <source media="(max-width: 850px)" srcSet={light(`${graphicsAssets}/brand/towncoded-marchio.png`)} />
+              <img src={light(`${graphicsAssets}/brand/towncoded-logo${dark ? '-scuro' : ''}.png`)} alt="TownCoded" />
             </picture>
           ) : <><BrandMark />Town<b>Coded</b></>}
         </a>

@@ -6,11 +6,12 @@ import { ThemeProvider } from './theme';
 import './styles.css';
 import './town-paper.css';
 import './theme-dark.css';
-import { mended, mendPieces } from './mended';
+import { mended, mendPieces, unpacked } from './mended';
 import { watchPresses } from './pressed';
 
 watchPresses();
 window.fetch = mended(window.fetch.bind(window));
+if (import.meta.env.PROD) window.fetch = unpacked(window.fetch);
 
 const RELOADED = 'tc_reloaded_after_deploy';
 
