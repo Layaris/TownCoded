@@ -1,483 +1,379 @@
 """
-The blue lion: a shishi, the lion that keeps the gates of the temples, come down from its pedestal. Coat of cobalt, a mane of
-locks that roll up like waves, brows of flame, clouds of gold on the shoulders and a tail that burns like a blue fire.
+The blue lion: a real, great lion with a coat of steel blue. Its mane is a wave of long hair, light as ice around the face and
+dark as the deep sea on the chest, blown back by a wind of its own; a diadem of golden flames with a ruby, cuffs of gold on
+the forearms, eyes of amber. The bones, the fur and the locks are made with the tools of the snow lion (`lion.py`), which stays as it is.
 """
 import sys
 import numpy as np
-import sculpt
+import lion as L
+from lion import FACE, HAIR, REAR, SIZE, TOES, h, local, noise, strands
 from sculpt import *
 import tack
-import tiger
-from tiger import FRONT, HIND, Ink, detail, jaw_weights, shut, up
-
-HEAD = np.array([0, 1.47, 1.02])
-TAIL = np.array([(0, 1.12, -1.12), (0, 1.13, -1.32), (0, 1.27, -1.47), (0, 1.48, -1.52), (0, 1.72, -1.50)])
-EYE = .079
-CURLS = ('mane', 'beard', 'fire', 'tuft')
-FACE = ('head', 'brow', 'bridge', 'muzzle', 'jaw', 'nose', 'flame')
 
 
-def lips(P):
-    """A wide mouth that comes down at its corners, as on the lions of the gates."""
-    x = np.abs(P[:, 0])
-    return 1.336 - 1.9 * np.maximum(0, x - .03) ** 2
+# --- the shape --------------------------------------------------------------------------------------------------------
+
+def ways(P):
+    """The hair of the mane, blown back by the wind: up and back over the crown, back along the neck, down on the chest."""
+    P = np.asarray(P, float)
+    x, y, z = P.T
+    o = x * 0
+    top = np.stack([x * .9, o + .42, o - 1.0], 1)
+    side = np.stack([.24 * np.sign(x) * np.minimum(1, abs(x) / .15), o - .42 - .34 * smooth(1.9, 1.3, y), o - .95], 1)
+    low = np.stack([x * .5, o - 1.0, .06 - .62 * smooth(.85, .40, z)], 1)
+    a = smooth(1.86, 2.10, y)[:, None]
+    b = (smooth(1.60, 1.20, y) * smooth(.40, .88, z))[:, None]
+    d = side * (1 - a) + top * a
+    rim = np.stack([x, y - 1.84, o], 1)
+    rim = rim / np.maximum(.05, np.linalg.norm(rim, axis=1))[:, None] * .74
+    rim = rim + np.stack([o, -.02 - .62 * np.minimum(1, abs(x) / .30) * smooth(2.10, 1.90, y), o - .80], 1)
+    f = smooth(.94, 1.10, z)[:, None]
+    d = d * (1 - f) + rim * f
+    d = unit(d * (1 - b) + low * b)
+    # Long slow waves, all in step: hair that moves together.
+    s = np.sin(y * 7.5 - z * 6.0 + np.abs(x) * 3.0)
+    wave = np.stack([noise(P + k, 2.2) - .5 for k in (0, 11.3, 23.1)], 1)
+    return unit(d + wave * .95 + np.stack([.16 * s * np.sign(x), .20 * s, o], 1))
 
 
-tiger.HEAD, tiger.lips = HEAD, lips  # the tools of the tiger, on this face
+plain_locks = L.locks
 
 
-class Azure(Creature):
-    def __init__(self, name):
-        super().__init__(name)
-        self.locks = []
-
-    def shade(self, P, N):
-        """The mane moves with the head: it must not leave its shadow painted on the neck and the shoulders."""
-        out = super().shade(P, N)
-        neck = self.near(P, 'mane', 'beard', *FACE) > .012
-        rows, self.rows = self.rows, [r for r, t in zip(self.rows, self.tags) if t not in ('mane', 'beard', 'jaw')]
-        out[neck] = super().shade(P[neck], N[neck])
-        self.rows = rows
-        return out
-
-    def curl(self, base, way, face, long, size, fat, bones, hand=1, turns=1.45, tag='mane', wave=.0, k=.0015, pole=.42):
-        """
-        A lock that leaves `base` along `way` and rolls up at its end like a wave. `face`: where the roll looks; long: up to
-        where it begins to roll; size: how wide the roll is; hand: the side it rolls to.
-        """
-        n = unit(np.asarray(face, float))
-        d = np.asarray(way, float)
-        d = unit(d - n * (d @ n))
-        s = np.cross(n, d) * hand
-        b = np.asarray(base, float)
-        a = np.linspace(0, turns * 2 * np.pi, max(8, int(turns * 11)))
-        r = size * np.exp(-a * .235)
-        mid = b + d * long + s * size
-        roll = mid + (-s * np.cos(a)[:, None] + d * np.sin(a)[:, None]) * r[:, None] + n * (size * pole * (1 - r / size))[:, None]
-        t = np.linspace(0, 1, 5)[:-1, None]
-        stem = b + d * long * t - s * (np.sin(t * np.pi) * wave) - n * .02 * (1 - t)
-        q = np.concatenate([stem, roll])
-        f = np.concatenate([np.linspace(1.05, 1, 4) * fat, fat * np.exp(-a * .150)])
-        m = len(q)
-        bone = lambda i: bones[min(len(bones) - 1, int(i / m * len(bones)))]
-        first = len(self.rows)
-        for i in range(m - 1):
-            self.cone(q[i], q[i + 1], f[i], f[i + 1], (bone(i), bone(i + 1)), .03 if i == 0 else k, tag, flow=q[i + 1] - q[i])
-        self.locks.append((q, f, tag, (first, len(self.rows))))
-
-    def both(self, base, way, face, *o, hand=1, bones=(), **k):
-        m = np.array([-1, 1, 1])
-        self.curl(base, way, face, *o, bones=bones, hand=hand, **k)
-        self.curl(np.asarray(base) * m, np.asarray(way) * m, np.asarray(face) * m, *o, bones=[b[:-2] + 'R' + b[-1] if b[:5] == 'maneL' else b[:-1] + 'R' if b.endswith('L') else b for b in bones], hand=-hand, **k)
-
-
-def build():
-    c = Azure('lion_azure')
-    c.fold = (.62, .52, .34)
-    c.bone('root', None, (0, 0, 0))
-    c.bone('hips', 'root', (0, 1.04, -.86))
-    c.bone('spine', 'hips', (0, 1.04, -.44))
-    c.bone('chest', 'spine', (0, 1.02, .10))
-    c.bone('neck1', 'chest', (0, 1.15, .52))
-    c.bone('neck2', 'neck1', (0, 1.32, .72))
-    c.bone('head', 'neck2', (0, 1.47, .90))
-    c.bone('jaw', 'head', (0, 1.375, 1.06))
-    for s, k in ((1, 'L'), (-1, 'R')):
-        m = np.array([s, 1, 1])
-        c.bone('ear' + k, 'head', np.array((.235, 1.66, .98)) * m)
-        c.bone('ear_tip' + k, 'ear' + k, np.array((.32, 1.73, .95)) * m)
-        for i, p in enumerate(((.36, 1.45, .80), (.42, 1.25, .70), (.42, 1.05, .62))):
-            c.bone(f'mane{k}{i}', 'neck2' if i == 0 else f'mane{k}{i - 1}', np.array(p) * m)
-        for names, line, top in ((('fa', 'fb', 'fc', 'fd'), FRONT, 'chest'), (('ha', 'hb', 'hc', 'hd'), HIND, 'hips')):
-            for i, n in enumerate(names):
-                c.bone(n + k, top if i == 0 else names[i - 1] + k, line[i] * m)
-    for i, p in enumerate(((0, 1.80, .78), (0, 1.66, .56), (0, 1.46, .42))):
-        c.bone(f'maneM{i}', 'neck2' if i == 0 else f'maneM{i - 1}', p)
-    for i in range(5):
-        c.bone(f'tailM{i}', 'hips' if i == 0 else f'tailM{i - 1}', TAIL[i])
-
-    # Trunk: a chest like a barrel, a waist, round haunches.
-    c.ball((0, .985, -.88), (.300, .285, .33), 'hips', .16, 'body')
-    c.chain([(0, .99, -.80), (0, .995, -.42), (0, .975, .05), (0, .99, .40)], [.262, .240, .285, .325], ['hips', 'spine', 'chest', 'chest'], .16, 'body')
-    c.ball((0, .965, -.36), (.292, .245, .50), 'spine', .14, 'body')
-    c.ball((0, .895, .24), (.375, .355, .47), 'chest', .16, 'body', turn=(-8, 0, 0))
-    c.ball((0, .92, .60), (.325, .34, .24), 'chest', .14, 'body')
-    c.chain([(0, 1.07, .40), (0, 1.25, .66), (0, 1.46, .88)], [.33, .30, .26], ['chest', 'neck1', 'neck2'], .16, 'body')
-    c.ball((.145, 1.20, .30), (.09, .21, .16), ('chest', 'faL'), .09, 'body', turn=(28, 0, 16), mirror=True)
-    c.ball((.245, 1.0, .41), (.180, .25, .215), 'faL', .08, 'body', turn=(20, 0, 0), mirror=True)
-
-    # The head: broad and short, more mask than muzzle.
-    c.ball((0, 1.545, .99), (.285, .240, .265), 'head', .10, 'head')
-    c.ball((.165, 1.425, 1.055), (.150, .145, .150), 'head', .10, 'head', mirror=True)
-    c.cone((0, 1.560, 1.15), (0, 1.490, 1.315), .095, .080, 'head', .06, 'bridge', squash=((0, 1, 0), .85))
-    c.ball((.085, 1.405, 1.285), (.118, .092, .125), 'head', .045, 'muzzle', turn=(4, 14, -6), mirror=True)
-    c.ball((.150, 1.395, 1.195), (.085, .080, .100), 'head', .05, 'muzzle', mirror=True)
-    c.cone((-.055, 1.300, 1.10), (-.042, 1.284, 1.270), .115, .085, 'jaw', .05, 'jaw')
-    c.cone((.055, 1.300, 1.10), (.042, 1.284, 1.270), .115, .085, 'jaw', .05, 'jaw')
-    # A great round nose with wings.
-    c.ball((0, 1.492, 1.405), (.054, .044, .046), 'head', .018, 'nose', hair=0)
-    c.ball((.052, 1.474, 1.388), (.042, .034, .044), 'head', .016, 'nose', hair=0, mirror=True)
-    c.ball((.050, 1.462, 1.428), (.017, .012, .018), 'head', .006, 'nose', op=CUT, turn=(0, 14, 14), mirror=True)
-    # The hollows of the eyes and the fold of anger over the nose.
-    c.ball((.128, 1.532, 1.245), (.080, .055, .062), 'head', .03, 'head', op=CUT, turn=(0, 28, 10), mirror=True)
-    c.cone((.030, 1.572, 1.262), (.110, 1.598, 1.235), .034, .036, 'head', .03, 'brow', mirror=True)
-    c.cone((.110, 1.598, 1.235), (.225, 1.650, 1.120), .036, .030, 'head', .03, 'brow', mirror=True)
-    # The mouth, cut deep; it follows `lips`.
-    for i in range(6):
-        x = .018 + i * .032
-        y = float(lips(np.array([[x, 0, 0]]))[0])
-        slope = np.degrees(np.arctan(-3.8 * max(0, x - .03)))
-        c.ball((x, y, 1.27 - .008 * i), (.026, .0112, .22 - .012 * i), 'head', .006, 'slot', op=CUT, turn=(0, 0, slope), mirror=True)
-    c.cone((0, 1.445, 1.420), (0, 1.35, 1.412), .009, .011, 'head', .02, 'slot', op=CUT)
-    # Brows of flame: three tongues each that sweep up and outwards.
-    for a, b, d, r in (((.050, 1.605, 1.245), (.085, 1.700, 1.215), (.075, 1.800, 1.150), .036), ((.115, 1.625, 1.225), (.175, 1.725, 1.175), (.190, 1.840, 1.095), .041),
-                       ((.180, 1.640, 1.170), (.270, 1.710, 1.105), (.325, 1.805, 1.020), .040)):
-        q = curve([a, b, d], 7)
-        f = r * np.array([1, 1.05, 1.0, .86, .64, .36, .06])
+def locks(c):
+    """First the muscles under the skin, then the locks: longer and finer than on the snow lion, and a crest."""
+    body = dict(mirror=True)
+    c.cone((.27, 1.24, .20), (.34, .94, .38), .085, .115, ('chest', 'faL'), .05, 'body', **body)  # shoulder
+    c.cone((.31, 1.00, .12), (.345, .76, .18), .085, .070, 'faL', .05, 'leg', **body)  # back of the arm
+    c.cone((.345, .64, .335), (.335, .46, .345), .062, .044, 'fbL', .04, 'leg', **body)
+    c.cone((.27, 1.22, -.60 - REAR), (.40, .93, -.42 - REAR), .085, .080, 'haL', .05, 'leg', **body)  # haunch
+    c.cone((.36, 1.02, -.72 - REAR), (.375, .74, -.56 - REAR), .080, .060, 'haL', .05, 'leg', **body)
+    c.cone((.345, .60, -.50 - REAR), (.325, .47, -.66 - REAR), .062, .042, 'hbL', .04, 'leg', **body)
+    comb = c.comb
+    def longer(p, way, length, width, lift, on, *a, **o):
+        x, y, z = p
+        crest = smooth(1.98, 2.16, y) * smooth(.26, .10, abs(x))
+        back = smooth(1.02, .80, z) * smooth(1.2, 1.4, y)
+        comb(p, way, length * (1.14 + .16 * back + .16 * crest), width * .86, lift + .05 * back + .13 * crest, on, *a, **o)
+    c.comb = longer
+    plain_locks(c)
+    # The crest: rows of long locks over the crown, that stand in the wind like a flame.
+    for z, l, n in ((1.10, .30, 5), (1.02, .38, 6), (.92, .44, 6), (.80, .46, 5)):
+        for i in range(n):
+            t = np.radians((i / (n - 1) * 2 - 1) * 30 + c.rng.normal(0, 3))
+            p = c.on_body([[0, 1.84, z]], [[np.sin(t), np.cos(t), .10]], outside=('ear',))[0]
+            if c.near(p[None], *FACE)[0] < .010:
+                continue
+            comb(p, L.way, l * c.rng.uniform(.9, 1.2), c.rng.uniform(.085, .125), c.rng.uniform(.18, .34), HAIR, sway=.15, twist=c.rng.normal(0, .15), ridge=.16, full=.3, root=.6)
+    # Short fur at the temples and the cheeks, where the face goes into the mane.
+    for s in (1, -1):
+        for y, z, l in ((.170, .130, .20), (.135, .120, .22), (.100, .135, .22), (.065, .120, .22), (.030, .125, .22), (-.005, .115, .22), (-.040, .120, .22), (-.075, .125, .22), (-.110, .120, .22),
+                        (.150, .070, .26), (.115, .060, .26), (.080, .070, .26), (.045, .060, .26), (.010, .065, .26), (-.03, .060, .26)):
+            p = c.on_body([h(0, y, z + c.rng.normal(0, .006))], [[s, 0, 0]], outside=('ear', *HAIR))[0]
+            comb(p, lambda q: np.array([s * .42, .55 * (q[1] - 1.90) - .12, -1.]), l * c.rng.uniform(.85, 1.2), c.rng.uniform(.075, .105), .16, (*FACE, *HAIR), sway=.12, twist=c.rng.normal(0, .12), ridge=.14, full=.35, root=.7)
+    # A tail that ends in a flame.
+    d0 = unit(c.tail[-1] - c.tail[-2])
+    for i in range(34):
+        a = i * 2.4
+        out = unit(np.cross(d0, [1, 0, 0])) * np.cos(a) + np.array([1, 0, 0]) * np.sin(a)
+        s = np.linspace(0, 1, L.ROWS)[:, None]
+        long = c.rng.uniform(.34, .56) * (.75 + .4 * i / 34)
+        path = c.tail[-1] - d0 * (.30 - .011 * i) + out * .020 + d0 * long * s + out * (.105 * np.sin(s * 2.7) * (1 - .45 * i / 34)) + [0, .10, 0] * s ** 2
+        c.blade(path, np.tile(np.cross(d0, out), (L.ROWS, 1)), c.rng.uniform(.075, .11), 'tail', ridge=.3)
+    # Fur behind the forearms and the hocks.
+    for s in (1, -1):
         for i in range(6):
-            c.cone(q[i], q[i + 1], f[i], f[i + 1], 'head', .025 if i == 0 else .002, 'flame', mirror=True)
-    # Ears: leaves, low, that come out of the mane.
-    c.cone((.235, 1.660, .990), (.430, 1.790, .950), .088, .014, ('earL', 'ear_tipL'), .03, 'ear', squash=((.25, .1, 1), .55), mirror=True)
-    c.cone((.262, 1.680, 1.034), (.385, 1.762, .998), .056, .010, 'earL', .014, 'inner', op=CUT, squash=((.25, .1, 1), .55), mirror=True)
-    # A jewel sits on the forehead: here is only its bed.
-    c.ball((0, 1.690, 1.200), (.050, .056, .040), 'head', .025, 'brow', turn=(-30, 0, 0))
-
-    # The hood the mane grows from.
-    c.ball((0, 1.60, .84), (.370, .385, .23), 'head', .10, 'mass', turn=(-16, 0, 0))
-    c.ball((0, 1.44, .66), (.405, .385, .27), 'neck2', .12, 'mass')
-    c.ball((.12, 1.18, .56), (.300, .290, .26), 'neck1', .12, 'mass', mirror=True)
-    mane(c)
-    c.grow((*FACE, 'slot', 'ear', 'inner'), [b for b in c.bones if b == 'jaw' or b.startswith('ear')], (0, 1.0, .94), 1.22)
-
-    # Legs like columns, and paws of a stone lion.
-    c.chain(FRONT, [.215, .175, .128, .120], ['faL', 'fbL', 'fcL', 'fdL'], .07, 'leg', mirror=True)
-    c.ball((.288, .52, .345), (.125, .18, .155), 'fbL', .07, 'leg', mirror=True)
-    c.cone((.27, .84, .26), (.270, .63, .20), .130, .080, ('faL', 'fbL'), .07, 'leg', mirror=True)
-    c.chain(HIND[:2], [.285, .165], ['haL', 'hbL'], .10, 'leg', mirror=True)
-    c.ball((.225, .885, -.87), (.185, .275, .29), 'haL', .07, 'leg', turn=(-20, 0, 0), mirror=True)
-    c.chain(HIND[1:], [.155, .102, .104], ['hbL', 'hcL', 'hdL'], .09, 'leg', mirror=True)
-    c.ball((.27, .50, -.80), (.118, .155, .135), 'hbL', .09, 'leg', turn=(35, 0, 0), mirror=True)
-    for z, b in ((.50, 'fdL'), (-.935, 'hdL')):
-        w = 1.08 if b == 'fdL' else 1
-        c.ball((.255, .096, z), (.158 * w, .108, .175), b, .05, 'paw', mirror=True, flow=(0, -.2, 1), hair=.4)
-        for dx, dz in TOES:
-            c.ball((.255 + dx * w, .070, z + dz), (.055 * w, .074, .086), b, .014, 'paw', mirror=True, flow=(0, -.2, 1), hair=.4)
-    c.ball((0, .97, .74), (.20, .22, .11), 'chest', .10, 'ruff', turn=(-14, 0, 0), flow=(0, -1, .1))
-    # Small waves behind the elbows and the hocks.
-    for base, way_, long, size, b in (((.330, .74, .215), (.1, -.10, -1), .10, .058, 'faL'), ((.335, .62, .185), (.1, -.35, -1), .07, .046, 'fbL'),
-                                      ((.325, .60, -.82), (.1, -.05, -1), .10, .054, 'hbL'), ((.310, .48, -.93), (.1, -.35, -1), .06, .042, 'hbL')):
-        c.both(base, way_, (1, 0, 0), long, size, size * .56, bones=(b,), hand=-1, tag='tuft', turns=1.25)
-    tail(c)
-    return c
+            for x, y, z, l in ((.29, .60, .20, .15), (.295, .52, -.70 - REAR, .15)):
+                p = np.array([s * (x + .022 * (i % 3 - 1)), y - i * .040, z - .004 * i])
+                comb(p, lambda q: np.array([s * .10, -.8, -.7]), l * c.rng.uniform(.8, 1.2), .058, .24, ('leg',), 'elbow', sway=.2)
 
 
-TOES = ((-.108, .078), (-.039, .135), (.039, .135), (.108, .078))
-
-
-def mane(c):
-    """Rows of waves around the face, then down the neck and over the shoulders: the first row looks ahead, the others to the side."""
-    Q = np.array([r for r, t in zip(c.rows, c.tags) if t == 'mass'])
-    def skin(p, d):
-        """Out of the hood from p along d, and which way it looks there."""
-        d = unit(d)
-        t = 0.0
-        for _ in range(60):
-            t += max(.002, -float(field((np.asarray(p, float) + d * t)[None], Q)[0]) * .8) if field((np.asarray(p, float) + d * t)[None], Q)[0] < 0 else 0
-        q = np.asarray(p, float) + d * t
-        e = np.eye(3) * .01
-        return q, unit(field(q + e, Q) - field(q - e, Q))
-    # The crown around the face. Degrees from the top.
-    for i, a in enumerate((0, 27, 53, 79, 104, 128, 151)):
-        t = np.radians(a)
-        d = np.array([np.sin(t), np.cos(t), 0])
-        big = (.112, .108, .110, .116, .120, .114, .100)[i]
-        p = np.array([0, 1.565, 1.005]) + d * np.array([.315, .315, 0])
-        if a == 0:
-            for s in (1, -1):
-                c.curl(p + [s * .062, 0, 0], (s * .25, 1, 0), (0, .25, 1), .100, .098, .054, bones=('head',), hand=-s)
-            continue
-        c.both(p, d + [0, .10, 0], d * .50 + [0, .05, .9], .085, big, big * .55, bones=('head',), hand=-1 if i % 2 else 1)
-    # Three rows behind it, each lower and further back.
-    rows = (((0, 1.52, .80), (16, 44, 72, 100, 128), .132, ('head', 'neck2'), -.55),
-            ((0, 1.40, .62), (20, 50, 80, 110), .142, ('neck2', 'maneL0', 'maneL1'), -.75),
-            ((0, 1.26, .48), (48, 80, 112), .135, ('neck1', 'maneL1', 'maneL2'), -.80))
-    for j, (o, angles, big, bones, back) in enumerate(rows):
-        for i, a in enumerate(angles):
-            t = np.radians(a)
-            d = np.array([np.sin(t), np.cos(t), .12])
-            p, n = skin(o, d)
-            fall = np.array([0, -.35 - .5 * smooth(40, 110, a), back])
-            size = big * (.92 if i % 2 else 1.04)
-            b = bones if a > 40 else tuple(x.replace('maneL', 'maneM') for x in bones)
-            c.both(p, fall, n + [.35 * np.sin(t), .1, .10], .11, size, size * .55, bones=b, hand=(1 if (i + j) % 2 else -1))
-    # On the back of the neck, in the middle.
-    for y, z, sz, b in ((1.98, .80, .105, ('head',)), (1.80, .55, .105, ('neck2', 'maneM0', 'maneM1')), (1.55, .38, .095, ('neck1', 'maneM1', 'maneM2'))):
-        for s in (1, -1):
-            p, n = skin((0, y - .3, z), (s * .10, 1, -.1))
-            c.curl(p, (s * .10, -.2, -1), n + [s * .9, 0, 0], .09, sz, sz * .56, bones=b, hand=s)
-    # The breast: two rows under the chin.
-    for y, z, xs, sz in ((1.14, .93, (.060, .290), .100), (.965, .925, (.050, .275), .096), (.80, .850, (.045,), .076)):
-        for i, x in enumerate(xs):
-            c.both((x, y, z - x * .45), (.25, -1, -.10), (.35 + x, .1, 1), .06, sz, sz * .58, bones=('neck1', 'chest'), hand=1)
-    # The beard: it goes with the jaw.
-    c.both((.052, 1.250, 1.225), (.15, -1, .02), (.2, 0, 1), .055, .050, .034, bones=('jaw',), hand=1, tag='beard', turns=1.3)
-    c.both((.135, 1.270, 1.150), (.35, -1, -.05), (.6, 0, 1), .060, .056, .036, bones=('jaw',), hand=1, tag='beard', turns=1.3)
-
-
-def tail(c):
-    q = curve(TAIL, 13)
-    f = np.interp(np.linspace(0, 1, 13), [0, .3, 1], [.125, .092, .085])
-    for i in range(12):
-        c.cone(q[i], q[i + 1], f[i], f[i + 1], [f'tailM{min(4, int((i + e) / 3))}' for e in (0, 1)], .05, 'tail')
-    # A fire of seven tongues; the outer ones roll up, those in the middle end in a point.
-    b = ('tailM2', 'tailM3', 'tailM4')
-    for y, z, w, l, s in ((1.30, -1.50, (0, .55, -1), .12, .098), (1.46, -1.55, (0, .9, -1), .15, .105)):
-        c.curl((.02, y, z), w, (1, 0, 0), l, s, s * .58, bones=b, hand=1, tag='fire')
-        c.curl((-.02, y, z), w, (-1, 0, 0), l, s, s * .58, bones=b, hand=-1, tag='fire')
-    c.both((.055, 1.42, -1.50), (.8, 1, -.1), (.2, 0, -1), .14, .088, .050, bones=b, hand=1, tag='fire')
-    c.both((.050, 1.60, -1.50), (.55, 1, 0), (.1, 0, -1), .17, .088, .050, bones=b, hand=1, tag='fire')
-    for x, z, h, w in ((0, 0, .54, .092), (.075, -.02, .40, .070), (-.075, -.02, .40, .070), (0, .08, .34, .066), (0, -.10, .42, .074)):
-        p = np.array([x * .6, 1.62, -1.50 + z * .6])
-        m = 0 if x == 0 else np.sign(x)
-        g = curve([p, p + [m * .055 + .02, h * .38, z * .4 + .02], p + [m * .035 - .025, h * .72, z * .7 - .02], p + [m * .10, h, z + .05]], 8)
-        r = w * np.array([1, 1.06, 1.0, .86, .66, .44, .22, .02])
-        c.locks.append((g, r, 'fire', None))
-        for i in range(7):
-            c.cone(g[i], g[i + 1], r[i], r[i + 1], (b[min(2, i // 2)], 'tailM4'), .02 if i == 0 else .002, 'fire')
-
-
-# --- drawings on the coat ---------------------------------------------------------------------------------------------
-
-def swirl(z, y, r, turns=1.5, start=0., hand=1, n=20):
-    """A spiral on the side view."""
-    a = np.linspace(0, turns * 2 * np.pi, n)
-    k = r * (.16 + .84 * a / a[-1])
-    a = start + a * hand
-    return np.stack([z + np.cos(a) * k, y + np.sin(a) * k], 1)
-
-
-def clouds(c):
-    """The clouds of the old paintings: rolls of gold with a long tail, on the shoulders and the haunches."""
-    k = Ink(c, 4)
-    def cloud(z, y, r, tail_, hand, w):
-        s = swirl(z, y, r, 1.55, np.pi * (.5 if hand > 0 else .5), hand)
-        k.side(np.concatenate([s, tail_]), w, .55)
-    k.both(lambda m, j: None)
-    def side(pts, w, press=.5, x=.12, n=60):
-        def one(m, j):
-            q = np.asarray(pts, float)
-            O = np.stack([q[:, 0] * 0 + x, q[:, 1], q[:, 0]], 1)
-            k.throw(O * m, (O + [.3, 0, 0]) * m, w, press, n)
-        k.both(one)
-    # Haunch: three rolls joined by their tails.
-    side(np.concatenate([swirl(-.86, .92, .115, 1.5, 0, 1), [(-.99, .84), (-.94, .74), (-.80, .70), (-.66, .76)]]), .0125)
-    side(np.concatenate([swirl(-.655, 1.02, .062, 1.4, np.pi, -1), [(-.60, .95), (-.60, .86), (-.66, .80)]]), .0095)
-    side(np.concatenate([swirl(-1.03, 1.02, .050, 1.3, 0, 1), [(-1.09, .98), (-1.10, .90)]]), .0085)
-    # Shoulder.
-    side(np.concatenate([swirl(.40, .92, .095, 1.5, 0, 1), [(.29, .84), (.34, .75), (.47, .71)]]), .0120)
-    side(np.concatenate([swirl(.225, .80, .052, 1.3, np.pi, -1), [(.27, .74), (.28, .66)]]), .0090)
-    # A small one on each wrist and hock.
-    for line, t in ((FRONT, .60), (FRONT, .68), (HIND, .70)):
-        k.ring(line, t, -100, 80, .0105, .4, .01)
-    return k.done()
-
-
-def marks(c):
-    """Gold on the face: a line under each eye that ends in a hook, two on the bridge."""
-    k = Ink(c, 8)
-    k.face([(.060, 1.480, 1.33), (.120, 1.462, 1.29), (.190, 1.478, 1.22), (.235, 1.520, 1.13), (.225, 1.560, 1.10)], .0105, .45)
-    k.face([(.200, 1.455, 1.20), (.245, 1.440, 1.12), (.270, 1.460, 1.05)], .0085, .4)
-    k.face([(.026, 1.545, 1.32), (.030, 1.575, 1.30), (.022, 1.610, 1.28)], .0080, .5)
-    return k.done()
+L.ways, L.locks = ways, locks
 
 
 # --- colours ----------------------------------------------------------------------------------------------------------
 
-def rolled(c, P):
-    """For what is on a lock: how far along it (0 root, 1 heart of the roll), and how close to the groove between two turns."""
-    s, best, groove = np.zeros(len(P)), np.full(len(P), 9.0), np.zeros(len(P))
-    for q, f, _, _ in c.locks:
-        i = np.flatnonzero(((P > q.min(0) - .09) & (P < q.max(0) + .09)).all(1))
-        if not len(i):
-            continue
-        p, n = P[i], len(q) - 1
-        e, u = np.empty((n, len(i))), np.empty((n, len(i)))
-        for a in range(n):
-            d = q[a + 1] - q[a]
-            t = np.clip(((p - q[a]) @ d) / (d @ d), 0, 1)
-            e[a] = np.linalg.norm(p - q[a] - t[:, None] * d, axis=1) - (f[a] + (f[a + 1] - f[a]) * t)
-            u[a] = (a + t) / n
-        k = e.argmin(0)
-        one = np.arange(len(i))
-        first, along = e[k, one], u[k, one]
-        e[np.abs(np.arange(n)[:, None] - k) < 5] = 9
-        other = e.min(0)
-        m = first < best[i]
-        # Between two locks a thin shade, between two turns of the same roll a drawn line.
-        thin = .45 * smooth(.010, .0, np.abs(first - best[i]))
-        groove[i[m]] = np.maximum(smooth(.020, .002, other - first), thin)[m]
-        groove[i[~m]] = np.maximum(groove[i], thin)[~m]
-        best[i[m]], s[i[m]] = first[m], along[m]
-    return s, groove
+def ramp(k, v):
+    k = np.array(k)
+    return np.stack([np.interp(v, [.02, .28, .52, .76, 1.0], k[:, j]) for j in range(3)], 1)
 
 
-def tones(c, P, N, F, k):
+def depth(P):
+    """How far from the face: 0 the ice around it, 1 the deep sea on the chest and the shoulders."""
+    d = np.linalg.norm((P - [0, 1.90, 1.12]) * [.9, 1.0, .85], axis=1)
+    return smooth(.30, .98, d + (noise(P, 4.0) - .5) * .16)
+
+
+def mane_colour(k, P, v):
+    v = v + (noise(P, 5.0) - .5) * .26
+    d = depth(P)
+    near, mid, far = ramp(k['ice'], v), ramp(k['wave'], v), ramp(k['sea'], v)
+    return mix(mix(near, mid, smooth(.0, .5, d)), far, smooth(.5, 1.0, d))
+
+
+def tail_colour(k, s, f):
+    """From the blue of the coat to the light of the tip."""
+    return ramp(k['wave'], np.clip(s * .95 + (f - .5) * .5, 0, 1))
+
+
+def ghost(P, rough):
+    """Stripes that are only a darker blue, on the flanks and the legs: seen when the light falls on them."""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-    lock, hair = strands(P, F, .04, .26), strands(P, F, .012, .12)
-    wob = (lock - .5) * .14
+    bend = z * 15 + 2.2 * np.sin(y * 5.5) + (noise(P, 3.2) - .5) * 5
+    bars = smooth(.45, .95, np.sin(bend) + (rough - .5) * .5)
+    legs = smooth(.45, .95, np.sin(y * 34 + z * 7 + (noise(P, 5.0) - .5) * 5) + (rough - .5) * .5)
+    up = smooth(.86, .68, y)
+    return np.maximum(bars * smooth(.78, 1.05, y) * smooth(.04, .16, x), legs * up * smooth(.20, .34, y))
+
+
+def tones(c, P, N, F, st, k):
+    if st is not None:
+        col = L.hair_tones(c, P, F, st, k, np.zeros(len(P)))
+        # Behind the legs the tufts are of the colour of the leg.
+        elbow = np.array([b['kind'] == 'elbow' for b in c.blades])[np.clip(np.round(st[:, 2]), 0, len(c.blades) - 1).astype(int)][:, None]
+        chin = np.array([b['kind'] == 'chin' for b in c.blades])[np.clip(np.round(st[:, 2]), 0, len(c.blades) - 1).astype(int)][:, None]
+        col = np.where(chin, mix(np.tile(k['white'], (len(P), 1)), k['pale'], smooth(.4, 1, st[:, 0]) * .7) * (.72 + .5 * strands(P, F, .007, .14))[:, None], col)
+        tail = np.array([b['kind'] == 'tail' for b in c.blades])[np.clip(np.round(st[:, 2]), 0, len(c.blades) - 1).astype(int)][:, None]
+        col = np.where(tail, tail_colour(k, st[:, 0], strands(P, F, .008, .16)), col)
+        return np.where(elbow, mix(np.tile(k['shade'], (len(P), 1)), k['coat'], st[:, 0]) * (.75 + .5 * strands(P, F, .008, .12))[:, None], col)
+    X = local(P)
+    x, y, z = np.abs(X[:, 0]), X[:, 1], X[:, 2]
+    lock, hair, short = strands(P, F, .05, .45), strands(P, F, .009, .20), strands(P, F, .017, .26)
+    wob = lock - .5
+    fur = 1 - .15 * smooth(.04, .01, c.near(P, *FACE))
     col = np.tile(k['coat'], (len(P), 1))
-    col = mix(col, k['high'], smooth(.10, .95, N[:, 1] + wob * 2) * .60)
-    col = mix(col, k['deep'], smooth(-.05, -.75, N[:, 1] + wob * 2) * .75)
-    # Belly and inside of the legs, pale as the morning.
-    col = mix(col, k['belly'], smooth(-.35, -.85, N[:, 1] + wob * 2) * smooth(.0, .05, c.near(P, 'leg', 'paw')) * smooth(.8, .6, z) * .9)
-    col = mix(col, k['deep'], smooth(.52, .20, y + wob) * smooth(.03, .01, c.near(P, 'leg', 'paw')) * .55)
-    col = mix(col, k['high'], smooth(.17, .06, y + wob * .4) * smooth(.04, .01, c.near(P, 'paw')) * .7)
-    X = c.shrunk(P)
-    fx, fy, fz = np.abs(X[:, 0]), X[:, 1], X[:, 2]
-    # The face: pale lips and chin, dark hollows around the eyes.
-    head = smooth(.03, .008, c.near(P, 'head', 'muzzle', 'jaw', 'brow', 'bridge')) * smooth(.95, 1.03, fz)
-    col = mix(col, k['high'], head * .45)
-    lip = head * smooth(.034, .014, c.near(P, 'muzzle', 'jaw') + wob * .12) * smooth(1.475, 1.43, fy + wob * .25)
-    col = mix(col, k['belly'], lip * .92)
-    eye = ((fx - .130) / .098) ** 2 + ((fy - 1.532) / .064) ** 2
-    col = mix(col, k['deep'] * .72, head * smooth(1.35, .65, eye) * (fz > 1.08))
-    # Locks: dark at the root and in the grooves, light on the back, lightest in the heart of the roll.
-    near = c.near(P, *CURLS)
-    curly = smooth(.010, .002, near)
-    i = np.flatnonzero(curly > 0)
-    if len(i):
-        s, groove = rolled(c, P[i])
-        a = np.interp(s, [0, .20, .50, 1], [.08, .36, .66, 1.0]) + (hair[i] - .5) * .34 + (lock[i] - .5) * .22 - groove * .55
-        ramp = np.stack([np.interp(a, [0, .33, .66, 1.0], np.array([k['root'], k['mane'], k['tip'], k['foam']])[:, j]) for j in range(3)], 1)
-        col[i] = mix(col[i], ramp * (1 - .22 * groove)[:, None], curly[i])
-    mass = smooth(.012, .0, c.near(P, 'mass')) * (1 - curly) * smooth(.0, .012, c.near(P, *FACE))
-    col = mix(col, k['root'], mass)
-    fl = smooth(.006, .0, c.near(P, 'flame')) * smooth(1.60, 1.64, fy)
-    col = mix(col, mix(np.tile(k['gold2'], (len(P), 1)), k['gold'], smooth(1.64, 1.80, fy + wob * .4)), fl)
-    # The fire of the tail burns lighter towards the top.
-    fire = smooth(.010, .0, c.near(P, 'fire')) * (z < -1.2)
-    up_ = smooth(1.55, 2.10, y + wob * 1.2)
-    col = mix(col, k['foam'], fire * up_ * .75)
-    ear = smooth(.010, .002, c.near(P, 'ear')) * smooth(.24, .27, fx)
-    col = mix(col, k['coat'], ear)
-    col = mix(col, mix(k['belly'], rgb('#f2a0b4'), .55), ear * smooth(.2, .6, N[:, 2]) * smooth(.004, .016, c.near(P, 'ear') + .018) * .85)
-    # Clouds of gold.
-    open_ = smooth(.0, .012, near) * (1 - mass)
-    ink = c.ink.at(P) + (hair - .5) * .003
-    col = mix(col, k['root'], smooth(.014, .003, ink) * open_ * .55)
-    col = mix(col, k['gold'], smooth(.0028, -.0028, ink) * open_)
-    m = c.marks.at(P)
-    col = mix(col, k['gold'], smooth(.003, -.003, m) * head)
-    # Nose, lips, mouth.
-    nose = smooth(.007, .001, c.near(P, 'nose')) * smooth(1.440, 1.450, fy)
-    col = mix(col, k['nose'], nose)
-    col = mix(col, k['deep'] * .4, smooth(1.3, .8, ((fx - .050) / .019) ** 2 + ((fy - 1.462) / .014) ** 2) * (fz > 1.38))
-    d = np.abs(fy - lips(X))
-    inside = smooth(.06, .05, np.minimum(c.near(P, 'jaw'), c.near(P, 'muzzle')))
-    mouth = (fz > 1.05) * (fx < .205) * (fy > 1.22) * inside
-    col = mix(col, k['deep'] * .4, mouth * smooth(.014, .008, d))
-    far_in = mouth * (d < .018) * smooth(.18, .14, fx) * smooth(-.020, -.032, np.minimum(c.near(P, 'jaw'), c.near(P, 'muzzle')))
-    col = mix(col, mix(rgb('#5a1020'), rgb('#d85a66'), (fy < lips(X)) * smooth(.085, .06, fx)), far_in)
-    col = mix(col, k['deep'] * .5, smooth(.010, .006, fx) * (fy > 1.34) * (fy < 1.445) * (fz > 1.36))
-    return col * (.93 + .11 * hair + .09 * (lock - .5))[:, None]
+    col = mix(col, k['back'], smooth(1.12, 1.42, P[:, 1] + wob * .16) * smooth(.4, .9, N[:, 1] + wob * .5) * .75)
+    col = mix(col, k['high'], smooth(.15, .8, N[:, 1] * .45 + np.abs(N[:, 0]) * .55 + wob * .4) * smooth(1.30, 1.05, P[:, 1]) * .45)
+    # Pale under the belly and inside the legs.
+    col = mix(col, k['pale'], smooth(-.30, -.85, N[:, 1] + wob * .5) * smooth(.62, .76, P[:, 1]) * .75)
+    col = mix(col, k['pale'], smooth(.20, .10, np.abs(P[:, 0]) + wob * .06) * smooth(.95, .75, P[:, 1]) * smooth(.04, .01, c.near(P, 'leg')) * .5)
+    # Dark legs, and paws light as foam.
+    leg = smooth(.05, .02, c.near(P, 'leg', 'paw'))
+    col = mix(col, k['shade'], leg * smooth(.62, .28, P[:, 1] + wob * .22) * .70)
+    col = mix(col, k['pale'], smooth(.05, .01, c.near(P, 'paw')) * smooth(.20, .07, P[:, 1] + wob * .10) * .55)
+    col = mix(col, k['shade'], ghost(P, short) * .45)
+    # Fur, stroke by stroke.
+    col = mix(col, k['shade'], smooth(.46, .20, short) * .40 * fur)
+    col = mix(col, k['shade'] * .85, smooth(.38, .14, hair) * .28 * fur)
+    col = mix(col, k['high'], smooth(.58, .84, short * .5 + hair * .5) * .55 * fur)
+    fold = smooth(.92, .45, c.crease(P))
+    under = smooth(.10, .0, np.abs(P[:, 1] - .72) - .12) * smooth(.27, .12, np.abs(P[:, 0]))
+    rear = smooth(.07, .0, np.abs(P[:, 2] - np.where(P[:, 2] > -.1, .235, -.80 - REAR))) * smooth(.95, .75, P[:, 1]) * smooth(.12, .25, P[:, 1])
+    col = mix(col, k['shade'] * (.62 + .34 * short)[:, None], np.clip(fold * .6 + under * .45 + rear * .4, 0, .8) * fur)
+    col = mix(col, k['shade'] * .6, smooth(.03, .0, c.near(P, 'paw')) * smooth(.62, .25, c.crease(P)) * .8)
+    # The face: dark along the bridge and around the eyes, white on the lips, the chin and over the eyes, as on the great cats.
+    face = smooth(.04, .01, c.near(P, *FACE)) * smooth(-.02, .10, z)
+    f = lambda a, b, r, q: smooth(1.25, .55, np.hypot((x - a) / r, (y - b) / q) + (short - .5) * .5)
+    col = mix(col, k['high'], face * .55)
+    col = mix(col, L.fur_of_mane(c, P, F, k), face * smooth(.150, .205, y + wob * .03))
+    col = mix(col, k['back'], face * smooth(.046, .020, x + wob * .02) * smooth(-.03, .03, y) * smooth(.21, .14, y) * .70)
+    col = mix(col, k['pale'], face * f(.088, .148, .046, .020) * (z > .12) * .85)
+    col = mix(col, k['pale'], face * f(.112, .022, .062, .034) * (z > .12) * .80)
+    col = mix(col, k['white'], face * smooth(-.015, -.085, y + wob * .05 + (short - .5) * .03) * smooth(.17, .33, z + (short - .5) * .05) * .90)
+    col = mix(col, k['white'], face * smooth(-.165, -.185, y) * .9)
+    col = mix(col, k['shade'], face * smooth(.125, .175, x) * smooth(.26, .14, z) * .25)
+    # The dark line that goes from the corner of the eye down to the lip, and one back to the temple.
+    q = np.stack([x, y], 1)
+    for line, r in ((((.064, .070), (.052, .046), (.050, .022)), .0065, ), (((.134, .098), (.152, .104), (.168, .102)), .0070)):
+        col = mix(col, k['ink'], L.stroke(q, line, r, .5, .006) * face * (z > .08) * .7)
+    # Towards the ears the face becomes mane, hair by hair.
+    col = mix(col, L.fur_of_mane(c, P, F, k), smooth(.04, .01, c.near(P, *FACE)) * smooth(.170, .105, z + (short - .5) * .05))
+    ear = smooth(.02, .004, c.near(P, 'ear')) * smooth(.06, .10, y)
+    col = mix(col, L.fur_of_mane(c, P, F, k), ear * .8)
+    col = mix(col, k['shade'] * .6, ear * smooth(.0, .02, c.near(P, 'ear') + .028) * smooth(.15, .6, N[:, 2]) * .55)
+    mass = smooth(-.005, .02, c.near(P, 'body', 'leg', *FACE) - c.near(P, *HAIR))
+    col = mix(col, L.fur_of_mane(c, P, F, k), mass)
+    col = mix(col, k['wave'][1], smooth(.02, .0, c.near(P, 'tail')) * smooth(-1.55 - REAR, -1.73 - REAR, P[:, 2]))
+    for wx, wy in ((.060, -.062), (.092, -.076), (.074, -.096), (.112, -.058), (.122, -.090)):
+        col = mix(col, k['shade'], smooth(.0046, .0015, np.hypot((x - wx) * .7, y - wy)) * (z > .32) * .8)
+    nose = smooth(.007, .001, c.near(P, 'nose')) * (z > .43)
+    col = mix(col, k['nose'] * (1 - .35 * smooth(-.025, -.055, y))[:, None], nose)
+    slit = field(P, np.array([r * np.where(np.arange(W) == 10, 0, 1) for r, g in zip(c.rows, c.tags) if g == 'slit']))
+    col = mix(col, k['ink'], smooth(.0070, .0012, slit))
+    eye = np.hypot((x - .099) / .046, (y - .084 - .10 * (x - .099)) / .032) + 9 * (z < .1)
+    col = mix(col, k['ink'], smooth(.96, .76, eye) * .92)
+    return col * (.94 + .09 * hair + .05 * wob)[:, None]
 
 
-DAY = dict(coat=rgb('#2a55c4'), high=rgb('#4f86ea'), deep=rgb('#173188'), belly=rgb('#d6e8ff'), root=rgb('#173a9c'), mane=rgb('#2c78e4'), tip=rgb('#5cc0f8'), foam=rgb('#e0f8ff'),
-           gold=rgb('#ffc53d'), gold2=rgb('#e07f1c'), nose=rgb('#1a2860'))
-NIGHT = dict(coat=rgb('#1c2f7e'), high=rgb('#3a58c0'), deep=rgb('#0f1a4e'), belly=rgb('#8fb4f4'), root=rgb('#0b1b5c'), mane=rgb('#0f62d8'), tip=rgb('#2cc4ff'), foam=rgb('#f2feff'),
-             gold=rgb('#ffe27a'), gold2=rgb('#ffa92e'), nose=rgb('#0c1230'))
+C5 = lambda s: [rgb(x) for x in s.split()]
+DAY = dict(coat=rgb('#3560ae'), back=rgb('#1d3c86'), high=rgb('#5f92dc'), shade=rgb('#1b3474'), pale=rgb('#a9c8ee'), white=rgb('#e8f2ff'), ink=rgb('#0b1330'), nose=rgb('#26304f'), sign=rgb('#6fc4f6'),
+           ice=C5('#2a66b8 #4f98de #86c6f6 #bfe6ff #f4fcff'), wave=C5('#123a8e #1f5cc0 #3486e2 #67b6f8 #c4ecff'), sea=C5('#081542 #102a6e #1b429c #2f66cc #6da6f0'))
+NIGHT = dict(coat=rgb('#1c2c62'), back=rgb('#0c1538'), high=rgb('#3d5cae'), shade=rgb('#0c1536'), pale=rgb('#7f9fdc'), white=rgb('#c9dcfa'), ink=rgb('#04060f'), nose=rgb('#10152b'), sign=rgb('#7ff0ff'),
+             ice=C5('#1a78c8 #3cbcf0 #86e8ff #c8f8ff #ffffff'), wave=C5('#0a2a78 #0f56c4 #1e96ee #4fd2ff #d2faff'), sea=C5('#040a26 #0a1c56 #123a98 #1c68dc #5cc0ff'))
 
 
-def paint(c, P, N, F):
-    return tones(c, P, N, F, DAY)
+def paint(c, P, N, F, st=None):
+    return tones(c, P, N, F, st, DAY)
 
 
-def paint_last(c, P, N, F):
-    """The last stage: a coat of night, and the mane the only light in it."""
-    return tones(c, P, N, F, NIGHT)
+def paint_last(c, P, N, F, st=None):
+    """The last stage: a coat of night, and the mane alight."""
+    return tones(c, P, N, F, st, NIGHT)
 
 
-def relief(c, P, N, F):
-    bare = smooth(.0, .03, c.near(P, 'nose')) * (.40 + .60 * smooth(.02, .08, c.near(P, 'muzzle', 'jaw', 'paw')))
-    return ((strands(P, F, .015, .14) - .5) * .006 + (strands(P, F, .040, .28) - .5) * .011) * bare
-
-
-def clump(c, V, N):
-    F = c.flow(V, N)
-    return (strands(V, F, .05, .26) - .5) * .004 * smooth(.0, .03, c.near(V, 'nose', *CURLS))
-
-
-def glow(c, P, N, F):
-    """Gold a little, and the ends of the locks as if there were light in them."""
-    near = c.near(P, *CURLS)
-    out = (smooth(.0028, -.0028, c.ink.at(P)) * smooth(.0, .012, near))[:, None] * rgb('#ffb62e') * .42
-    i = np.flatnonzero(near < .008)
-    s, groove = rolled(c, P[i])
-    out[i] = np.maximum(out[i], (smooth(.55, 1.0, s) * (1 - groove) * .30)[:, None] * rgb('#48b8ff'))
-    fire = smooth(.010, .0, c.near(P, 'fire')) * (P[:, 2] < -1.2) * smooth(1.6, 2.1, P[:, 1])
-    return np.maximum(out, fire[:, None] * rgb('#48b8ff') * .42)
+def glow(c, P, N, F, st=None):
+    """The tips of the hair and the tail keep a little light."""
+    if st is None:
+        return np.zeros((len(P), 3))
+    kinds = np.array([b['kind'] for b in c.blades])[np.clip(np.round(st[:, 2]), 0, len(c.blades) - 1).astype(int)]
+    f = strands(P, F, .010, .14)
+    v = np.where(kinds == 'tail', smooth(.2, .9, st[:, 0]), (kinds == 'mane') * smooth(.55, 1.0, st[:, 0]) * (1 - .6 * depth(P))) * smooth(.3, .7, f)
+    return v[:, None] * rgb('#2f9cf0') * .34
 
 
 # --- what is fixed on it ----------------------------------------------------------------------------------------------
 
+GOLD, DARK, LIGHT = rgb('#e2a937'), rgb('#8f5c17'), rgb('#ffdf8c')
+JEWEL = (0, .168, .222)
+
+
 def solid(c):
-    """Fangs, claws, and the jewel of the forehead in its ring of gold."""
-    for bone, name, x, z, tip in (('head', 'fangs', .100, 1.372, -.100), ('jaw', 'fangs_low', .078, 1.315, .066)):
-        parts = []
-        for s in (1, -1):
-            p = np.array([s * x, float(lips(np.array([[x, 0, z]]))[0]) - np.sign(tip) * .02, z])
-            line = curve([p, p + [s * .004, tip * .55, .010], p + [s * .006, tip * 1.2, -.004]], 6)
-            parts.append(tube(up(c, line), np.array([.024, .0235, .020, .015, .008, .001]) * c.grown[2], 8))
-        c.add(name, *merge(*parts), 'fang', bones=bone)
-    for z, b in ((.50, 'fd'), (-.935, 'hd')):
-        w = 1.08 if b == 'fd' else 1
-        for s, k in ((1, 'L'), (-1, 'R')):
-            parts = []
-            for dx, dz in TOES:
-                p = np.array([s * (.255 + dx * w), .082, z + dz + .070])
-                parts.append(tube(np.array([p, p + [0, .002, .026], p + [0, -.022, .052], p + [0, -.062, .058]]), [.024, .023, .016, .002], 6))
-            c.add('claws' + b + k, *merge(*parts), 'claw', bones=b + k)
-    o = up(c, [0, 1.60, 1.10])
-    p = c.on_body([o], [up(c, [0, 1.700, 1.25]) - o], .004)[0]
-    n = unit(c.normals(p[None])[0] * .5 + [0, .35, 1])
+    """Claws, fangs, the mouth, the diadem and the cuffs."""
+    V, T, C, W_ = [], [], [], []
+    def put(vt, color, weights):
+        v, t = vt
+        T.append(np.asarray(t) + sum(map(len, V))); V.append(v)
+        C.append(color if np.ndim(color) == 2 else np.tile(color, (len(v), 1)))
+        W_.append(np.broadcast_to(weights, (len(v), len(c.bones))))
+    def only(b):
+        w = np.zeros(len(c.bones)); w[c.bones.index(b)] = 1
+        return w
+    def gilt(v, mid):
+        """Gold with the light from above painted in."""
+        a = smooth(-.012, .016, v[:, 1] - mid)
+        return mix(mix(np.tile(DARK, (len(v), 1)), GOLD, smooth(0, .5, a)), LIGHT, smooth(.55, 1, a) * .8)
+    skin = np.array([r for r, t in zip(c.rows, c.tags) if t in (*FACE, *HAIR) and r[10] == JOIN])
+    def out(p):
+        p = np.atleast_2d(p)
+        return unit(np.stack([field(p + d, skin) - field(p - d, skin) for d in np.eye(3) * .008], 1))
+    for s, side in ((1, 'L'), (-1, 'R')):
+        m = np.array([s, 1, 1])
+        for z, b in ((.40, 'fd'), (-.64 - REAR, 'hd')):
+            for dx, dz, r in TOES:
+                p = np.array([.295 + dx, r + .012, z + dz + r * .80])
+                q = np.array([p + [0, .006, -.012], p + [dx * .06, .004, .034], p + [dx * .12, -.030, .064], p + [dx * .12, -.072, .072]]) * m
+                v, t = tube(q, [.026, .025, .017, .002], 6)
+                a = np.clip(np.linalg.norm(v - q[0], axis=1) / .11, 0, 1)
+                put((v, t), mix(np.tile(rgb('#4a5676'), (len(v), 1)), rgb('#10131f'), smooth(0, .6, a)), only(b + side))
+        q = curve(np.array([h(*p) for p in L.FANG]), 8) * m
+        v, t = tube(q, np.interp(np.linspace(0, 1, 8), [0, .2, .7, 1], [.0165, .0170, .0112, .0012]) * SIZE, 9)
+        a = np.clip((q[0, 1] - v[:, 1]) / (q[0, 1] - q[-1, 1]), 0, 1)
+        put((v, t), np.stack([np.interp(a, [0, .2, 1], [x, y, z]) for x, y, z in zip(rgb('#c9ad7c'), rgb('#f0e6cc'), rgb('#ffffff'))], 1), only('head'))
+        v, t = tube(np.array([h(s * .046, -.190, .400), h(s * .049, -.158, .410), h(s * .050, -.134, .404)]), np.array([.014, .011, .0015]) * SIZE, 6)
+        put((v, t), rgb('#efe4c8'), only('jaw'))
+        # The diadem: a double band from the jewel over the brow to the temple, and flames that rise from it.
+        for pts, r in (([(.018, .160, .228), (.050, .152, .232), (.094, .166, .215), (.138, .158, .185), (.176, .128, .140)], .0074),
+                       ([(.014, .186, .205), (.050, .176, .212), (.094, .187, .195), (.134, .180, .165), (.176, .128, .140)], .0044)):
+            p = L.wire(c, pts, .004) * m
+            v, t = tube(p, r * SIZE * np.interp(np.linspace(0, 1, len(p)), [0, .7, 1], [1.1, 1, .5]), 6)
+            put((v, t), gilt(v, np.repeat(np.r_[p[:1], p, p[-1:]][:, 1], 6)), only('head'))
+        for a, tall, wide, bend in (((.040, .166, .222), .072, .0125, .010), ((.072, .172, .212), .094, .0145, .024), ((.106, .174, .198), .080, .0135, .036), ((.138, .166, .175), .058, .0115, .040)):
+            root = L.wire(c, [a, (a[0] + .001, a[1] + .002, a[2])], .002)[0]
+            n = out(root)[0]
+            up = unit(np.array([.10, 1, -.35]) - n * (np.array([.10, 1, -.35]) @ n) * .8)
+            q = curve(np.array([root - up * .012 * SIZE, root + up * tall * .35 * SIZE + n * .018, root + (up * tall * .75 + np.array([bend, 0, 0]) * .4) * SIZE + n * .030, root + (up * tall + np.array([bend, 0, 0])) * SIZE + n * .022]), 8) * m
+            v, t = tube(q, wide * SIZE * np.array([.7, 1.0, 1.05, .95, .75, .52, .28, .03]), 7)
+            g = np.clip((v - q[0]) @ unit(q[-1] - q[0]) / np.linalg.norm(q[-1] - q[0]), 0, 1)
+            put((v, t), mix(mix(np.tile(DARK, (len(v), 1)), GOLD, smooth(0, .3, g)), LIGHT, smooth(.4, 1, g)), only('head'))
+        # Cuffs on the forearms: a broad band between two cords, and a point of flame in front.
+        def ring(ys, lifts, turn=36):
+            a = np.linspace(0, 2 * np.pi, turn + 1)
+            rows = []
+            for y0, l in zip(ys, lifts):
+                peak = np.exp(-(np.angle(np.exp(1j * (a - np.pi / 2))) / .42) ** 2)
+                yy = y0[0] + (y0[1] - y0[0]) * peak
+                O = np.stack([a * 0 + .287, yy, a * 0 + np.interp(yy, [.33, .68], [.325, .245])], 1)
+                rows.append(c.on_body(O, np.stack([np.cos(a), a * 0, np.sin(a)], 1), l, outside=('ruff', 'mass')))
+            return np.array(rows) * m
+        # Blue enamel between two cords of gold, and a wave of gold that runs on it.
+        G = ring([(.365, .345), (.365, .345), (.422, .460), (.480, .575), (.480, .575)], [-.01, .018, .020, .018, -.01], 48)
+        v, t = grid(G)
+        w = only('fb' + side)
+        put((v, t), rgb('#12307c'), w)
+        put((v, t[:, ::-1]), rgb('#12307c'), w)
+        a = np.linspace(0, 2 * np.pi, 73)
+        low, high = ring([(.365, .345)], [.030], 72)[0], ring([(.480, .575)], [.030], 72)[0]
+        q = low + (high - low) * (.5 + .30 * np.sin(a * 9))[:, None]
+        v, t = tube(q, [.0085] * len(q), 5, False)
+        put((v, t), gilt(v, np.repeat(q[:, 1], 5)), w)
+        for e in ((.365, .345), (.480, .575)):
+            p = ring([e], [.020])[0]
+            v, t = tube(p, [.0155] * len(p), 6, False)
+            put((v, t), gilt(v, np.repeat(p[:, 1], 6)), w)
+    v, t = tube(curve(np.array([h(0, -.158, .20), h(0, -.148, .28), h(0, -.152, .34), h(0, -.160, .375)]), 7), np.array([.034, .040, .043, .042, .038, .028, .008]) * SIZE, 8)
+    v[:, 1] = h(0, -.152, 0)[1] + (v[:, 1] - h(0, -.152, 0)[1]) * .45 - .010 * np.exp(-(v[:, 0] / .012) ** 2)
+    put((v, t), rgb('#a8505e'), only('jaw'))
+    # The jewel, in a ring of gold, with one tall flame over it.
+    p = L.wire(c, [JEWEL, (0, .169, .222)], .010)[0]
+    p[0] = 0
+    n = out(p)[0]; n[0] = 0; n = unit(n)
     r = np.array([1., 0, 0])
-    u = np.cross(n, r)
-    M = np.stack([r, u, n], 1)
-    V, T = sphere((0, 0, 0), (.036, .046, .026), 12, 16)
-    c.add('jewel', V @ M.T + p, T, 'gem', bones='head')
+    M = np.stack([r, np.cross(n, r), n], 1)
+    q = curve(np.array([p, p + M @ [0, .08, .012], p + M @ [0, .155, .010]]), 7)
+    v, t = tube(q, np.array([.026, .029, .026, .020, .013, .006, .001]), 7)
+    put((v, t), mix(np.tile(GOLD, (len(v), 1)), LIGHT, smooth(.05, .16, np.linalg.norm(v - p, axis=1))), only('head'))
     a = np.linspace(0, 2 * np.pi, 21)
-    ring = np.stack([np.cos(a) * .041, np.sin(a) * .052, a * 0], 1) @ M.T + p
-    c.add('ring', *tube(ring, .0095, 7, False), 'gold', bones='head')
+    ring_ = np.stack([np.cos(a) * .035, np.sin(a) * .047, a * 0 + .004], 1) @ M.T + p
+    v, t = tube(ring_, [.0105] * 21, 6, False)
+    put((v, t), gilt(v, np.repeat(ring_[:, 1], 6)), only('head'))
+    V, T, C, W_ = map(np.concatenate, (V, T, C, W_))
+    c.add('claws', V, T, 'claw', skin=W_, color=C)
+    V, T = sphere((0, 0, 0), (.032, .044, .024), 12, 16)
+    c.add('jewel', V @ M.T + p, T, 'gem', bones='head')
+
+
+def iris(n):
+    """Amber, with a small round pupil: the eye of a lion."""
+    m = n * 3
+    y, x = np.mgrid[0:m, 0:m]
+    x, y = (x + .5) / m * 2 - 1, 1 - (y + .5) / m * 2
+    d, a = np.hypot(x, y), np.arctan2(y, x)
+    soft = lambda e, w=.02: smooth(w, -w, e)
+    im = np.tile(rgb('#c9b48c'), (m, m, 1))
+    rays = .5 + .5 * np.sin(a * 27 + 2 * np.sin(a * 6))
+    col = mix(np.tile(rgb('#ffc640'), (m, m, 1)), rgb('#d9760e'), smooth(.25, .68, d) * (.6 + .4 * rays))
+    col = mix(col, rgb('#fff0a0'), smooth(-.05, -.5, y) * .5)
+    im = mix(im, col, soft(d - .72))
+    im = mix(im, rgb('#2a1206'), soft(np.abs(d - .71) - .07))
+    im = mix(im, rgb('#0a0608'), soft(d - .20))
+    im = im * (.92 - .42 * smooth(-.1, .4, y))[..., None]
+    im = mix(im, np.ones(3), soft(np.hypot(x - .22, y - .12) - .095) * .95)
+    return im.reshape(n, 3, n, 3, 3).mean((1, 3))
+
+
+L.mane_colour = mane_colour
 
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'out'
     fast = 'fast' in sys.argv
-    # Hundreds of shapes: the distance that skips the far ones, written for the snow lion. Its loupe on the face stays with it.
-    plain = sculpt.fast_simplification
-    import lion
-    sculpt.fast_simplification, sculpt.field = plain, lion.field
-    c = build()
-    c.ink, c.marks = clouds(c), marks(c)
-    print(len(c.rows), 'shapes')
-    c.mesh(.016 if fast else .0115, 16000 if fast else 21000, clump, keep=jaw_weights(c))
-    shut(c)
-    detail(c)
-    c.bake(paint, relief, 768 if fast else 1024, glow, looks=dict(last=paint_last))
+    c = L.build()
+    c.name = 'lion_azure'
+    c.fold = (.60, .52, .34)
+    add = c.add
+    c.add = lambda name, V, *a, **o: add(name, V, *a, **o) if len(V) else None  # no fur along a blanket here
+    c.wires = {}
+    c.rng_tone = c.rng.random(len(c.blades))
+    c.build_blades()
+    c.mesh(.017 if fast else .0115, 9400, L.clump, keep=L.keep(c), sigma=.045, smooth_weights=10)
+    c.bake(paint, L.relief, glow, 768 if fast else 1280, looks={'last': paint_last})
     for s, k in ((1, 'L'), (-1, 'R')):
-        tack.eye(c, k, up(c, (s * .128, 1.530, 1.178)), EYE, (s * .30, -.02, .95), 'eye' + k, 'lid' + k, iris='#ffb000', low='#fff08a', slit=False, lid='#16307c', lash='#0a1234', roll=16, droop=44, under=40)
+        eye = (h(s * .099, .085, .226), .0375 * SIZE, (s * .20, -.03, .97))
+        tack.eye(c, k, *eye, 'eye' + k, 'lid' + k, slit=False, lid='#1d3c86', lash='#080c1c', roll=16, droop=40, under=48)
+        L.lids(c, k, *eye, '#2a4f9c', '#080c1c', rest=27, roll=20)
+    c.images['eye'] = iris(c.images['eye'].shape[0])
     c.skin = np.pad(c.skin, ((0, 0), (0, len(c.bones) - c.skin.shape[1])))
     solid(c)
-    info = tack.saddle(c, .10, -.55, .98, seat_z=-.20, bones=('hips', 'spine', 'chest'), outside=('ruff', 'leg', 'tuft', 'mane', 'mass'))
+    info = tack.saddle(c, .13, -.66, 1.08, seat_z=-.18, bones=('hips', 'spine', 'chest'), outside=('leg', 'paw', 'tail', *HAIR))
     lean = c.rows
     c.rows = [q.copy() for q in lean]
-    for q, t in zip(c.rows, c.tags):  # the cord goes over the mane, not in and out of every lock
-        if t in ('mass', 'ruff'):
-            q[4:7] += .105
-    tack.bells(c, (0, 1.16, .66), (0, .70, .62), ('neck1', 'neck2', 'chest'), radius=.058, width=.065, outside=(*CURLS, 'jaw'))
+    for q, t in zip(c.rows, c.tags):  # over the hair, not in it
+        if t in HAIR:
+            q[4:7] += .06 if q[0] == BALL else 0
+            q[7:9] += .06 if q[0] == CONE else 0
+    tack.bells(c, (0, 1.36, .60), (0, .80, .60), ('neck1', 'neck2', 'chest'), radius=.062, width=.07, outside=())
     c.rows = lean
-    tack.banner(c, (0, 1.18, -.66), 'hips')
+    tack.banner(c, (0, 1.42, -.80), 'hips')
     print('seat', info)
     c.save(f'{out}/lion_azure.glb', {
-        'body': dict(roughness=.72), 'eye': dict(roughness=.12), 'lid': dict(roughness=.7), 'tack': dict(roughness=.55), 'flag': dict(roughness=.8, double=True),
-        'fang': dict(color='#fff6e4', roughness=.35), 'claw': dict(color='#f3c04a', roughness=.3), 'gem': dict(color='#ff4a3a', roughness=.08, glow='#5a0a08'), 'gold': dict(color='#ffc53d', roughness=.3)})
+        'body': dict(roughness=.80), 'eye': dict(roughness=.10), 'lid': dict(roughness=.8), 'claw': dict(roughness=.28), 'tack': dict(roughness=.55),
+        'flag': dict(roughness=.8, double=True), 'gem': dict(color='#e02236', roughness=.06, glow='#4a0408')}, quality=82)
