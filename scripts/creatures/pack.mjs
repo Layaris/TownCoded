@@ -65,7 +65,7 @@ async function pack(file) {
 
   let indices = new Uint32Array(read(p.indices));
   // A large one has more triangles than anybody can see: the flattest ones go, the picture and its relief keep the detail.
-  const most = LORDS.test(basename(file)) ? 16_000 : MOST;
+  const most = LORDS.test(basename(file)) ? 13_800 : MOST;
   if (indices.length / 3 > most) {
     // Eyes, signs and blades are coloured at their corners: a corner of another colour is worth as much as an edge.
     const paint = src.COLOR_0, all = new Float32Array(src.POSITION.data.length * 2);
