@@ -560,7 +560,7 @@ def fujin(out):
         sack = smooth(.02, 0, c.near(P, 'sack')) * (1 - hair)
         j = np.argmin(np.linalg.norm(P[:, None] - arc[None], axis=2), 1)
         return hair * (strands(P, F, .018, .25) - .5) * .020 + sack * (strands(P, unit(np.gradient(arc, axis=0))[j], .035, .6) - .5) * .020 * smooth(.15, .85, np.abs(t[j])) + (1 - hair) * (1 - sack) * ((noise(P, 34) - .5) * .007 + (noise(P, 85) - .5) * .003)
-    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=9000, sigma=.03, voxel=.0140)
+    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=8000, sigma=.03, voxel=.0140)
     c.eye((.46, .185, .86), .056, .046, '#ffe04a', '#0f3f42', origin=h, slit=.3, roll=16, bulge=.28, only=(F_,))
     for sx in (1, -1):
         horn(c, [h + [.085 * sx, .185, .115], h + [.110 * sx, .285, .150], h + [.095 * sx, .380, .120]], .036, 'head', '#c89a5a', '#fff3d2', 9, 9, .07)

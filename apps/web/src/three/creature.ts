@@ -38,6 +38,7 @@ const VERSION: Record<string, number> = Object.fromEntries([
 ].map((file) => [file, 2]));
 for (const fish of ['carp', 'koi', 'medaka', 'dragon_koi', 'raigyo', 'kirisame', 'yamame', 'amago', 'iwana', 'sakura_masu', 'wakasagi', 'ayu']) VERSION[`fish-${fish}`] = (VERSION[`fish-${fish}`] ?? 1) + 1;
 for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue', 'pit-umbrella', 'pit-lantern', 'pit-wisp']) VERSION[file] = 3;
+VERSION['pit-crow'] = 4;
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';

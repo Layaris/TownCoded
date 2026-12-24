@@ -364,6 +364,9 @@ def foxfire():
     B, TB = grid(np.array([rows[-1], rows[-1] * [1.02, 1, 1] - [0, -.0, .035], rows[-1] * [.90, 1, 1] - [0, 0, .030]]), True)
     wood = lambda V: np.tile(IVORY, (len(V), 1)) * (.88 + .10 * noise(V * [3, 1, 1], 16) + .10 * smooth(.26, .40, V[:, 2]))[:, None]
     c.plain(A, facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), wood(A), 'head', rough=.30)
+    # Its hollow back, lit by the fire: whoever goes around it must not see through.
+    back = A * [.90, 1, 1] - [0, 0, .030]
+    c.plain(back, facing(back, TA, lambda m: m * 0 + [0, 0, -1.]), mix(np.tile(rgb('#1a2f8a'), (len(A), 1)), rgb('#6fb8ff'), smooth(.40, .28, A[:, 2])), 'head', rough=.8, glow=.35)
     c.plain(B, facing(B, TB, lambda m: (m - [0, y, .3]) * [1, 1, .2]), wood(B) * .82, 'head', rough=.4)
 
     def ink(pts, w, color, mirror=True, lift=.004, ends=(.12, .05), **k):
