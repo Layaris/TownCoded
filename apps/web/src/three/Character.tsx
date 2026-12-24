@@ -107,7 +107,7 @@ function paws({ rig, scale }: MountHandle, kind: string, at: THREE.Vector3, grou
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   for (const { x, z, front } of rig.steps) {
     const px = at.x + (x * cos + z * sin) * scale, pz = at.z + (z * cos - x * sin) * scale;
-    if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'nue_abyss' || kind === 'lion_snow') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'lion_snow' ? 'lion' : 'tiger', px, ground, pz, yaw, scale, speed > 4.5);
+    if (kind === 'fox_celestial' || kind === 'tiger_royal' || kind === 'nue_abyss' || kind === 'lion_snow' || kind === 'lion_azure') pawPrint(kind === 'fox_celestial' ? 'fox' : kind === 'lion_snow' || kind === 'lion_azure' ? 'lion' : 'tiger', px, ground, pz, yaw, scale, speed > 4.5);
     if (front) footfall('step', onPath(px, pz), loud * 0.8, aside(px, pz), inSnow(px, pz));
   }
 }
@@ -159,7 +159,7 @@ function Spirit({ agent, rising, pose, delivery, onDelivered, target, lookAt, wa
   // In the smoke of a ninja: not even the name is seen.
   const veiled = useVeiled(agent.handle);
   const isArmed = style !== 'fists';
-  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, dust: 0, aloft: false, darted: false, hover: 0, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
+  const state = useRef({ pos: target.clone(), goal: target.clone(), stride: 0, air: false, low: 0, lean: 0, sliding: false, riding: false, said: 0, beat: 0, dust: 0, aloft: false, darted: false, hover: 0, high: 0, sinks: false, leapt: false, spin: 0, aside: 1, flapping: false, gliding: false, nextWander: 0, phase: Math.random() * 10, init: false, fight: memory(), ride: new THREE.Vector3() });
 
   const weight = useMemo(() => new Weight(), []);
   const heard = useMemo(() => new Heard(), []);
@@ -278,7 +278,9 @@ function Spirit({ agent, rising, pose, delivery, onDelivered, target, lookAt, wa
       if (walk.slide && !s.sliding) footfall('slide', onPath(s.pos.x, s.pos.z), loud, aside(s.pos.x, s.pos.z));
       s.sliding = !!walk.slide;
       if ((walk.flap && !s.flapping) || (walk.glide && !s.gliding)) footfall('flap', false, loud, aside(s.pos.x, s.pos.z));
-      if (walk.flap && !s.flapping) s.spin = 1;
+      const again = !!walk.flap && !s.flapping;
+      // On the back of a mount nobody turns around: it is the mount that jumps.
+      if (again && !walk.cloud) s.spin = 1;
       s.flapping = !!walk.flap;
       s.gliding = !!walk.glide;
       g.rotation.y = lerpAngle(g.rotation.y, walk.yaw, k);
@@ -330,6 +332,17 @@ function Spirit({ agent, rising, pose, delivery, onDelivered, target, lookAt, wa
       if ((kind === 'dragon_sky' || kind === 'koi_sky') && up > 0.5 && t - s.beat > (kind === 'dragon_sky' ? 1.05 : 1.6)) {
         s.beat = t;
         mountSound(kind, 'wing', loud * 0.7, false, aside(s.pos.x, s.pos.z));
+      }
+      // The second leap of the blue lion. From afar only the place is heard: it was coming down, and it goes up again.
+      if (kind === 'lion_azure') {
+        const sinks = s.air && height < s.high - 0.004;
+        if (s.air && (walk.local ? walk.flap && !s.leapt : s.sinks && height > s.high + 0.02)) {
+          say('act');
+          flakes('puff', 12, s.pos.x, height + 0.05, s.pos.z, 1.0, 1.2);
+        }
+        s.leapt = !!walk.flap;
+        s.sinks = s.air && (sinks || (s.sinks && height <= s.high + 0.02));
+        s.high = height;
       }
       // It has no wings: it treads on small cold fires.
       if (kind === 'nue_abyss' && up > 0.5 && t - s.beat > 0.16) {

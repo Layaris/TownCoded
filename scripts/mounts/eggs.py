@@ -615,7 +615,63 @@ def nest_smoke(p, R):
         p.put(sphere([np.sin(b) * .325, R.uniform(.08, .13), np.cos(b) * .325], q, 5, 6), '#9fe0ff')
 
 
-EGGS = {'nue_abyss': (nue, nest_smoke), 'fox_celestial': (fox, nest_straw), 'lion_snow': (lion, nest_ice), 'tiger_royal': (tiger, nest_bamboo), 'dragon_sky': (dragon, nest_cloud), 'koi_sky': (koi, nest_lily)}
+def azure():
+    """Waves that roll up all around, clouds of gold between them, and on the front the jewel of the gate keeper."""
+    k = Skin('#2a55c4')
+    k.wash('#5c93f0', smooth(.42, .85, k.noise(6)) * .5)
+    k.wash('#143080', smooth(.0, -.34, k.s) * .75)
+    deep, wave, foam, gold, line = '#143080', '#3f98ee', '#def6ff', '#ffc53d', '#a8640e'
+    def roll(times, at, c, r, w, hand):
+        x, y = k.around(times, at)
+        d = np.maximum(spiral(x, y, c, r, 1.6, 1.2 if hand > 0 else np.pi - 1.2, w, hand),
+                       stroke(x, y, [(c[0] + hand * r * .55, c[1] - r * .80), (c[0] + hand * r * .1, c[1] - r * 1.22), (c[0] - hand * r * .8, c[1] - r * 1.35)], [w * .3, w * 1.1, w * .2]))
+        k.lay(d + .006, deep, .004)
+        k.lay(d, wave, .012, '#48b8ff', .35)
+        k.wash(foam, smooth(w * .45, w * .95, d) * .75)
+    roll(4, 0, (0, -.150), .078, .0155, 1)
+    roll(4, np.pi / 4, (0, -.045), .080, .0155, -1)
+    # Flames of gold that open around the jewel, front and back.
+    x, y = k.around(2)
+    for s in (-1, 1):
+        for a, b, c, w in (((.026, .075), (.040, .145), (.030, .215), .019), ((.050, .070), (.082, .125), (.092, .190), .020), ((.072, .055), (.118, .085), (.146, .135), .017)):
+            d = stroke(x * s, y, [a, b, c], [w * .75, w, .001])
+            k.lay(d + .005, line, .005)
+            k.lay(d, gold, .011, '#ffb62e', .5)
+    k.lay(disc(x, y, (0, .062), .034), gold, .010, '#ffb62e', .5)
+    k.lay(disc(x, y, (0, .062), .024), '#e8322a', .013, '#ff4a3a', .8)
+    k.wash('#ffd0c0', disc(x, y, (-.008, .071), .006) > 0)
+    # Small rolls of cloud on the sides, and a crown of waves on the tip.
+    x, y = k.around(2, np.pi / 2)
+    for s in (-1, 1):
+        d = spiral(x * s, y, (.045, .110), .048, 1.4, 0, .0085, 1)
+        k.lay(d + .004, line, .004)
+        k.lay(d, gold, .009, '#ffb62e', .6)
+    k.lay((k.s - TALL * .60 + .06 + .018 * np.cos(k.a * 8)) * .75, foam, .008, '#48b8ff', .5)
+    return k
+
+
+def nest_waves(p, R):
+    """A ring of small waves, and their foam."""
+    for i in range(13):
+        b = i / 13 * 2 * np.pi
+        out, side = np.array([np.sin(b), 0, np.cos(b)]), np.array([np.cos(b), 0, -np.sin(b)])
+        q = (1, .78)[i % 2]
+        a = np.linspace(0, 2.5 * np.pi, 15)
+        r = .062 * q * np.exp(-a * .16)
+        o = out * .285 + [0, .095 * q, 0]
+        line = o + side * (np.cos(a) * r)[:, None] + np.array([0, 1, 0]) * (np.sin(a) * r)[:, None] + out * (a * .004)[:, None]
+        line = np.concatenate([[o + side * .062 * q - side * .10 + [0, -.10 * q, 0], o + side * .062 * q + [0, -.07 * q, 0]], line])
+        t = np.linspace(0, 1, len(line))
+        V, T = pipe(line, .030 * q * (1 - .55 * t), 7)
+        near = np.argmin(np.linalg.norm(V[:, None] - line[None], axis=2), axis=1) / (len(line) - 1)
+        p.put((V, T), mix(np.tile(rgb(('#1f4fc0', '#2c78e4')[i % 2]), (len(V), 1)), rgb('#e0f8ff'), smooth(.25, 1, near)))
+    for i in range(16):
+        b = R.uniform(0, 2 * np.pi)
+        q = R.uniform(.012, .022)
+        p.put(sphere([np.sin(b) * .335, q + R.uniform(0, .05), np.cos(b) * .335], q, 5, 7), '#e8faff')
+
+
+EGGS = {'lion_azure': (azure, nest_waves), 'nue_abyss': (nue, nest_smoke), 'fox_celestial': (fox, nest_straw), 'lion_snow': (lion, nest_ice), 'tiger_royal': (tiger, nest_bamboo), 'dragon_sky': (dragon, nest_cloud), 'koi_sky': (koi, nest_lily)}
 
 
 def rework(path, fn):

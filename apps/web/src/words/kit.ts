@@ -5,11 +5,11 @@ export const TACK_PIECES = [Math.min(...TACK.map((t) => t.pieces)), Math.max(...
 export const MOUNT_SKILL: Record<'en' | 'it', Record<string, string>> = {
   en: {
     fox_celestial: 'dashes twice in a row', lion_snow: 'runs a little way past the shore, on its own ice', tiger_royal: 'the longest leap',
-    dragon_sky: 'flies highest and farthest', koi_sky: 'swims in the air and climbs the waterfall', nue_abyss: 'flies low, wrapped in its own night',
+    dragon_sky: 'flies highest and farthest', koi_sky: 'swims in the air and climbs the waterfall', nue_abyss: 'flies low, wrapped in its own night', lion_azure: 'jumps again in the air, on a small cloud',
   },
   it: {
     fox_celestial: 'scatta due volte di fila', lion_snow: 'corre un po’ oltre la riva, sul suo ghiaccio', tiger_royal: 'il balzo più lungo',
-    dragon_sky: 'vola più in alto e più lontano', koi_sky: 'nuota in aria e risale la cascata', nue_abyss: 'vola bassa, avvolta nella sua notte',
+    dragon_sky: 'vola più in alto e più lontano', koi_sky: 'nuota in aria e risale la cascata', nue_abyss: 'vola bassa, avvolta nella sua notte', lion_azure: 'salta di nuovo in aria, su una nuvoletta',
   },
 };
 /** One line per perk of an item or room (RULES.perks), in the reader's language. */

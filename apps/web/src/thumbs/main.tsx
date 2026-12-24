@@ -163,6 +163,7 @@ const itemFraming: Readonly<Record<string, { radius: number; direction?: [number
   path_momiji_moonview: { radius: 0.68 },
   path_yuki_kamakura: { direction: [0.3, 0.4, 1], radius: 0.6 },
   // The head comes towards the camera, and a mane is wide.
+  lion_azure: { radius: 0.52 }, 'lion_azure-cub': { radius: 0.56 }, 'lion_azure-elder': { radius: 0.55 },
   lion_snow: { radius: 0.52 }, 'lion_snow-cub': { radius: 0.56 }, 'lion_snow-elder': { radius: 0.55 },
   // From above, to see the straw and the straps.
   waraji_wind: { direction: [1, 0.7, 0.9], radius: 0.46 }, geta_thunder: { direction: [1, 0.7, 0.9], radius: 0.46 },

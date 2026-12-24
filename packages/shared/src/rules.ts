@@ -17,7 +17,7 @@ export const RULES = {
     gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 },
       // air: height of a second jump, as a share of the first; glide: fastest fall (tiles a second) while the jump key is held.
       fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 },
-      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 }, nue_abyss: { speed: 0.6 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
+      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 }, nue_abyss: { speed: 0.6 }, lion_azure: { speed: 0.6 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
     /** How far past the shore the flying cloud can go, in tiles. The dragon and the koi have their own (RULES.mounts.skill). */
     cloudReach: 7,
     /** The lantern run in the saddle: every mount runs at the same pace. */
@@ -35,12 +35,13 @@ export const RULES = {
    * hours really worked: first value adult, second its last look.
    */
   mounts: {
-    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20, nue_abyss: 30 } as Record<string, number>,
+    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20, nue_abyss: 30, lion_azure: 35 } as Record<string, number>,
     growHours: [12, 80],
     /**
      * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
      * can run past the shore on its own ice; reach and high: how far past the shore and how high it flies; rise: tiles a
-     * second going up while jump is held; falls: it climbs the great waterfall.
+     * second going up while jump is held; falls: it climbs the great waterfall; again: height of a second jump in the air, as a
+     * share of the first.
      */
     skill: {
       fox_celestial: { dashes: 2 },
@@ -49,7 +50,8 @@ export const RULES = {
       dragon_sky: { reach: 16, high: 7, rise: 4.2 },
       koi_sky: { reach: 9, high: 2.2, rise: 3, falls: true },
       nue_abyss: { reach: 10, high: 3.4, rise: 3.4 },
-    } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean }>,
+      lion_azure: { again: 0.85 },
+    } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean; again?: number }>,
   },
   /**
    * The sky over the island, for who walks: mushrooms that throw up, winds that carry around, and the sky course, a new
