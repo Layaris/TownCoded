@@ -34,6 +34,8 @@ const vertexShader = `
       origin.z + cos(turn * 0.54 + variation.x) * (0.48 + wind * 0.023)
     );
     vec4 point = modelViewMatrix * vec4(center, 1.);
+    // Those that pass right in front of the eyes let see through: big and close, they are only flat ovals.
+    float close = smoothstep(1.1, 3.4, -point.z);
     vec2 plane = position.xy;
     // Leaves and petals turn over as they fall.
     float face = cos(turn * 1.35 + variation.x);
@@ -44,7 +46,7 @@ const vertexShader = `
     gl_Position = projectionMatrix * point;
     disc = uv * 2. - 1.;
     tint = (flips > 0.5 ? 0.16 * face : 0.) + clamp(variation.z * 0.68 + breathing * 0.08, 0., 1.);
-    intensity = smoothstep(-0.68, 0.35, rise) * (glow > 0.5 ? 0.45 + 0.55 * pow(0.5 + breathing * 0.5, 2.) : 1.);
+    intensity = smoothstep(-0.68, 0.35, rise) * (glow > 0.5 ? 0.45 + 0.55 * pow(0.5 + breathing * 0.5, 2.) : 1.) * close;
   }
 `;
 

@@ -343,6 +343,7 @@ export function ringDrift(): THREE.ShaderMaterial {
           vAlpha = pow(.5 + .5 * sin(t * 1.9), 14.); size *= .5 + vAlpha * .6; c.y += size * .42; vAdd = 1.;
         }
         vec4 at = modelViewMatrix * vec4(c, 1.);
+        if (k < 2.5) vAlpha *= smoothstep(1.1, 3.4, -at.z);
         vec2 q = position.xy * (k > 5.5 ? vec2(size, high) : vec2(wide, 1.) * size);
         at.xy += mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * q;
         gl_Position = projectionMatrix * at;

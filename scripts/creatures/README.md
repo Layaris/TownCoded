@@ -20,6 +20,10 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 | `hosts.py` | The four who sell in the square and the traveller. `keeper` stands behind a counter (no legs to see), `guest` walks. |
 | `yokai.py` | The ghost of the island. |
 | `pit.py` | The eight foes of the Upside-down Pagoda (`foe:` in `creature.ts`, moved by `PitFoes.tsx`). |
+| `tide.py`, `crab.py` | The drowned gate: bell jellyfish, drowned sailor, anchor shark, turban shell ogre; their lord, the samurai crab Heike. |
+| `bones.py`, `gasha.py` | The field of bones: skeleton warrior, sickle weasel, haunted cloth, tree of heads; their lord, the giant skeleton Gashadokuro. |
+| `peak.py`, `orochi.py` | The thunder peak: burning wheel, moving guardian, thunder beast, iron rat; their lord, the serpent Orochi. |
+| `dread.py` | Tools shared by these three: blades, horns, ropes, chains, vases, cracks. |
 | `fish.py` | The 16 fish of the album and the 10 of the waterfall: one tile long, nose at +z, centred on 0. |
 
 - **In the game**: `creature.ts` (which file for which model, the paint, the wings), `Creature.tsx`, `petMotion.ts` (how they move).
@@ -37,3 +41,5 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 - **Graveyard**: the same files with `finish` `stone` or `ghost` (`familiar:fox:#a7abb4::stone`), no models of their own.
 - `smile` of `Beast` lifts the corners of the mouth: every pet and familiar has one.
 - Never cut a groove thinner than the detail of the sculpture (it breaks into teeth): paint and emboss it, as `gill()` of `fish.py`.
+- **Monsters of the dungeons to come** (`dread.py` and the six files above): `node scripts/creatures/shoot.mjs` takes them one pose at a time,
+  `node scripts/creatures/play.mjs out.mp4 foes=orochi seconds=10` films them while they fight against players made of numbers.
