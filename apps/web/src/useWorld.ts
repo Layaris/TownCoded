@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetCalls, hearCall } from './three/abyss';
 import { previewRings } from './previewRings';
-import { forgetFights, hearFight } from './three/fights';
-import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
+import { forgetFights, hearFight, keepFights } from './three/fights';
+import { forgetGame, hearGame, hearGhost, hearSplat, hearToss, keepGame } from './three/playground';
 import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
-import { forgetShore, hearDig, hearLine } from './three/shore';
-import { forgetTogether, hearTogether, setPose } from './three/together';
+import { forgetShore, hearDig, hearLine, keepLines } from './three/shore';
+import { forgetTogether, hearTogether, keepRides, setPose } from './three/together';
 import { forgetWalkers } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
@@ -109,7 +109,13 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           else if (msg.type === 'line') hearLine(msg as unknown as LineMessage);
           else if (msg.type === 'dig') hearDig(msg as unknown as DigMessage);
           else if (msg.type === 'abyss_call') hearCall(msg as unknown as AbyssCall);
-          else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
+          else if (msg.type === 'now') {
+            const on = msg as unknown as StillOn;
+            keepFights(on.fights);
+            keepGame(on.game);
+            keepRides(on.riders);
+            keepLines(on.lines);
+          } else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
         }

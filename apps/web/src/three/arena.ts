@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { RULES, type ArenaAsk, type ArenaBody, type ArenaMessage, type ArenaNo, type ArenaPlayer, type FightClassNews, type FightMessage, type GuestMade, type StrollStep } from '@towncoded/shared';
 import { stepOf } from '../components/WalkHud';
 import { play } from '../sfx';
-import { forgetFights, hearFight, myFight, steerFighter } from './fights';
+import { forgetFights, hearFight, keepFights, myFight, steerFighter } from './fights';
 import { forgetWalkers, hearWalker, walkers } from './walkers';
 
 /** The one line of the page of the guests: who is here, challenges, and the duel itself. The island and its sockets have no part in it. */
@@ -71,9 +71,13 @@ export function useArena(hello: Hello | null, first: { room: string | null; ask:
             if (w) ws.send((last = stepOf(w)));
             ws.send(text);
           });
-          set({ line: 'open', me: m.me, room, no: null });
-        } else if (m.type === 'arena_here') set({ here: m.here, isle: m.isle });
-        else if (m.type === 'arena_rival') set({ rival: m.rival });
+          // A challenge does not outlive the line it was made on.
+          set({ line: 'open', me: m.me, room, no: null, call: null, sent: null });
+        } else if (m.type === 'arena_here') {
+          // Told only to who is not in a duel: one still shown here ended while the line was down.
+          keepFights([]);
+          set({ here: m.here, isle: m.isle });
+        } else if (m.type === 'arena_rival') set({ rival: m.rival });
         else if (m.type === 'arena_ask') {
           if (m.mine) set({ sent: m.ask, no: null, said: null });
           else {

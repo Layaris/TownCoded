@@ -490,6 +490,14 @@ export function forgetFight(id: number) {
     }
   changed();
 }
+/** The page has its line back: the duels that are not going on any more never told their end. */
+export function keepFights(ids: readonly number[]) {
+  for (const [id, l] of lives) {
+    if (ids.includes(id) || l.f.phase === 'over') continue;
+    if (l.me != null) window.dispatchEvent(new Event('tc-cut'));
+    forgetFight(id);
+  }
+}
 export function forgetFights() {
   for (const id of [...lives.keys()]) forgetFight(id);
 }

@@ -340,6 +340,8 @@ export function hearAbyss(m: AbyssMessage) {
     if (!p) return;
     for (const e of m.e) hear(p, e);
   } else if (m.type === 'abyss_off') {
+    if (!pit && !party) return;
+    if (m.lost && pit && pit.v.phase !== 'over') window.dispatchEvent(new Event('tc-cut'));
     party = null;
     end();
   } else if (m.type === 'abyss_prize') {

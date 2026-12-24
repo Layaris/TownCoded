@@ -280,8 +280,17 @@ describe('worker basics', () => {
     expect(await seen('gather')).toBe('miko');
     res.webSocket!.send('{"d":"go"}');
     expect(await seen('ready')).toBe('miko');
-    res.webSocket!.send('{"d":"leave"}');
-    res.webSocket!.close();
+    // A line that fell and came back finds the descent; one that begins with none is told so.
+    const back = await req('/api/v1/walk/live', { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), cookie: a.session } });
+    const again: any[] = [];
+    back.webSocket!.accept();
+    back.webSocket!.addEventListener('message', (e) => again.push(JSON.parse(e.data as string)));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(got.filter((m) => m.type === 'abyss_off')).toEqual([{ type: 'abyss_off', lost: true }]);
+    expect(again.some((m) => m.type === 'abyss')).toBe(true);
+    expect(again.some((m) => m.type === 'abyss_off')).toBe(false);
+    back.webSocket!.send('{"d":"leave"}');
+    back.webSocket!.close();
   });
 
   it('duels: a challenge, a yes, two walkers, and everyone on the island sees the blows', async () => {

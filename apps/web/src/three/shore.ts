@@ -85,6 +85,12 @@ export function hearDig(m: DigMessage) {
   if (m.handle !== steered()) setPose(m.handle, 'dig');
   hearers.forEach((f) => f(m));
 }
+/** The page has its line back: the rods that are not told again came out of the water meanwhile. */
+export function keepLines(handles: readonly string[]) {
+  const over = [...lines.values()].filter((l) => l.state !== 'up' && !handles.includes(l.handle));
+  for (const l of over) close(l.handle);
+  if (over.length) changed();
+}
 /** Somebody stopped walking, or everybody did. */
 export function forgetShore(handle?: string) {
   for (const h of handle ? [handle] : [...lines.keys()]) close(h);

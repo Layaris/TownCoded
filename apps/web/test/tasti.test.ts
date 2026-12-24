@@ -2,7 +2,7 @@ import { RULES, abyssWeek, type AbyssEvent, type AbyssView, type FightEvent, typ
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fightKey } from '../src/components/FightHud';
 import { forgetAbyss, hearAbyss } from '../src/three/abyss';
-import { forgetFights, freshHands, hands, hearFight, inPit, kept, myFight, onRefused, power, press, pump, seats, steerFighter } from '../src/three/fights';
+import { forgetFights, freshHands, hands, hearFight, inPit, keepFights, kept, myFight, onRefused, power, press, pump, seats, steerFighter } from '../src/three/fights';
 
 const F = RULES.fight;
 let now = 0, sent: string[] = [], ki = 0;
@@ -163,5 +163,27 @@ describe('Keys of a duel', () => {
     }
     expect(sent).toHaveLength(4);
     expect(fightKey('Digit5', true, false)).toBe(false);
+  });
+
+  it('back on line after a restart of the server: what is not told again is over, and it is said once', () => {
+    const page = new EventTarget();
+    vi.stubGlobal('window', page);
+    let cuts = 0;
+    page.addEventListener('tc-cut', () => cuts++);
+    keepFights([7]);
+    expect(myFight()?.f.id).toBe(7);
+    keepFights([]);
+    expect([myFight(), cuts]).toEqual([null, 1]);
+    const v = { id: 9, week: 200, hard: false, phase: 'play', left: 0, floor: 1, who: [{ ...who('a'), hp: 100, max: 100, ki: 0, state: 'up', lifts: 2, charm: true, ofuda: [], picked: false }], foes: 1, gone: [], fires: [], lamp: null, ms: 0 } as unknown as AbyssView;
+    hearAbyss({ type: 'abyss', me: 0, v });
+    expect(inPit()).not.toBe(null);
+    hearAbyss({ type: 'abyss_off', lost: true });
+    hearAbyss({ type: 'abyss_off', lost: true });
+    expect([inPit(), cuts]).toEqual([null, 2]);
+    // Climbing out by oneself is no news.
+    hearAbyss({ type: 'abyss', me: 0, v: { ...v, id: 10 } });
+    hearAbyss({ type: 'abyss_off' });
+    expect([inPit(), cuts]).toEqual([null, 2]);
+    vi.unstubAllGlobals();
   });
 });

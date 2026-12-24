@@ -485,6 +485,12 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     window.addEventListener('tc-abyss-no', no);
     return () => window.removeEventListener('tc-abyss-no', no);
   }, [t]);
+  // What was going on ended without us: a new version of the village went online, or the line fell for too long.
+  useEffect(() => {
+    const cut = () => setIsleNote(w.cut);
+    window.addEventListener('tc-cut', cut);
+    return () => window.removeEventListener('tc-cut', cut);
+  }, [w]);
   const surrender = async () => {
     const ki = myFight()?.f.stake;
     if (await askConfirm(ki ? t.fight.giveUpKi(ki) : t.fight.giveUpAsk)) press('leave');

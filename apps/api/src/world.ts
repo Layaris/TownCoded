@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type AbyssPrize, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type AbyssMessage, type AbyssPrize, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StillOn, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
@@ -356,7 +356,10 @@ export class World extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island), ...this.angling.current(island), ...this.abyss.current(island)]) server.send(JSON.stringify(f));
+    const fights = this.fights.current(island), games = this.ground.current(island), rides = this.together.current(island), lines = this.angling.current(island);
+    for (const m of [...fights, ...games, ...rides, ...lines, ...this.abyss.current(island)]) server.send(JSON.stringify(m));
+    // A page that lost its line (a new version went online, a phone without signal) lets go of what is over meanwhile.
+    server.send(JSON.stringify({ type: 'now', fights: fights.map((m) => m.f.id), game: games[0]?.g.id ?? null, riders: rides.flatMap((m) => (m.type === 'carry' ? [m.who] : [])), lines: lines.map((m) => m.handle) } satisfies StillOn));
     for (const ws of this.ctx.getWebSockets('walk')) {
       const who = walkerOf(ws);
       if (who?.home && who.island === island) server.send(indoors(who));
@@ -428,6 +431,8 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['walk', tag]);
     pair[1].serializeAttachment({ ...who, owner: ownerId });
+    // It may come back from a descent that is over: a restart of the world ends them all.
+    if (!this.abyss.inside(ownerId) && !this.abyss.waiting(ownerId)) this.send(tag, JSON.stringify({ type: 'abyss_off', lost: true } satisfies AbyssMessage));
     this.arrived(ownerId);
     this.friendHere({ ...who, owner: ownerId });
     if (this.engine.craneWaits(ownerId)) this.send(tag, JSON.stringify({ type: 'crane' } satisfies CraneNews));

@@ -266,7 +266,8 @@ export type AbyssMessage =
   /** Players: place, x, z, height, yaw, move. */
   | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][]; /** Energy of each player: blows given and taken change it all the time. */ k?: number[] }
   | { type: 'abyss_prize'; prize: AbyssPrize }
-  | { type: 'abyss_off' }
+  /** `lost`: said to a walk that begins, which may come back from a descent that is over. */
+  | { type: 'abyss_off'; lost?: true }
   /** The gate says no: the code of the reason. */
   | { type: 'abyss_no'; code: string };
 /** To everybody on the island: somebody waits at the gate. `who` empty: not any more. */
