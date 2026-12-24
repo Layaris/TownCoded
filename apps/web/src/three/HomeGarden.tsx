@@ -146,7 +146,7 @@ export function HomeGarden({ f, door, season, night, lite }: { f: PlanFloor; doo
     for (let i = 0; i < 6; i++) bush(wide + 0.75 + random() * 0.4, back + 1 + i * 1.7, 0.5 + random() * 0.28, i + 1);
     for (const [i, px] of [path + 2.5, path + 3.4, wide - 0.8, wide - 2.1, path - 2.4].entries()) bush(px, front + 0.95 + random() * 0.35, 0.42 + random() * 0.2, i);
     for (let i = 0; i < 9; i++) bush(-fx + 1 + random() * 1.4 + (i % 2) * (fx * 2 - 3), z0 + 1 + (i / 9) * (z1 - z0 - 1), 0.55 + random() * 0.5, i);
-    const lawn = lawnShape(half, deep, LAWN[season]), land = landMaterial(null, snowy);
+    const lawn = lawnShape(half, deep, LAWN[season]), land = landMaterial(null, snowy, undefined, season);
     land.transparent = true;
     // Night outside is deeper than in the lit rooms.
     const dusk = night ? '#a0add2' : '#ffffff';

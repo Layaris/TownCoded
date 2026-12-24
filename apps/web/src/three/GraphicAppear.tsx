@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Group } from 'three';
-import { useThree } from '@react-three/fiber';
+import { Box3, PlaneGeometry, ShaderMaterial, Vector3, type Group, type Mesh } from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { noiseTexture } from './townLight';
 import { warmed } from './warm';
 import { GraphicAsset } from './GraphicAssetBoundary';
 
@@ -56,12 +57,48 @@ function Waiting({ onWait, children }: { onWait: () => void; children: ReactNode
     const id = setTimeout(() => setLate(true), PATIENCE_MS);
     return () => clearTimeout(id);
   }, []);
-  return late ? children : null;
+  return late ? <Mist>{children}</Mist> : null;
+}
+
+/** Where a slow model is about to be stands a small cloud as big as its draft: never the old blocks. One square that looks at the eye. */
+const cloud = new ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { clock: { value: 0 }, grain: { value: null } },
+  vertexShader: `varying vec2 at; varying float own;
+    void main() {
+      at = position.xy * 2.; own = modelMatrix[3].x * .37 + modelMatrix[3].z * .71;
+      vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz)); gl_Position = projectionMatrix * c;
+    }`,
+  fragmentShader: `varying vec2 at; varying float own; uniform float clock; uniform sampler2D grain;
+    void main() {
+      vec2 p = at * vec2(.19, .15) + own; float a = texture2D(grain, p + vec2(clock * .012, -clock * .035)).r, b = texture2D(grain, p * 2.6 - vec2(clock * .03, clock * .06)).g;
+      float puff = smoothstep(1., .25, length(at) + (a - .5) * .9), thick = puff * (.30 + .55 * smoothstep(.35, .75, a * .6 + b * .4));
+      gl_FragColor = vec4(mix(vec3(.80, .87, .98), vec3(1., .985, .96), b), thick * .72);
+    }`,
+});
+const square = new PlaneGeometry(1, 1), box = new Box3(), middle = new Vector3(), size = new Vector3(), scale = new Vector3();
+function Mist({ children }: { children: ReactNode }) {
+  const draft = useRef<Group>(null), puff = useRef<Mesh>(null);
+  useLayoutEffect(() => {
+    const node = draft.current!, own = puff.current!;
+    node.updateWorldMatrix(true, true);
+    box.setFromObject(node);
+    node.visible = false;
+    own.visible = !box.isEmpty();
+    if (!own.visible) return;
+    box.getSize(size);
+    node.getWorldScale(scale);
+    own.position.copy(node.worldToLocal(box.getCenter(middle)));
+    own.scale.set((Math.max(size.x, size.z) * 1.25) / scale.x, (size.y * 1.3) / scale.y, 1);
+    cloud.uniforms.grain!.value ??= noiseTexture();
+  }, []);
+  useFrame((state) => { cloud.uniforms.clock!.value = state.clock.elapsedTime; });
+  return <><group ref={draft}>{children}</group><mesh ref={puff} geometry={square} material={cloud} dispose={null} raycast={() => null} /></>;
 }
 
 /**
  * A model that comes from the network. Its place stays empty for a moment, then the model grows out of the ground:
- * no more voxel drafts that suddenly turn into something else. The draft appears only if the model is slow or broken.
+ * no more voxel drafts that suddenly turn into something else. If the model is slow a small cloud stands there; the draft
+ * itself appears only if the model is broken.
  */
 export function SoftGraphic({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   const waiting = useRef(false);

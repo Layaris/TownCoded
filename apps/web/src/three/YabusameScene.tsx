@@ -10,7 +10,7 @@ import { flowerShape, Heap, stoneShape, tuftShape } from './gardenShapes';
 import { ball, box, isleMaterial, model, pipe, ring, rod, type Bit } from './isleShapes';
 import { Landmark } from './Landmarks';
 import { landMaterial } from './lawn';
-import { treeParts } from './models';
+import { leafy, treeParts } from './models';
 import { Sparks } from './pitLook';
 import { CloudBanks, SkyDome } from './SkyDome';
 import { skyLight } from './skyLight';
@@ -562,7 +562,7 @@ function Meadow({ g, season, lite }: { g: Gallop; season: SeasonTheme; lite: boo
     });
     return { field, top, rock, plants: heap.build() };
   }, [g.ride, season, snowy, lite]);
-  const paint = useMemo(() => ({ land: landMaterial(null, snowy), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy]);
+  const paint = useMemo(() => ({ land: landMaterial(null, snowy, undefined, season), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy, season]);
   useEffect(() => () => {
     made.top.dispose();
     made.rock.dispose();
@@ -622,7 +622,7 @@ function Festival({ g, season, world, lite }: { g: Gallop; season: SeasonTheme; 
   return (
     <>
       <mesh geometry={banners} material={isleMaterial()} castShadow receiveShadow />
-      {trees.map((t, i) => <Vox key={i} model={`tree:${t.kind}:${season}`} parts={() => treeParts(t.kind, season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
+      {trees.map((t, i) => <Vox key={i} model={`tree:${leafy(t.kind, season)}:${season}`} parts={() => treeParts(leafy(t.kind, season), season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
       <group position={[gate.x, 0, gate.z]} rotation-y={gate.yaw} scale={1.5}><Landmark id="great_torii" fallback={null} night={0.35} snowy={snowy} /></group>
       <group scale={1.1}><Landmark id="sky_pagoda" fallback={null} night={0.45} snowy={snowy} /></group>
       {crowd.map((c) => (

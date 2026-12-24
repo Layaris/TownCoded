@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import { YOKAI, type AgentView, type FoeKind } from '@towncoded/shared';
+import { CHAMPIONS, RULES, YOKAI, type AgentView, type FoeKind } from '@towncoded/shared';
 import { isSmall, type Descent, type FoeSeen } from './abyss';
 import { Character } from './Character';
 import { CreatureBody, creatureFor } from './creature';
@@ -11,18 +11,19 @@ import { seats } from './fights';
 import { enableMeshopt } from './gltf';
 import type { Build } from './petRig';
 import { foeCoat } from './pitCoat';
-import { lump } from './isleShapes';
+import { boulderMaterial, boulderShape } from './pitBlows';
 import { noiseTexture } from './townLight';
 
 /** Whoever lives in the pagoda, drawn where the server says and moving by itself. */
 
 const BOSSES = new Set<string>(YOKAI.map((y) => y.id));
+const isLord = (kind: FoeKind) => BOSSES.has(kind) || kind in RULES.abyss.next.lords;
 export const modelOf = (kind: FoeKind) => creatureFor(BOSSES.has(kind) ? `yokai:${kind}` : kind === 'red' || kind === 'blue' ? `foe:oni_${kind}` : `foe:${kind}`);
 /** Asked for while the players are still at the gate. */
 export const preloadFoes = (kinds: readonly FoeKind[]) => kinds.forEach((k) => { const m = modelOf(k); if (m) useLoader.preload(GLTFLoader, m.url, enableMeshopt); });
 
 /** How high the bar hangs over it. */
-const TALL: Partial<Record<FoeKind, number>> = { lantern: 1.7, umbrella: 1.75, wisp: 1.3, armour: 2.1, crow: 1.2, spider: 0.95, double: 2, red: 3.6, blue: 3.6 };
+const TALL: Partial<Record<FoeKind, number>> = { lantern: 1.7, umbrella: 1.75, wisp: 1.3, armour: 2.1, crow: 1.2, spider: 0.95, double: 2, red: 3.6, blue: 3.6, jelly: 1.95, drowned: 2.05, shark: 2.45, shell: 1.95, bones: 1.95, weasel: 1.75, cloth: 1.8, tree: 3, wheel: 2.1, statue: 2.6, thunder: 1.95, rat: 1.7, fugu: 1.75, well: 2.3, drum: 2.1, octopus: 3.9, rider: 3.8, fujin: 4.1 };
 
 const barShape = new THREE.PlaneGeometry(1, 0.13);
 const barMaterial = () => new THREE.ShaderMaterial({
@@ -70,17 +71,17 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
   const { scene, asset } = useLoader(GLTFLoader, look.url, enableMeshopt);
   const body = useMemo(() => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: null, castShadow: !lite, receiveShadow: true }), [scene, asset, lite]);
   const mind = useMemo(() => new FoeMind(body, f.kind), [body, f.kind]);
-  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1), [body, rim, f.kind]);
+  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1, !isSmall(f.kind) || CHAMPIONS.includes(f.kind)), [body, rim, f.kind]);
   useEffect(() => () => {
     coat.dispose();
     body.dispose();
   }, [body, coat]);
-  const lord = BOSSES.has(f.kind), smoke = useMemo(() => (lord ? lordShade(rim) : null), [lord, rim]);
+  const lord = isLord(f.kind), smoke = useMemo(() => (lord ? lordShade(rim) : null), [lord, rim]);
   useEffect(() => () => smoke?.dispose(), [smoke]);
   const place = useRef<THREE.Group>(null), sway = useRef<THREE.Group>(null), ground = useRef<THREE.Mesh>(null);
   const life = useRef({ stride: 0, speed: 0, falls: 0 });
   const size = FOE_SCALE[f.kind] ?? 1, big = !isSmall(f.kind);
-  const boulder = f.kind === 'blue' ? BOULDER() : null;
+  const boulder = f.kind === 'blue' ? boulderShape() : null;
   const held = useRef<THREE.Mesh>(null);
   useFrame((_, dt) => {
     const now = performance.now(), { at, to } = f, l = life.current, g = place.current!, s = sway.current!;
@@ -126,16 +127,13 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
     <group ref={place}>
       <group ref={sway}>
         <primitive object={body.root} dispose={null} />
-        {boulder && <mesh ref={held} geometry={boulder} material={stone} position={[0, 2.5, 0.2]} visible={false} castShadow />}
+        {boulder && <mesh ref={held} geometry={boulder} material={boulderMaterial()} scale={0.55} position={[0, 2.5, 0.2]} visible={false} castShadow />}
       </group>
       <mesh ref={ground} geometry={shadeShape} material={smoke ?? shade} renderOrder={1} />
-      {(isSmall(f.kind) || f.kind === 'red' || f.kind === 'blue') && <Bar f={f} y={TALL[f.kind] ?? 2} />}
+      {(isSmall(f.kind) || f.kind === 'red' || f.kind === 'blue' || CHAMPIONS.includes(f.kind)) && <Bar f={f} y={TALL[f.kind] ?? 2} />}
     </group>
   );
 }
-let rock: THREE.BufferGeometry | undefined;
-const BOULDER = () => (rock ??= lump(0.55, 'pit-held', 0.3, 2));
-const stone = new THREE.MeshStandardMaterial({ color: '#8c7a6e', roughness: 0.95, flatShading: true });
 
 const tails = () => (tailShape ??= new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.02, -0.25], [0, 0.22, -0.42], [0, 0.45, -0.36], [0, 0.6, -0.42]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), 18, 0.045, 7));
 let tailShape: THREE.BufferGeometry | undefined;

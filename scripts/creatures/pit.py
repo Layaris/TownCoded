@@ -313,14 +313,16 @@ def foxfire():
     head = c.head = np.array([0, y, .06])
     c.skeleton(root=(0, 0, 0), body=(0, y - .22, 0), head=(0, y - .02, 0), eyes=head, tail=(0, y + .20, -.10), tip=(.02, y + .44, -.22), end=(.05, y + .64, -.26), wingL=(.24, y - .06, -.05), wingLb=(.42, y + .08, -.10))
     c.ball((0, y - .02, -.05), (.31, .30, .27), 'body', .10, 'body')
-    for pts, r, bone in (([(0, .10, -.10), (-.03, .34, -.20), (.06, .55, -.26), (.14, .74, -.20), (.10, .92, -.10)], (.25, .19, .13, .07, .006), ('body', 'tail', 'tip', 'end', 'end')),
-                         ([(.15, .10, -.10), (.28, .30, -.14), (.26, .52, -.08), (.34, .66, -.04)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
-                         ([(-.15, .10, -.12), (-.30, .26, -.16), (-.34, .48, -.10), (-.26, .62, -.06)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
-                         ([(0, -.14, -.14), (.05, -.32, -.22), (-.03, -.44, -.26)], (.16, .07, .006), ('body',)),
-                         ([(.13, -.16, -.08), (.17, -.30, -.12), (.12, -.40, -.13)], (.10, .05, .006), ('body',)),
-                         ([(-.13, -.16, -.08), (-.19, -.28, -.12), (-.15, -.38, -.13)], (.10, .05, .006), ('body',)),
-                         ([(0, .05, -.24), (.04, .20, -.40), (-.04, .40, -.44)], (.16, .10, .006), ('body', 'tail', 'tip'))):
-        c.chain([np.array(p) + [0, y, 0] for p in pts], r, list(bone), .08, 'tongue')
+    tongues = (([(0, .10, -.10), (-.03, .34, -.20), (.06, .55, -.26), (.14, .74, -.20), (.10, .92, -.10)], (.25, .19, .13, .07, .006), ('body', 'tail', 'tip', 'end', 'end')),
+               ([(.15, .10, -.10), (.28, .30, -.14), (.26, .52, -.08), (.34, .66, -.04)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
+               ([(-.15, .10, -.12), (-.30, .26, -.16), (-.34, .48, -.10), (-.26, .62, -.06)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
+               ([(0, -.14, -.14), (.05, -.32, -.22), (-.03, -.44, -.26)], (.16, .07, .006), ('body',)),
+               ([(.13, -.16, -.08), (.17, -.30, -.12), (.12, -.40, -.13)], (.10, .05, .006), ('body',)),
+               ([(-.13, -.16, -.08), (-.19, -.28, -.12), (-.15, -.38, -.13)], (.10, .05, .006), ('body',)),
+               ([(0, .05, -.24), (.04, .20, -.40), (-.04, .40, -.44)], (.16, .10, .006), ('body', 'tail', 'tip')))
+    # A solid heart, short: all around it the fire is alive.
+    for pts, r, bone in tongues:
+        c.chain([np.array(p) * ([.62, .62, .8] if p[1] > .12 else [1, 1, 1]) + [0, y, 0] for p in pts], np.array(r) * .80, list(bone), .08, 'tongue')
     c.chain([(.24, y - .06, -.04), (.42, y + .02, -.08), (.50, y + .20, -.06)], [.10, .062, .006], ['wingL', 'wingLb', 'wingLb'], .06, 'tongue', mirror=True)
 
     def paint(c, P, N, F):
@@ -336,6 +338,16 @@ def foxfire():
         return col
     c.fold = (.10, .08, .04)
     c.dress(paint, None, lambda c, P, N, F: c.memo_tones, triangles=3600, size=512, small=256, clump=lambda c, V, N: (strands(V, c.flow(V, N), .09, .5) - .5) * .03 * smooth(.02, .12, V[:, 1] - y))
+    blue = '#c4f0ff', '#3f9cff', '#5a2fe0'
+    for i, (pts, r, bone) in enumerate(tongues):
+        for j in range(4 if i < 3 else 2):
+            turn = j * 1.7 + i
+            off = np.array([np.sin(turn) * .085, .03 * j, -abs(np.cos(turn)) * .06]) * (j > 0)
+            l = 1.06 - .16 * j
+            c.fire([(np.array(p) - pts[0]) * [1, l, 1] * (1 + .12 * (j % 2)) + pts[0] + off * (1 + k_ * .35) + [0, y, 0] for k_, p in enumerate(pts)], np.maximum(np.array(r) * (.95 - .14 * j), .003), blue, bone, 7, 9)
+    for e in (1, -1):
+        for j in range(2):
+            c.fire([(.20 * e, y - .10 + .10 * j, -.05), (.40 * e, y + .0 + .08 * j, -.09), (.50 * e, y + .16 + .10 * j, -.07), (.47 * e, y + .32 + .12 * j, -.04)], [.10, .085, .05, .003], blue, ('wingL', 'wingLb', 'wingLb') if e > 0 else ('wingR', 'wingRb', 'wingRb'), 7, 8)
     # The mask: white wood carved like a face, with the marks laid on by a brush; one ear is broken.
     def rim_at(a):
         low = smooth(.05, 1., -np.cos(a))
@@ -352,6 +364,9 @@ def foxfire():
     B, TB = grid(np.array([rows[-1], rows[-1] * [1.02, 1, 1] - [0, -.0, .035], rows[-1] * [.90, 1, 1] - [0, 0, .030]]), True)
     wood = lambda V: np.tile(IVORY, (len(V), 1)) * (.88 + .10 * noise(V * [3, 1, 1], 16) + .10 * smooth(.26, .40, V[:, 2]))[:, None]
     c.plain(A, facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), wood(A), 'head', rough=.30)
+    # Its hollow back, lit by the fire: whoever goes around it must not see through.
+    back = A * [.90, 1, 1] - [0, 0, .030]
+    c.plain(back, facing(back, TA, lambda m: m * 0 + [0, 0, -1.]), mix(np.tile(rgb('#1a2f8a'), (len(A), 1)), rgb('#6fb8ff'), smooth(.40, .28, A[:, 2])), 'head', rough=.8, glow=.35)
     c.plain(B, facing(B, TB, lambda m: (m - [0, y, .3]) * [1, 1, .2]), wood(B) * .82, 'head', rough=.4)
 
     def ink(pts, w, color, mirror=True, lift=.004, ends=(.12, .05), **k):

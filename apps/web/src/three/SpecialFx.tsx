@@ -6,7 +6,7 @@ import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { OwnMoveFx } from './OwnMoveFx';
 import { GO, HIT, moment, type Hit } from './specialTime';
-import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, useOwn, type Vec } from './fightShapes';
 import { GREAT, greatDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
@@ -127,7 +127,7 @@ const petal = once(() => {
   s.bezierCurveTo(-0.13, 0.13, -0.17, -0.06, 0, -0.17);
   return new THREE.ShapeGeometry(s, 5);
 });
-const flame = once(() => new THREE.LatheGeometry(new THREE.SplineCurve([[0, -0.3], [0.17, -0.22], [0.25, -0.05], [0.2, 0.14], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(13).map((v) => v.setX(Math.max(0, v.x))), 14));
+const flame = once(() => new THREE.LatheGeometry(new THREE.SplineCurve([[0, -0.3], [0.13, -0.2], [0.2, -0.02], [0.18, 0.16], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(13).map((v) => v.setX(Math.max(0, v.x))), 14));
 const paper = once(() => new THREE.PlaneGeometry(0.34, 0.68));
 const drop = once(() => new THREE.SphereGeometry(0.05, 8, 6));
 const bead = once(() => new THREE.SphereGeometry(0.5, 14, 10));
@@ -148,13 +148,17 @@ const fireMaterial = (color: string, light: string, dark: string) =>
     uniforms: { a: { value: 1 }, t: { value: 0 }, color: { value: new THREE.Color(color) }, light: { value: new THREE.Color(light) }, dark: { value: new THREE.Color(dark) } },
     vertexShader: `uniform float t; varying vec3 n, e; varying float h; varying vec2 q;
       void main(){ h=position.y; vec3 o=position; float own=instanceMatrix[3].x*3.+instanceMatrix[3].z*5.;
-        float up=max(0.,h+.1); o.x+=sin(h*9.-t*17.+own)*up*.2; o.z+=cos(h*7.-t*14.+own)*up*.2; o.y*=1.+up*.35;
+        float up=max(0.,h+.12); o.xz*=1.-.25*smoothstep(-.05,.3,h); o.x+=(sin(h*8.-t*17.+own)*.30+sin(h*15.-t*26.+own*2.)*.10)*up; o.z+=cos(h*7.-t*14.+own)*up*.28; o.y*=1.+up*.75;
         q=vec2(atan(position.x,position.z), own); vec4 p=modelViewMatrix*instanceMatrix*vec4(o,1.);
         n=normalize(normalMatrix*mat3(instanceMatrix)*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
     fragmentShader: `uniform float a, t; uniform vec3 color, light, dark; varying vec3 n, e; varying float h; varying vec2 q; ${NOISE}
       void main(){
         float face = abs(dot(normalize(n), normalize(e)));
-        float heart = pow(face,2.2)*(1.-smoothstep(-.05,.42,h)); vec3 c = mix(mix(dark,color,smoothstep(.0,.4,face)), light, heart); float lick = n2(vec2(q.x*1.6+q.y, h*6.-t*9.)); float k = smoothstep(0.,.35,face)*(1.-smoothstep(.0,.22,h*1.15-.12-lick*.62))*(1.-.3*smoothstep(.2,.64,h));
+        // Torn by the air from the edges and from the tip: never the outline of a drop.
+        float way = clamp((h+.3)/.96, 0., 1.), lick = n2(vec2(q.x*1.9+q.y, h*7.-t*9.))*.62 + n2(vec2(q.x*4.3-q.y, h*15.-t*16.))*.38;
+        float body = face*(1.05-.35*way) + (lick-.5)*(.75+.7*way) - way*way*.42;
+        float k = smoothstep(.10,.24,body), heart = smoothstep(.62,1.02,body);
+        vec3 c = mix(mix(dark, color, smoothstep(.08,.34,body)), light, heart); k *= mix(.72, 1., heart);
         gl_FragColor = vec4(c, a*k);
         #include <colorspace_fragment>
       }`,
@@ -196,7 +200,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
     ring2: paint(style.color, 0),
     crack: paint(kind === 'rift' ? '#ff5a2c' : style.color, 0, crackTexture()),
     flock: kind === 'ofuda' ? paint('#ffffff', 1, paperTexture()) : kind === 'fireflies' ? paint('#d9ff5e', 1, glowTexture()) : kind === 'foxfire' ? fireMaterial(style.color, style.light, style.dark) : kind === 'dragon' ? paint(style.light, 0.9) : paint(kind === 'petals' ? '#ffffff' : kind === 'will' ? '#2a0a33' : style.color),
-    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : kind === 'foxfire' ? emberPaint(style.light, 1) : paint(style.light, 1),
+    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : paint(style.light, 1),
   }));
   const count = calm ? Math.ceil(COUNT[kind] / 3) : COUNT[kind];
   const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? drop() : shard;
@@ -275,7 +279,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
         <mesh geometry={square} material={m.flash} position-y={1} renderOrder={13} raycast={() => null} />
       </group>
       <instancedMesh ref={flock} args={[shape, m.flock, count]} frustumCulled={false} visible={false} raycast={() => null} />
-      {(kind === 'foxfire' || kind === 'fireflies') && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
+      {kind === 'fireflies' && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
       {HEAVY.has(kind) && <Blast born={born} lands={lands} hit={hit} style={style} calm={calm} />}
       {kind === 'sun' && <Sun born={born} lands={lands} hit={hit} style={style} />}
       {kind === 'thunder' && <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}

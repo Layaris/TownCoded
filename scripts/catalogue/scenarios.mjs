@@ -130,8 +130,10 @@ async function play({ what, spot }) {
     const { restDoors } = await at('places'), { trialWorld } = await import('/src/pages/trialWorld.ts');
     const door = restDoors(trialWorld(0, '', 'sakura')).find((d) => (what === 'soak' ? d.id === 'onsen' : d.id.startsWith('bench')));
     const [one, two] = door.seats;
+    // As the button does: only who sits goes through what is solid there.
+    window.steers.forEach((s) => (s.sit = one));
     Object.assign(b, { x: one.x, z: one.z, yaw: one.yaw });
-    if (what === 'bench') window.steers.forEach((s) => Object.assign(s, { yaw: one.yaw + 0.35, distance: 5.5 }));
+    window.steers.forEach((s) => Object.assign(s, { yaw: one.yaw + 0.35, pitch: what === 'bench' ? s.pitch : 0.42, distance: 5.5, looked: Infinity }));
     near(two.x - one.x, two.z - one.z, two.yaw);
     T.setPose(me, one.pose);
     T.setPose(pal, two.pose);
@@ -187,7 +189,7 @@ export const SCENES = Object.fromEntries([
   one('pvp-mossa-urto-albero', { far: 2.4, spot: [-3, 0.7] }, [[0, move('strike', 1)], [0.13, hit('strike', [0, 0, 0], 25, 560)], [0.2, { k: 'slam', handle: 'trial-Hoshi', at: { x: -1.5, y: 1, z: 0.6 }, hard: 12 }]], 0.4),
   game('giochi-petali', 'toss', [-0.7, 8.4, 0.47]), game('giochi-bomba-in-mano', 'bomb', [0, 9.2]), game('bomba-esplosione', 'boom', [0, 9.2, 1.9], { after: 1250, cam: { ...CAM, pitch: 0.1, distance: 20 } }), game('pesca-drago', 'fish', [0, 9.2, -0.9], { after: 1500, cam: { ...CAM, distance: 5, pitch: 0.12 } }),
   game('compagnia-in-spalla', 'carry', [0, 9.2, -1.1]), game('compagnia-balla', 'dance', [0, 9.2, -1.1]), game('compagnia-seduti', 'sit', [0, 9.2, -1.1]), game('cielo-percorso-giorno', 'sky', undefined, { cam: { yaw: 0.6, pitch: 0.35, distance: 15 } }),
-  game('compagnia-onsen', 'soak', undefined, { cam: undefined }), game('compagnia-panchina', 'bench', undefined, { patch: "(w) => { w.island.fair = { island: 1, host: 'suzu', day: '2026-12-23', season: 1, theme: w.season.theme, endsAt: 0, nextHost: 0, nextVote: 0, votes: { peach: 1, lagoon: 0, iris: 0 }, palette: 'peach', points: 12 }; }" }), game('percorsi-partenza', 'course'), game('percorsi-costruire', 'build'),
+  game('compagnia-onsen', 'soak', undefined, { cam: undefined, wait: 22 }), game('compagnia-panchina', 'bench', undefined, { wait: 22, patch: "(w) => { w.island.fair = { island: 1, host: 'suzu', day: '2026-12-23', season: 1, theme: w.season.theme, endsAt: 0, nextHost: 0, nextVote: 0, votes: { peach: 1, lagoon: 0, iris: 0 }, palette: 'peach', points: 12 }; }" }), game('percorsi-partenza', 'course'), game('percorsi-costruire', 'build'),
   game('giochi-palle-di-neve', 'toss', [-0.7, 8.4, 0.47], { at: SNOW }), game('cielo-neve-impronte', 'prints', [2.4, 11.4], { at: SNOW, after: 50, cam: { yaw: 1.7, pitch: 0.55, distance: 7 } }),
   game('statua-campione', 'none', STAND, { cam: LOOK, patch: "(w) => { const a = w.agents[1]; w.island.statue = { month: '2026-12', lead: null, champion: { month: '2026-11', handle: a.handle, name: 'Hoshi', points: 90, look: a.look, outfit: a.outfit, head: a.head } }; }" }),
   game('statua-in-attesa', 'none', STAND, { cam: LOOK, patch: "(w) => { w.island.statue = { month: '2026-12', lead: null, champion: null }; }" }),

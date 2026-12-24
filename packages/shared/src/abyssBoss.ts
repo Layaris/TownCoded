@@ -1,6 +1,7 @@
-import { type AbyssBoss, type AbyssEvent } from './abyss.js';
+import { type AbyssBoss, type AbyssEvent, type NextLord } from './abyss.js';
 import { type AbyssRun, type Foe, type Script } from './abyssRun.js';
 import { rush } from './abyssFoes.js';
+import { LORD_MOVES } from './abyssLords.js';
 import { RULES } from './rules.js';
 
 /**
@@ -9,18 +10,18 @@ import { RULES } from './rules.js';
  */
 
 const A = RULES.abyss;
-type Move = (r: AbyssRun, f: Foe, i: number) => Script;
+export type Move = (r: AbyssRun, f: Foe, i: number) => Script;
 const w = (r: AbyssRun, ms: number) => ms / r.pace;
-const ahead = (f: Foe, far: number, off = 0) => ({ x: f.f.x + Math.sin(f.yaw + off) * far, z: f.f.z + Math.cos(f.yaw + off) * far });
+export const ahead = (f: Foe, far: number, off = 0) => ({ x: f.f.x + Math.sin(f.yaw + off) * far, z: f.f.z + Math.cos(f.yaw + off) * far });
 /** How wide the room still is. */
 export const roomR = (r: AbyssRun) => (r.gone.has(1) ? 6.4 : r.gone.has(20) ? 8.7 : 11);
 /** Keeps a point inside what is left of the room. */
-function inside(r: AbyssRun, x: number, z: number, less = 0.8) {
+export function inside(r: AbyssRun, x: number, z: number, less = 0.8) {
   const most = roomR(r) - less, far = Math.hypot(x, z);
   return far > most ? { x: (x / far) * most, z: (z / far) * most } : { x, z };
 }
 /** Walks near a player, for `most` at the longest. */
-function* near(r: AbyssRun, f: Foe, i: number, far: number, most: number, pace = 1): Script {
+export function* near(r: AbyssRun, f: Foe, i: number, far: number, most: number, pace = 1): Script {
   for (const end = r.now + w(r, most); r.now < end && r.heroes[i]!.state === 'up' && r.far(f, i) > far; ) {
     f.goal = { who: i, keep: far * 0.85, pace };
     yield 90;
@@ -458,7 +459,8 @@ const MOVES: Record<AbyssBoss, { of: Record<string, Move>; at: string[][]; rest:
 export const phaseOf = (f: Foe) => (f.f.hp <= f.max * A.boss.phases[1]! ? 2 : f.f.hp <= f.max * A.boss.phases[0]! ? 1 : 0);
 
 export function* bossBrain(r: AbyssRun, f: Foe): Script {
-  const me = MOVES[f.kind as AbyssBoss];
+  // Asked for now and not when the file is read: the two files need each other.
+  const me = f.kind in LORD_MOVES ? LORD_MOVES[f.kind as NextLord] : MOVES[f.kind as AbyssBoss];
   for (;;) {
     const phase = phaseOf(f);
     if (phase > (f.mind.phase ?? 0)) {

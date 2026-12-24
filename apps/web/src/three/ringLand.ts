@@ -130,8 +130,8 @@ const TREES: Record<RingTheme, string> = {
   sea: 'mix(vec3(.06, .19, .10), vec3(.30, .48, .16), k)',
 };
 
-/** The land of a ring painted with its theme: same mesh, another skin. `ring` counts from 0. */
-export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStandardMaterial {
+/** The land of a ring painted with its theme: same mesh, another skin. `ring` counts from 0. If it is not the `last` its rim ends uneven on the next one. */
+export function ringLandMaterial(theme: RingTheme, ring: number, last = true): THREE.MeshStandardMaterial {
   const at = RINGS[ring]!;
   const material = new THREE.MeshStandardMaterial({ roughness: theme === 'snow' ? 0.8 : 0.93, metalness: 0 });
   const vec = (x: number, y: number) => `vec2(${x.toFixed(3)}, ${y.toFixed(3)})`;
@@ -158,6 +158,7 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       float flatTop = smoothstep(.62, .93, vRingUp);
       vec3 land, cliff, shine = vec3(0.), glowCliff = vec3(0.);
       vec2 lean = vec2(0.);
+      ${last ? '' : `if (away > ${(at.outer - .95).toFixed(2)} + .85 * smoothstep(.25, .75, wide) + .22 * (fine - .5)) discard;`}
       ${LAND[theme]}
       vec3 snowfall = mix(vec3(.62, .73, .86), vec3(.88, .92, .96), wide);
       land = mix(land, snowfall, ringSnow * ${theme === 'volcano' ? '.16' : theme === 'snow' ? '.3' : '.72'} * (1. - way * .6));
@@ -176,7 +177,7 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
         normal = normalize(normal - (viewMatrix * vec4(ringLean.x, 0., ringLean.y, 0.)).xyz);`);
     townLight(shader, true);
   };
-  material.customProgramCacheKey = () => `ring-land:${theme}:${ring}`;
+  material.customProgramCacheKey = () => `ring-land:${theme}:${ring}:${last}`;
   return material;
 }
 
@@ -343,6 +344,7 @@ export function ringDrift(): THREE.ShaderMaterial {
           vAlpha = pow(.5 + .5 * sin(t * 1.9), 14.); size *= .5 + vAlpha * .6; c.y += size * .42; vAdd = 1.;
         }
         vec4 at = modelViewMatrix * vec4(c, 1.);
+        if (k < 2.5) vAlpha *= smoothstep(1.1, 3.4, -at.z);
         vec2 q = position.xy * (k > 5.5 ? vec2(size, high) : vec2(wide, 1.) * size);
         at.xy += mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * q;
         gl_Position = projectionMatrix * at;

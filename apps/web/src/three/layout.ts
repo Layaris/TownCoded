@@ -160,3 +160,6 @@ export function hash01(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return ((h >>> 0) % 10000) / 10000;
 }
+
+/** The small islet that floats beside the north shore: near enough to stand between a walker and the camera. */
+export const SHORE_ISLET = { x: 7, y: 2, z: -24, r: 3.4 };

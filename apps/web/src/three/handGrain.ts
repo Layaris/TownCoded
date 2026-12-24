@@ -32,9 +32,10 @@ export function handGrain(shader: THREE.WebGLProgramParametersWithUniforms, leaf
       near *= smoothstep(.40, .62, roughnessFactor) * (1. - metalnessFactor);
       ${leafy ? 'near *= 1. - leafHere;' : ''}
       if (near > .01) {
+        // White cloth, paper and plaster are grey too, but lighter than any stone.
         // Rock in the shade of a floating island is painted blue: cold colours may be fuller and still be stone.
         float cold = step(diffuseColor.g, diffuseColor.b) * step(diffuseColor.r, diffuseColor.g);
-        float stony = (1. - smoothstep(.30 + .28 * cold, .52 + .20 * cold, (most - least) / max(most, .001))) * smoothstep(.58, .68, roughnessFactor) * smoothstep(.015, .05, most) * (1. - smoothstep(.70, .88, most));
+        float stony = (1. - smoothstep(.30 + .28 * cold, .52 + .20 * cold, (most - least) / max(most, .001))) * smoothstep(.58, .68, roughnessFactor) * smoothstep(.015, .05, most) * (1. - smoothstep(.56, .72, most));
         vec3 side = vMadeUp * vMadeUp; side *= side; side /= max(.0001, side.x + side.y + side.z);
         #define MADE(map, k, ch) (textureGrad(map, vMade.zy * k, madeX.zy * k, madeY.zy * k).ch * side.x + textureGrad(map, vMade.xz * k + .37, madeX.xz * k, madeY.xz * k).ch * side.y + textureGrad(map, vMade.xy * k + .71, madeX.xy * k, madeY.xy * k).ch * side.z)
         float fine = MADE(townNoise, .55, b), soft = MADE(townNoise, .21, r);
