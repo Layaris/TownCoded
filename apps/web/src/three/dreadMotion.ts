@@ -1322,6 +1322,6 @@ const falling = (kind: FoeKind, pose: Pose): Pose => {
 };
 export const DREAD_POSES = Object.fromEntries(Object.entries({ jelly, drowned, shark, shell, heike, bones, weasel, cloth, tree, gasha, wheel, statue, thunder, rat, orochi, fugu, octopus, well, rider, drum, fujin }).map(([kind, pose]) => [kind, falling(kind as FoeKind, pose)])) as Partial<Record<FoeKind, Pose>>;
 /** Drawn this big. */
-export const DREAD_SCALE = { jelly: 1, drowned: 1.05, shark: 1.2, shell: 1.05, heike: 1.7, weasel: 0.95, cloth: 1.05, tree: 1.35, gasha: 2.5, wheel: 0.95, statue: 1.3, thunder: 1.15, rat: 1, orochi: 2.1, fugu: 0.9, octopus: 1.35, well: 1.05, rider: 1.3, drum: 1.1, fujin: 1.3 } as Partial<Record<FoeKind, number>>;
+export const DREAD_SCALE = { jelly: 1, drowned: 1.05, shark: 1.2, shell: 1.05, heike: 1.7, weasel: 0.95, cloth: 1.05, tree: 1.35, gasha: 2.5, wheel: 0.95, statue: 1.3, thunder: 1.15, rat: 1, orochi: 2.1, fugu: 0.9, octopus: 1.6, well: 1.05, rider: 1.5, drum: 1.1, fujin: 1.3 } as Partial<Record<FoeKind, number>>;
 /** Whose arms are not legs: they hang from the chest. */
 export const ARMS_ON_CHEST: readonly string[] = ['drowned', 'shark', 'shell', 'heike', 'bones', 'weasel', 'cloth', 'tree', 'gasha', 'statue', 'rat', 'well', 'drum', 'fujin'];

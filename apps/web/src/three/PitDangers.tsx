@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HEROES, type FoeKind, type ZoneLook, type ZoneShape } from '@towncoded/shared';
 import { heroSpot, onPit, type Danger, type Descent } from './abyss';
 import type { Sparks } from './pitLook';
-import { RISES, SCAR, boulderMaterial, boulderShape, groundOf, risingMaterial, risingMesh, skullMaterial, skullShape, spotsOf, type Spot } from './pitBlows';
+import { RISES, SCAR, boulderMaterial, boulderShape, groundOf, risingMaterial, risingMesh, skullMaterial, skullShape, spotsOf, sweepArm, sweepMaterial, type Spot } from './pitBlows';
 import { noiseTexture } from './townLight';
 import { abyssSound } from '../pitSfx';
 import { fightSound, isleSound, skySound } from '../sfx';
@@ -57,6 +57,9 @@ function OneDanger({ d, kind, sparks, calm }: { d: Danger; kind: FoeKind | undef
     material: groundOf(s, d.look, own ? '#ffd06a' : '#ff3a1c', INSIDE[d.look], (d.ends - d.lands) / 1000, d.id),
   }), [d, own, s]);
   const arm = useMemo(() => (s.s === 'sweep' || s.s === 'wave' ? armMaterial() : null), [s]);
+  // Who has an arm of its own sweeps with that; the others with one of light and water.
+  const limb = useMemo(() => (s.s === 'sweep' ? sweepArm(kind, s.r, s.wide, s.spin < 0 ? -1 : 1) : null), [s, kind]), dust = useRef(0);
+  useEffect(() => () => limb?.dispose(), [limb]);
   useEffect(() => () => {
     shape.dispose();
     material.dispose();
@@ -89,7 +92,17 @@ function OneDanger({ d, kind, sparks, calm }: { d: Danger; kind: FoeKind | undef
       (arm.uniforms.uTint!.value as THREE.Color).set(INSIDE[d.look]);
       if (s.s === 'sweep') {
         arm.uniforms.uA!.value = after < 0 ? 0.25 * u.uFill!.value : Math.min(1, (stay - after) * 3);
-        body.current.position.y = after < 0 ? -0.5 + 0.5 * u.uFill!.value : 0;
+        // The arm of a body comes up through the boards at the last, and goes back under.
+        if (limb) {
+          const out = Math.min(1, Math.max(0, after < 0 ? 1 + after / 0.32 : (stay - after) / 0.35));
+          body.current.visible = out > 0;
+          body.current.position.y = -1.7 * s.wide * (1 - out) ** 2;
+          if (after > 0 && out === 1 && now - dust.current > (calm ? 130 : 55)) {
+            dust.current = now;
+            const a = s.yaw + after * s.spin, k = s.r * (0.35 + Math.random() * 0.6);
+            sparks.throw(3, s.x + Math.sin(a) * k, 0.1, s.z + Math.cos(a) * k, { color: '#c9b19a', wide: 1.6, up: 1.5, size: 0.36, spread: 0.4, fall: 1, life: 0.6 });
+          }
+        } else body.current.position.y = after < 0 ? -0.5 + 0.5 * u.uFill!.value : 0;
       } else if (s.s === 'wave') {
         const r = s.r + s.speed * Math.max(0, after);
         arm.uniforms.uA!.value = after < 0 ? 0 : Math.max(0, Math.min(1, (s.max - r) * 0.6));
@@ -112,7 +125,8 @@ function OneDanger({ d, kind, sparks, calm }: { d: Danger; kind: FoeKind | undef
     <group position={[s.x, HEIGHT + (d.id % 7) * 0.002, s.z]}>
       <group ref={turning} rotation={[0, yaw, 0]}>
         <mesh geometry={shape} material={material} renderOrder={2} frustumCulled={false} />
-        {s.s === 'sweep' && arm && (
+        {limb && <mesh ref={body} geometry={limb} material={sweepMaterial()} visible={false} castShadow frustumCulled={false} />}
+        {s.s === 'sweep' && arm && !limb && (
           <mesh ref={body} material={arm} position={[0, 0, s.r / 2]} rotation={[Math.PI / 2, 0, 0]} renderOrder={5}><capsuleGeometry args={[s.wide * 0.36, s.r - s.wide * 0.6, 6, 14]} /></mesh>
         )}
         {rising && <primitive object={rising.mesh} dispose={null} />}

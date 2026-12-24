@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type ZoneLook, type ZoneShape } from '@towncoded/shared';
+import { type FoeKind, type ZoneLook, type ZoneShape } from '@towncoded/shared';
 import { crackTexture } from './SpecialFx';
 import { stoneMaterial } from './fightShapes';
 import { lump } from './isleShapes';
@@ -253,6 +253,95 @@ export const skullShape = once(() => {
   ])!;
 });
 export const skullMaterial = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, emissive: '#2b6f86', emissiveIntensity: 0.12 }));
+/**
+ * The arm that goes round along the boards, for who has a real one: the octopus throws one of its eight, the giant of bones
+ * sweeps with its own. It lies along +z, long `r`; `way` is where it goes (+1 towards +x), so it bends the other way.
+ */
+export function sweepArm(kind: FoeKind | undefined, r: number, wide: number, way: 1 | -1): THREE.BufferGeometry | null {
+  return kind === 'octopus' ? tentacle(r, wide, way) : kind === 'gasha' ? boneArm(r, wide, way) : null;
+}
+export const sweepMaterial = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }));
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function painted(g: THREE.BufferGeometry, at: (x: number, y: number, z: number, out: THREE.Color) => void): THREE.BufferGeometry {
+  const o = g.index ? g.toNonIndexed() : g, p = o.attributes.position!, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  o.deleteAttribute('uv');
+  for (let i = 0; i < p.count; i++) { at(p.getX(i), p.getY(i), p.getZ(i), c); c.toArray(col, i * 3); }
+  o.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return o;
+}
+
+function tentacle(r: number, wide: number, way: number): THREE.BufferGeometry {
+  const N = 90, M = 18, big = wide * 0.44;
+  // The middle line: a slow bend behind, then the tip rolled up.
+  const line: { x: number; z: number; a: number; w: number }[] = [];
+  let x = 0, z = 0;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, a = -way * (0.3 * Math.sin((t - 0.3) * 3.6) + 5.2 * step(0.84, 1.05, t));
+    line.push({ x, z, a, w: big * (0.96 * (1 - t) ** 0.72 + 0.1) });
+    x += (Math.sin(a) * r * 1.06) / N;
+    z += (Math.cos(a) * r * 1.06) / N;
+  }
+  const skin = new THREE.BufferGeometry(), pos: number[] = [], col: number[] = [], index: number[] = [], c = new THREE.Color();
+  const red = new THREE.Color('#d8362a'), wine = new THREE.Color('#7a1026'), gold = new THREE.Color('#ff9a4a'), rose = new THREE.Color('#ffc9b4');
+  line.forEach((l, i) => {
+    for (let j = 0; j <= M; j++) {
+      const b = (j / M) * Math.PI * 2, side = Math.cos(b), up = Math.sin(b);
+      // `side` 1 is the way it goes: there and below are the suckers.
+      pos.push(l.x + Math.cos(l.a) * side * way * l.w, l.w * 0.94 + up * l.w * 0.94, l.z - Math.sin(l.a) * side * way * l.w);
+      const m = Math.sin(i * 0.61 + j * 1.05) * Math.sin(i * 0.23 - j * 0.35 * 2 + 1.7) + 0.5 * Math.sin(i * 1.37 + Math.sin(j * 0.7) * 2.2);
+      c.copy(red).lerp(wine, step(0.1, 0.75, m) * 0.75).lerp(gold, step(-0.2, -0.8, m) * 0.5);
+      col.push(...c.lerp(rose, step(0.45, 0.85, side * 0.86 - up * 0.5)).multiplyScalar(0.72 + 0.28 * step(-1, 0.4, up)).toArray());
+      if (i < N && j < M) { const q = i * (M + 1) + j; index.push(...(way > 0 ? [q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2] : [q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1])); }
+    }
+  });
+  skin.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  skin.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  skin.setIndex(index);
+  skin.computeVertexNormals();
+  const parts = [skin.toNonIndexed()], cream = new THREE.Color('#fff1dc'), dark = new THREE.Color('#a83a50'), out = new THREE.Vector3(), front = new THREE.Vector3(0, 0, 1), turn = new THREE.Quaternion();
+  let from = 3;
+  while (from < N - 3) {
+    const l = line[Math.round(from)]!, size = l.w * 0.4;
+    for (const tilt of [0.36, -0.42]) {
+      out.set(Math.cos(l.a) * way * Math.cos(tilt), Math.sin(tilt), -Math.sin(l.a) * way * Math.cos(tilt));
+      turn.setFromUnitVectors(front, out);
+      const place = (g: THREE.BufferGeometry, tint: THREE.Color) => parts.push(painted(g.scale(size, size, size).applyQuaternion(turn).translate(l.x + out.x * l.w * 0.98, l.w * 0.94 + out.y * l.w * 0.94, l.z + out.z * l.w * 0.98), (_x, _y, _z, o) => o.copy(tint)));
+      place(new THREE.TorusGeometry(0.72, 0.28, 6, 12), cream);
+      place(new THREE.CircleGeometry(0.62, 10).translate(0, 0, 0.04), dark);
+    }
+    from += Math.max(1.4, (size * 2.15 * N) / (r * 1.06));
+  }
+  return mergeGeometries(parts)!;
+}
+
+function boneArm(r: number, wide: number, way: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], k = wide * 0.3, bone = new THREE.Color('#e9dfc6'), old = new THREE.Color('#8d7a5c'), up = new THREE.Vector3(0, 1, 0);
+  const tint = (x: number, y: number, z: number, o: THREE.Color) => o.copy(old).lerp(bone, step(-0.1, k * 1.7, y) * (0.82 + 0.18 * Math.sin(z * 5 + x * 9)));
+  // A bone from here to there: thin in the middle, a double head at each end.
+  const long = (a: THREE.Vector3, b: THREE.Vector3, w: number) => {
+    const d = b.clone().sub(a), n = d.length(), g = new THREE.CylinderGeometry(w, w, n, 12, 14), p = g.attributes.position!;
+    for (let i = 0; i < p.count; i++) { const e = Math.abs(p.getY(i)) / (n / 2), s = 0.62 + 0.5 * e ** 6 + 0.1 * e; p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); }
+    g.computeVertexNormals();
+    const turn = new THREE.Quaternion().setFromUnitVectors(up, d.normalize()), side = new THREE.Vector3(1, 0, 0).applyQuaternion(turn).multiplyScalar(w * 0.5);
+    parts.push(painted(g.applyQuaternion(turn).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), tint));
+    for (const [e, s] of [[a, 1], [a, -1], [b, 1], [b, -1]] as const) parts.push(painted(new THREE.SphereGeometry(w * 0.82, 12, 9).translate(e.x + side.x * s, e.y, e.z + side.z * s), tint));
+  };
+  const at = (x: number, y: number, z: number) => new THREE.Vector3(-way * x * r, y * k, z * r);
+  long(at(0, 2.2, 0.02), at(-0.02, 1.5, 0.4), k);
+  long(at(-0.035, 1.5, 0.43), at(0.02, 1.1, 0.75), k * 0.66);
+  long(at(0.005, 1.15, 0.43), at(0.06, 1.0, 0.745), k * 0.58);
+  for (let i = 0; i < 6; i++) parts.push(painted(new THREE.SphereGeometry(k * 0.42, 10, 8).translate(-way * r * (0.012 + 0.024 * (i % 3)), k * 0.85, r * (0.772 + 0.022 * Math.floor(i / 3))), tint));
+  for (let i = 0; i < 5; i++) {
+    const lean = (i - 1.6) * 0.17, thumb = i === 0;
+    let p = new THREE.Vector3(-way * r * (0.005 + i * 0.016), k * 0.75, r * 0.8);
+    for (let j = 0; j < (thumb ? 3 : 4); j++) {
+      const n = r * (thumb ? 0.045 : [0.075, 0.055, 0.042, 0.03][j]!), a = lean + (thumb ? -0.5 : 0) + j * 0.16, q = new THREE.Vector3(p.x - way * Math.sin(a) * n, Math.max(k * 0.18, p.y + (j === 0 ? 0.35 : -0.42) * k), p.z + Math.cos(a) * n);
+      long(p, q, k * (0.34 - j * 0.05));
+      p = q;
+    }
+  }
+  return mergeGeometries(parts)!;
+}
 function once<T>(make: () => T): () => T {
   let made: T | undefined;
   return () => (made ??= make());

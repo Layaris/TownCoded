@@ -23,7 +23,7 @@ export const modelOf = (kind: FoeKind) => creatureFor(BOSSES.has(kind) ? `yokai:
 export const preloadFoes = (kinds: readonly FoeKind[]) => kinds.forEach((k) => { const m = modelOf(k); if (m) useLoader.preload(GLTFLoader, m.url, enableMeshopt); });
 
 /** How high the bar hangs over it. */
-const TALL: Partial<Record<FoeKind, number>> = { lantern: 1.7, umbrella: 1.75, wisp: 1.3, armour: 2.1, crow: 1.2, spider: 0.95, double: 2, red: 3.6, blue: 3.6, jelly: 1.95, drowned: 2.05, shark: 2.45, shell: 1.95, bones: 1.95, weasel: 1.75, cloth: 1.8, tree: 3, wheel: 2.1, statue: 2.6, thunder: 1.95, rat: 1.7, fugu: 1.75, well: 2.3, drum: 2.1, octopus: 3.3, rider: 3.3, fujin: 4.1 };
+const TALL: Partial<Record<FoeKind, number>> = { lantern: 1.7, umbrella: 1.75, wisp: 1.3, armour: 2.1, crow: 1.2, spider: 0.95, double: 2, red: 3.6, blue: 3.6, jelly: 1.95, drowned: 2.05, shark: 2.45, shell: 1.95, bones: 1.95, weasel: 1.75, cloth: 1.8, tree: 3, wheel: 2.1, statue: 2.6, thunder: 1.95, rat: 1.7, fugu: 1.75, well: 2.3, drum: 2.1, octopus: 3.9, rider: 3.8, fujin: 4.1 };
 
 const barShape = new THREE.PlaneGeometry(1, 0.13);
 const barMaterial = () => new THREE.ShaderMaterial({
