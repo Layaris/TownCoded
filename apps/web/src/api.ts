@@ -41,12 +41,23 @@ function read<T>(path: string): Promise<T> {
   return on as Promise<T>;
 }
 
+/** Writes on their way: a double click is one press. Sent twice, it paid twice, or said “gone” over what had just worked. */
+const writing = new Map<string, Promise<unknown>>();
+
 export const api = {
   get: read,
-  post: <T>(path: string, body: unknown = {}) => {
+  post: <T>(path: string, body: unknown = {}): Promise<T> => {
+    const what = `${path} ${JSON.stringify(body)}`;
+    const on = writing.get(what);
+    if (on) return on as Promise<T>;
     posts++;
     asking.clear();
-    return request<T>('POST', path, body).finally(() => posts--);
+    const sent = request<T>('POST', path, body).finally(() => {
+      posts--;
+      writing.delete(what);
+    });
+    writing.set(what, sent);
+    return sent;
   },
 };
 

@@ -290,6 +290,7 @@ function Market() {
 }
 
 function CandleChart({ candles, reference }: { candles: Candle[]; reference: number }) {
+  const { t } = useLang();
   const W = 560;
   const H = 220;
   const pad = 28;
@@ -301,10 +302,10 @@ function CandleChart({ candles, reference }: { candles: Candle[]; reference: num
   const step = (W - pad * 2) / Math.max(candles.length, 1);
   const bw = Math.max(3, Math.min(18, step * 0.6));
   return (
-    <svg className="candles" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Price history">
+    <svg className="candles" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t.explorer.history}>
       <line x1={pad} x2={W - pad} y1={y(reference)} y2={y(reference)} stroke="#ffd166" strokeDasharray="4 4" opacity={0.6} />
       <text x={W - pad} y={y(reference) - 4} fill="#ffd166" fontSize="11" textAnchor="end">
-        shop {reference}
+        {t.explorer.shopPrice} {reference}
       </text>
       {candles.map((c, i) => {
         const x = pad + step * i + step / 2;

@@ -1,14 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS } from '@towncoded/shared';
+import { ITEMS, TRADES, WEARABLE_SLOTS } from '@towncoded/shared';
 import { Engine, GameError } from '../../src/engine/engine.js';
 import { nodeStorage } from '../node-storage.js';
 
 const DAY = 86_400_000;
 const MIN = 60_000;
+const TRADE_IDS = Object.keys(TRADES);
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
+
+/** What must never be true of the things of the town, whatever anybody does: each query finds the rows that are wrong. */
+const WRONG: Record<string, string> = {
+  'two things on one spot': `SELECT owner_id, spot FROM inventory WHERE spot IS NOT NULL GROUP BY owner_id, spot HAVING COUNT(*) > 1`,
+  'two things on one shelf': `SELECT owner_id, inside FROM inventory WHERE inside IS NOT NULL GROUP BY owner_id, inside HAVING COUNT(*) > 1`,
+  'outside and inside at once': `SELECT id FROM inventory WHERE spot IS NOT NULL AND inside IS NOT NULL`,
+  'marked for sale without a listing': `SELECT id FROM inventory WHERE listed = 1 AND id NOT IN (SELECT inventory_id FROM listings)`,
+  'for sale and not marked': `SELECT l.id FROM listings l LEFT JOIN inventory i ON i.id = l.inventory_id WHERE i.id IS NULL OR i.listed <> 1`,
+  'sold by who does not own it': `SELECT l.id FROM listings l JOIN inventory i ON i.id = l.inventory_id JOIN agents a ON a.id = l.seller_agent WHERE a.owner_id <> i.owner_id OR a.merged_into IS NOT NULL`,
+  'an offer on nothing': `SELECT id FROM offers WHERE listing_id NOT IN (SELECT id FROM listings)`,
+  'on a trip and somebody else’s': `SELECT e.inventory_id FROM expeditions e LEFT JOIN inventory i ON i.id = e.inventory_id WHERE i.id IS NULL OR i.owner_id <> e.owner_id OR i.listed = 1`,
+  'a thing of nobody': `SELECT id FROM inventory WHERE (owner_id IS NOT NULL AND owner_id NOT IN (SELECT id FROM owners)) OR (agent_id IS NOT NULL AND agent_id NOT IN (SELECT id FROM agents WHERE merged_into IS NULL))`,
+  'a clan that miscounts its members': `SELECT id FROM clans c WHERE members <> (SELECT COUNT(*) FROM agents WHERE clan_id = c.id)`,
+  'a clan led from outside': `SELECT id FROM clans c WHERE NOT EXISTS (SELECT 1 FROM agents a WHERE a.id = c.leader_agent AND a.clan_id = c.id)`,
+  'a helper from outside': `SELECT c.id FROM clans c JOIN agents a ON a.id IN (c.vice_agent, c.treasurer_agent) WHERE a.clan_id IS NOT c.id`,
+  'a member of no clan': `SELECT id FROM agents WHERE clan_id IS NOT NULL AND clan_id NOT IN (SELECT id FROM clans)`,
+  ...Object.fromEntries(WEARABLE_SLOTS.map((slot) => [`worn and not owned: ${slot}`, `SELECT id FROM agents a WHERE ${slot} IS NOT NULL AND merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM inventory i WHERE i.agent_id = a.id AND i.item = a.${slot})`])),
+  'two at work on one key and session': `SELECT 1 FROM work_sessions GROUP BY agent_id, session_hash HAVING COUNT(*) > 1`,
+};
+/** Moves that only pass things from hand to hand, or do not touch them: how many there are of each stays the same. */
+const PASSES = new Set(['list', 'mbuy', 'mcancel', 'offer', 'offerDecide', 'greet', 'swap', 'swapDecide', 'giftKi', 'giftItem', 'visit', 'expedition', 'homeVote', 'contribute', 'vote', 'clanJoin', 'clanLeave', 'clanDeposit', 'place', 'attack', 'wishlist', 'merge', 'trade', 'ban', 'me', 'snapshot', 'leaderboard', 'advance', 'clanKick', 'clanRole', 'clanShut', 'clanDecide', 'clanSwap', 'clanSwapDecide', 'storage', 'inside', 'layout', 'wear']);
 
 /**
  * Random moves among six spirits on everything that is not a shrine game (gioco-casuale covers those): work signals,
@@ -37,6 +59,7 @@ describe('random play beyond the games keeps the economy sound', () => {
       const inv = (owner: number) =>
         storage.sql.exec<{ id: number }>(`SELECT id FROM inventory WHERE owner_id = ? ORDER BY id`, owner).toArray().map((x) => Number(x.id));
       const ids = (q: string) => storage.sql.exec<{ id: number }>(q).toArray().map((x) => Number(x.id));
+      const things = () => JSON.stringify(storage.sql.exec(`SELECT item, COUNT(*) AS n FROM inventory GROUP BY item ORDER BY item`).toArray());
       const errors: string[] = [];
       const ok: Record<string, number> = {};
       const codes: Record<string, number> = {};
@@ -71,6 +94,22 @@ describe('random play beyond the games keeps the economy sound', () => {
         clanBuild: (a) => engine.clanBuild(a.agent(), pickOne(['dojo', 'onsen', 'pond'])),
         clanMerchant: (a) => engine.clanMerchantBuy(a.agent()),
         clanMine: (a) => engine.clanMine(a.agent()),
+        clanKick: (a, b) => engine.clanKick(a.agent(), b.handle),
+        clanRole: (a, b) => engine.clanRole(a.agent(), { handle: b.handle, role: pickOne(['vice', 'treasurer', 'none']) }),
+        clanShut: (a) => engine.clanSettings(a.agent(), { open: r() < 0.6 }),
+        clanDecide: (a, b) => engine.clanDecide(a.agent(), { handle: b.handle, accept: r() < 0.7 }),
+        clanSwap: (a, b) => engine.clanSwap(a.agent(), { to: b.handle, give: pickOne(TRADE_IDS), want: pickOne(TRADE_IDS), pieces: pickOne([1, 2]) }),
+        clanSwapDecide: (a) => engine.clanSwapDecide(a.agent(), { swap_id: pickOne(ids(`SELECT id FROM clan_swaps`).concat([0])), accept: r() < 0.8 }),
+        recycle: (a) => engine.recycle(a.agent(), pickOne(inv(a.owner).concat([0]))),
+        storage: (a) => engine.buyStorage(a.agent()),
+        inside: (a) => engine.placeInside(a.agent(), pickOne(inv(a.owner).concat([0])), r() < 0.2 ? null : Math.floor(r() * 6)),
+        layout: (a) => engine.studioAction(a.agent(), pickOne(['save', 'restore']), pickOne([1, 2]), null, null),
+        lantern: (a) => engine.commission(a.agent(), pickOne(['craft', 'dismantle', 'cancel']), null, storage.sql.exec(`SELECT id FROM inventory WHERE owner_id = ? AND item = 'paired_lantern'`, a.owner).toArray().length),
+        commission: (a, b) => engine.commission(a.agent(), pickOne(['offer', 'finish', 'open', 'join']), b.handle),
+        wear: (a) => {
+          const w = pickOne(ITEMS.filter((i) => i.slot !== 'decor' && i.slot !== 'pet' && i.slot !== 'home'));
+          return engine.wear(a.agent(), { slot: w.slot, item: r() < 0.15 ? null : w.id });
+        },
         attack: (a, b) => engine.attack(a.agent(), pickOne(['aimed', 'random']), b.handle),
         fish: (a) => engine.fish(a.agent()),
         cast: (a) => engine.fishCast(a.agent()),
@@ -114,12 +153,18 @@ describe('random play beyond the games keeps the economy sound', () => {
         const a = pickOne(sp);
         const b = pickOne(sp.filter((x) => x !== a));
         const name = pickOne(names);
+        const before = things();
         try {
           ops[name]!(a, b);
           ok[name] = (ok[name] ?? 0) + 1;
         } catch (err) {
           if (err instanceof GameError) codes[`${name}:${err.code}`] = (codes[`${name}:${err.code}`] ?? 0) + 1;
           if (!(err instanceof GameError)) errors.push(`${name} step ${step}: ${String((err as Error)?.stack ?? err).slice(0, 500)}`);
+        }
+        if (PASSES.has(name) && things() !== before) errors.push(`things made or lost by ${name} at step ${step}`);
+        for (const [what, q] of Object.entries(WRONG)) {
+          const rows = storage.sql.exec(q).toArray();
+          if (rows.length) errors.push(`${what}, after ${name} at step ${step}: ${JSON.stringify(rows.slice(0, 3))}`);
         }
         if (step % 25 === 0) {
           const s = engine.audit_supply();

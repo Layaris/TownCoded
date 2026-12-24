@@ -41,15 +41,13 @@ export function ConfirmHost() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [value, setValue] = useState('');
   useEffect(() => {
-    show = (p) => {
-      if (p.kind === 'number') setValue(p.value);
-      setPending(p);
+    const refuse = (p: Pending | null) => (p?.kind === 'number' ? p.resolve(null) : p?.resolve(false));
+    // A question asked over another one answers no to it: who waits for that answer must not wait for ever.
+    show = (next) => {
+      if (next.kind === 'number') setValue(next.value);
+      setPending((p) => (refuse(p), next));
     };
-    drop = () => setPending((p) => {
-      if (p?.kind === 'number') p.resolve(null);
-      else p?.resolve(false);
-      return null;
-    });
+    drop = () => setPending((p) => (refuse(p), null));
     return () => {
       show = drop = null;
     };

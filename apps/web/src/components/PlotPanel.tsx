@@ -77,6 +77,8 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
       onChange();
     } catch (e) {
       setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      // An offer or a swap that is gone goes from the list too.
+      if (e instanceof ApiError) void load();
     } finally {
       if (body.action === 'capsule') setDrawing(false);
     }

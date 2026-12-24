@@ -8747,6 +8747,7 @@ export class EngineGame extends EngineRings {
         spirits = this.run(`UPDATE agents SET revoked = 2, working_since = NULL WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL`, owner);
         this.run(`DELETE FROM work_sessions WHERE agent_id IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
         this.run(`DELETE FROM sessions WHERE owner_id = ?`, owner);
+        this.run(`DELETE FROM offers WHERE listing_id IN (SELECT id FROM listings WHERE seller_agent IN (SELECT id FROM agents WHERE owner_id = ?))`, owner);
         this.run(`DELETE FROM listings WHERE seller_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
         this.run(`UPDATE inventory SET listed = 0 WHERE owner_id = ?`, owner);
         this.run(`DELETE FROM offers WHERE buyer_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
