@@ -331,6 +331,24 @@ describe('The playground of an island', () => {
     expect(() => g.join(people[1]!, 1)).toThrow();
   });
 
+  it('when the only one who gathers closes the page, the island is soon free for another game', () => {
+    const { g, people, walk, pass } = ground();
+    walk(1, 0, 8);
+    g.start(people[0]!, 'tag');
+    g.away(1);
+    pass(5000);
+    // A page read again in time finds its game.
+    expect(g.waiting(people[1]!)).toHaveLength(1);
+    walk(1, 0, 8);
+    pass(RULES.isle.graceMs + 1000);
+    expect(g.waiting(people[1]!)).toHaveLength(1);
+    g.away(1);
+    pass(RULES.isle.graceMs + 1000);
+    expect(g.waiting(people[1]!)).toHaveLength(0);
+    walk(2, 1, 8);
+    expect(g.start(people[1]!, 'bomb').kind).toBe('bomb');
+  });
+
   it('something thrown flies to whoever is in front, hits if they stay, misses if they move', () => {
     const p = ground();
     p.walk(1, 0, 8);
