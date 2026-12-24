@@ -21,6 +21,10 @@ const FILES: Record<string, string> = {
   'yokai:nurikabe': 'yokai-nurikabe', 'yokai:jorogumo': 'yokai-jorogumo', 'yokai:umibozu': 'yokai-umibozu', 'isle:ghost': 'ghost',
   'foe:lantern': 'pit-lantern', 'foe:umbrella': 'pit-umbrella', 'foe:wisp': 'pit-wisp', 'foe:armour': 'pit-armour', 'foe:crow': 'pit-crow',
   'foe:spider': 'pit-spider', 'foe:oni_red': 'pit-oni-red', 'foe:oni_blue': 'pit-oni-blue',
+  // For dungeons still to come: no floor of today's pagoda calls them.
+  'foe:jelly': 'deep-jelly', 'foe:drowned': 'deep-drowned', 'foe:shark': 'deep-shark', 'foe:shell': 'deep-shell', 'foe:heike': 'deep-heike',
+  'foe:bones': 'bone-bones', 'foe:weasel': 'bone-weasel', 'foe:cloth': 'bone-cloth', 'foe:tree': 'bone-tree', 'foe:gasha': 'bone-gasha',
+  'foe:wheel': 'peak-wheel', 'foe:statue': 'peak-statue', 'foe:thunder': 'peak-thunder', 'foe:rat': 'peak-rat', 'foe:orochi': 'peak-orochi',
   'host:suzu': 'host-suzu', 'host:ren': 'host-ren', 'host:nami': 'host-nami', 'host:kumo': 'host-kumo', 'host:traveler': 'traveler',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };
