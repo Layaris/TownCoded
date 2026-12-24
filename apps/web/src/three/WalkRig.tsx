@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';

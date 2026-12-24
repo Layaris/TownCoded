@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { HEROES, RULES, heavy, type FightStyle } from '@towncoded/shared';
 import { acts, clock, energyOf, inPit, liveFights, onFight, onHill, runClock, seats, setCalm, useFights } from './fights';

@@ -26,3 +26,10 @@ it('every canvas of the game lets go when it closes', () => {
   const without = readdirSync(dir).filter((f) => f !== 'Release.tsx' && f.endsWith('.tsx') && /<Canvas\b/.test(readFileSync(new URL(f, dir), 'utf8')) && !readFileSync(new URL(f, dir), 'utf8').includes('<Release />'));
   expect(without).toEqual([]);
 });
+
+it('words in a scene are written by our Html, not by the one of drei', () => {
+  const src = new URL('../src/', import.meta.url);
+  const wrong = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && f !== 'three/Html.tsx' && /import \{[^}]*\bHtml\b[^}]*\} from '@react-three\/drei'/.test(readFileSync(new URL(f, src), 'utf8')));
+  expect(wrong).toEqual([]);
+});

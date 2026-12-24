@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, type PieceKind } from '@towncoded/shared';
 import { Crowd, Steps } from './SkyCourse';

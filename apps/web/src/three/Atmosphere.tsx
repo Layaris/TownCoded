@@ -1,7 +1,8 @@
 import { Ceremony } from './Celebrations';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, Stars } from '@react-three/drei';
+import { Stars } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { TOWN_TIMEZONE, YOKAI, type RaidView, type SeasonTheme, type Weather } from '@towncoded/shared';
 import { cloudParts, yokaiParts } from './models';

@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, type AbyssBoss, type AgentView, type FoeKind, type WorldSnapshot } from '@towncoded/shared';
 import { onPit, type Descent } from './abyss';
@@ -53,6 +53,8 @@ export function AbyssScene(props: AbyssSceneProps) {
       <PitRig p={p} handle={props.handle} steering={props.steering} still={props.still} />
       <Suspense fallback={null}>
         <Heroes p={p} world={world} me={props.handle} />
+      </Suspense>
+      <Suspense fallback={null}>
         <FightFx pit />
       </Suspense>
       <Ready onReady={props.onReady} />

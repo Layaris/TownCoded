@@ -11,7 +11,8 @@ import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, Sparkles } from '@react-three/drei';
+import { Sparkles } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import {
   COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView,
