@@ -209,9 +209,17 @@ export class AbyssHall {
       }
     }
     if (!p.who.length) return;
-    this.close(p);
     const now = this.doors.now(), week = this.doors.week(), owners = p.who.map((c) => c.ownerId);
-    const d: Descent = { id: p.id, week, hard: p.hard, owners, rows: this.doors.start(owners, p.hard), batch: [], dirty: true, fresh: true, placed: 0, last: new Map(), deepest: 0, run: null! };
+    let rows: Map<number, number>;
+    try {
+      rows = this.doors.start(owners, p.hard);
+    } catch (e) {
+      // Not written down, so nobody goes: left at the gate they would be tried again twenty times a second.
+      for (const o of owners) this.quit(o);
+      throw e;
+    }
+    this.close(p);
+    const d: Descent = { id: p.id, week, hard: p.hard, owners, rows, batch: [], dirty: true, fresh: true, placed: 0, last: new Map(), deepest: 0, run: null! };
     d.run = new AbyssRun(week, p.hard, p.who.map((c) => ({ ...c, cls: p.cls.get(c.ownerId) ?? 'samurai', pal: this.doors.pal(c.ownerId) })), now, {
       say: (e) => void d.batch.push(e),
       changed: () => (d.dirty = true),

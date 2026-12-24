@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type AbyssPrize, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
@@ -69,7 +69,7 @@ export class World extends DurableObject<Env> {
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
-    won: (w, l, left) => {
+    won: (w, l, left) => this.written('fight_won', undefined, () => {
       const before = [w, l].map((o) => this.engine.growthOf(o).xp);
       this.engine.fightWon(w, l, left);
       [w, l].forEach((o, i) => {
@@ -77,7 +77,7 @@ export class World extends DurableObject<Env> {
         const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before[i]! };
         this.send(`o:${o}`, JSON.stringify(news));
       });
-    },
+    }),
     stake: (from, to, ki) => {
       const pool = this.engine.stakeFight(from, to, ki);
       this.ctx.waitUntil(this.scheduleBroadcast());
@@ -90,20 +90,20 @@ export class World extends DurableObject<Env> {
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     settle: (id, pool, winner) => {
-      for (const { ownerId, ...k } of this.engine.settleFight(pool, winner)) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
+      for (const { ownerId, ...k } of this.written('fight_ki', [], () => this.engine.settleFight(pool, winner))) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     elsewhere: (o) => this.ground.playing(o) || this.abyss.inside(o) || this.arena.fighting(o),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
-    practiced: (o, level, won, free) => {
+    practiced: (o, level, won, free) => this.written('practiced', undefined, () => {
       const before = this.engine.growthOf(o).xp;
       const tokens = this.engine.practiceDone(o, level, won, free);
       const now = this.engine.growthOf(o);
       const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before, practice: { level, won, tokens, ...(free ? { free } : {}) } };
       this.send(`o:${o}`, JSON.stringify(news));
-    },
+    }),
   });
   private readonly ground: Playground = new Playground({
     now: () => Date.now(),
@@ -112,7 +112,7 @@ export class World extends DurableObject<Env> {
     here: (island) => this.contenders().filter((c) => c.island === island),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     fighting: (o) => this.fights.fighting(o) || this.abyss.inside(o),
-    done: (kind, players) => this.engine.isleDone(kind, players),
+    done: (kind, players) => this.written('isle_done', new Map(), () => this.engine.isleDone(kind, players)),
   });
   private readonly together = new Together({
     now: () => Date.now(),
@@ -129,9 +129,9 @@ export class World extends DurableObject<Env> {
     busy: (o) => this.fights.fighting(o) || this.ground.playing(o) || this.abyss.inside(o),
     rings: (i) => this.snapshot(i).data.island.rings ?? 0,
     has: (o, bait) => this.engine.baitsOf(o)[bait] > 0,
-    bite: (o, bait) => this.engine.bite(o, bait),
+    bite: (o, bait) => this.written('bite', null, () => this.engine.bite(o, bait)),
     land: (o, fish, size) => {
-      const news = this.engine.landLive(o, fish, size);
+      const news = this.written('land', null, () => this.engine.landLive(o, fish, size));
       this.ctx.waitUntil(this.scheduleBroadcast());
       return news;
     },
@@ -156,18 +156,18 @@ export class World extends DurableObject<Env> {
     },
     start: (owners, hard) => this.engine.abyssStart(owners, hard),
     end: (row, floor, won, ms) => {
-      const best = this.engine.abyssEnd(row, floor, won, ms);
+      const best = this.written('abyss_end', false, () => this.engine.abyssEnd(row, floor, won, ms));
       if (won) this.ctx.waitUntil(this.scheduleBroadcast());
       return best;
     },
     cleared: (owners, week, floor, hard) => {
-      const got = this.engine.abyssCleared(owners, week, floor, hard);
+      const got = this.written('abyss_floor', new Map<number, AbyssPrize>(), () => this.engine.abyssCleared(owners, week, floor, hard));
       this.ctx.waitUntil(this.scheduleBroadcast());
       return got;
     },
-    deeper: (owners, week, floor, ms) => this.engine.abyssDeeper(owners, week, floor, ms),
+    deeper: (owners, week, floor, ms) => this.written('abyss_deeper', new Map<number, AbyssPrize>(), () => this.engine.abyssDeeper(owners, week, floor, ms)),
     back: (owners, floor) => {
-      this.engine.abyssBack(owners, floor);
+      this.written('abyss_back', undefined, () => this.engine.abyssBack(owners, floor));
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     pal: (o) => this.engine.abyssPal(o),
@@ -255,6 +255,19 @@ export class World extends DurableObject<Env> {
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
+  }
+
+  /**
+   * What a game writes when something happens in it. If the database says no, the game goes on with `otherwise`: thrown inside a tick, a floor
+   * just won would be won again twenty times a second, for ever, and nobody would go down.
+   */
+  private written<T>(name: string, otherwise: T, work: () => T): T {
+    try {
+      return work();
+    } catch (e) {
+      this.tickFault(name, e);
+      return otherwise;
+    }
   }
 
   private readonly faults = new Map<string, number>();

@@ -446,6 +446,21 @@ describe('the gate', () => {
     };
     return { ...c, hall, say, last, run, island, away };
   }
+  it('a descent that cannot be written down leaves nobody waiting at the gate', () => {
+    const c = gate(), a = c.player('Aki'), b = c.player('Ben');
+    c.say(a, 'open');
+    c.say(b, 'join', c.last(a, 'abyss').v.id);
+    c.engine.abyssStart = () => { throw new Error('the allowance of the day is over'); };
+    expect(() => c.say(a, 'go')).toThrow('allowance');
+    expect([c.hall.busy, c.hall.waiting(a.o), c.hall.waiting(b.o), c.hall.inside(a.o)]).toEqual([false, false, false, false]);
+    expect(c.last(b, 'abyss_off')).toBeTruthy();
+    // When time is up they go by themselves: the clock must not stop there either.
+    c.say(a, 'open');
+    c.say(b, 'join', c.last(a, 'abyss').v.id);
+    expect(() => c.run(R.gatherMs + 100)).toThrow('allowance');
+    c.hall.tick();
+    expect(c.hall.busy).toBe(false);
+  });
   it('gathers friends, goes when the first says so, and tells everybody the same floor', () => {
     const c = gate(), a = c.player('Aki'), b = c.player('Ben');
     c.say(a, 'open');
