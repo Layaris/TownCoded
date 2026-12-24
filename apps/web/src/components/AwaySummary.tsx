@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { duration, fmt, useLang } from '../i18n';
@@ -47,7 +48,7 @@ export function AwaySummary({ handle }: { handle: string }) {
   return (
     <div className="panel card stack away-summary" style={{ marginBottom: 16, gap: 6 }} role="status">
       <b>👋 {a.title}</b>
-      <span className="dim" style={{ fontSize: 13 }}>{a.since(duration(Date.now() - data.since, lang))}</span>
+      <span className="dim" style={{ fontSize: 13 }}>{a.since(duration(townNow() - data.since, lang))}</span>
       {lines.length ? (
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           {lines.map((l) => (

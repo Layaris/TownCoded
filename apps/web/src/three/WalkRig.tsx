@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, isMountKind, strollGear, type WorldSnapshot } from '@towncoded/shared';
-import { islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
+import { ISLAND_R, SHORE_ISLET, islandReach, isletLocal, plotPlacement, plotToWorld } from './layout';
 import { ladder, play, skySound } from '../sfx';
 import { useReducedMotion } from './useReducedMotion';
 import {
@@ -74,6 +74,8 @@ function openSide(screens: Solid[], b: { x: number; z: number }, at: { x: number
   return by;
 }
 
+const seaIslet = (out: number): Solid => ({ x: SHORE_ISLET.x * out, z: SHORE_ISLET.z * out, r: SHORE_ISLET.r, h: SHORE_ISLET.y + 2.2 });
+
 export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const { handle, steering } = walk;
@@ -81,8 +83,8 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const solids = useMemo(() => solidsOf(world), [world]);
   /** Decorations, benches, lamp posts: solid for the walks only. */
   const things = useMemo(() => thingsOf(world), [world]);
-  // The islets float over the grass: no wall to walk into, but they hide who fishes behind them.
-  const screens = useMemo(() => [...solids, ...world.plots.flatMap((plot): Solid[] => {
+  // The islets float over the grass and off the shore: no wall to walk into, but the camera must not end inside their rock.
+  const screens = useMemo(() => [...solids, seaIslet(islandReach(world.island.rings ?? 0) / ISLAND_R), ...world.plots.flatMap((plot): Solid[] => {
     if (!plot.islet) return [];
     const [x, z] = isletLocal(plot.slot);
     const at = plotToWorld(plot.slot, x, z);
@@ -390,7 +392,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     if (foeAt && b.y > -0.3 && !(b.hurt && b.hurt > 0) && !b.slide && act && act.m !== 'win') b.yaw = turn(b.yaw, Math.atan2(foeAt.x - b.x, foeAt.z - b.z), Math.min(1, dt * 22));
 
     if (foeAt) {
-      frameTwo(camera, solids, b, foeAt, s, dt, calm, duel!.f.phase);
+      frameTwo(camera, screens, b, foeAt, s, dt, calm, duel!.f.phase);
       return;
     }
     // The view turns slowly behind a spirit that walks sideways, unless the human is looking around.
@@ -425,7 +427,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
     sideways.current.lift += (lift - sideways.current.lift) * (calm ? 1 : 1 - Math.exp(-dt * 4));
     if (seen) aim.set(THREE.MathUtils.lerp(aim.x, spot.current.x, seen * 0.42), aim.y + sideways.current.lift * seen, THREE.MathUtils.lerp(aim.z, spot.current.z, seen * 0.42));
     eye.set(aim.x + Math.sin(s.yaw) * flat, aim.y + Math.sin(pitch) * distance, aim.z + Math.cos(s.yaw) * flat);
-    const clear = clearView(solids, aim, eye);
+    const clear = clearView(screens, aim, eye);
     // In at once, so a wall never slips in between; out again gently.
     const open = Math.min(clear, clearCrown(aim, eye));
     free.current = calm || open < free.current ? open : free.current + (open - free.current) * (1 - Math.exp(-dt * 4.5));
@@ -690,7 +692,7 @@ const ringGeometry = new THREE.TorusGeometry(0.95, 0.075, 8, 40);
 const beamGeometry = new THREE.CylinderGeometry(0.3, 0.55, 14, 12, 1, true).translate(0, 7, 0);
 const lampGeometry = new THREE.SphereGeometry(0.2, 12, 10);
 const glow = (color: string, opacity: number) =>
-  new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 /** The next gate shines, the one after shows the way. Pale lamps replay the best runs of the day. */
 function Gates({ run }: { run: Run }) {

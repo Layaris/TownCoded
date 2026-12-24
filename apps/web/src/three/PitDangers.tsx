@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HEROES, type ZoneLook, type ZoneShape } from '@towncoded/shared';
+import { HEROES, type FoeKind, type ZoneLook, type ZoneShape } from '@towncoded/shared';
 import { heroSpot, onPit, type Danger, type Descent } from './abyss';
-import { lump } from './isleShapes';
 import type { Sparks } from './pitLook';
+import { RISES, SCAR, boulderMaterial, boulderShape, groundOf, risingMaterial, risingMesh, skullMaterial, skullShape, spotsOf, sweepArm, sweepMaterial, type Spot } from './pitBlows';
 import { noiseTexture } from './townLight';
 import { abyssSound } from '../pitSfx';
 import { fightSound, isleSound, skySound } from '../sfx';
@@ -18,54 +18,6 @@ import { aside, hearing } from './walkers';
 const INSIDE: Record<ZoneLook, string> = { fire: '#ff7a1e', slam: '#ff4a2a', slash: '#ff6a5a', water: '#3fb4ff', web: '#f0e6ff', wind: '#bff0e6', stone: '#d9a066', thunder: '#ffe45a', claw: '#ff5a7a', curse: '#b05cff' };
 const HEIGHT = 0.035;
 
-const VERTEX = 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-const FRAGMENT = /* glsl */ `
-  uniform vec3 uEdge, uTint; uniform vec4 uSize; uniform float uKind, uFill, uAfter, uStay, uTime, uLook; uniform sampler2D uNoise; varying vec2 vAt;
-  // How far inside the border, in tiles; and how far along it fills (0 to 1).
-  vec2 field(vec2 p) {
-    float far = length(p);
-    if (uKind < .5) return vec2(uSize.x - far, far / uSize.x);
-    if (uKind < 1.5) {
-      float a = abs(atan(p.x, p.y)), side = far * sin(clamp(uSize.y - a, -1.57, 1.57));
-      return vec2(min(uSize.x - far, side), far / uSize.x);
-    }
-    if (uKind < 2.5) return vec2(min(min(p.y, uSize.x - p.y), uSize.y * .5 - abs(p.x)), p.y / uSize.x);
-    float r = uSize.x + uSize.y * uAfter;
-    return vec2(uAfter > 0. ? .42 - abs(far - r) : uSize.x + .6 - far, far / (uSize.x + .6));
-  }
-  void main() {
-    vec2 f = field(vAt); float w = fwidth(f.x) + .004;
-    float in1 = smoothstep(-w, w, f.x); if (in1 < .01) discard;
-    float line = smoothstep(.085 + w, .085 - w, f.x), glow = exp(-f.x * 4.5);
-    float n = texture2D(uNoise, vAt * .13 + uTime * .05).g, m = texture2D(uNoise, vAt * .22 - vec2(0., uTime * .11)).r;
-    vec3 c = uEdge; float a = 0.;
-    if (uAfter <= 0.) {
-      float full = smoothstep(uFill + .015, uFill - .015, f.y), front = smoothstep(.07, .0, abs(f.y - uFill)) * step(uFill, .995);
-      a = .16 + .30 * full * (.75 + .5 * n) + .75 * front + .30 * glow * (.7 + .3 * sin(uTime * 13.));
-      c = mix(uEdge, uTint, .55 * full * n) + .5 * front;
-      // The last moment is white: now.
-      float now = smoothstep(.86, 1., uFill); c = mix(c, vec3(1., .93, .8), now * .55); a += now * .22;
-      a = max(a, line);
-    } else {
-      float gone = uStay > 0. ? smoothstep(1., .82, uAfter / uStay) : 1. - smoothstep(0., .34, uAfter);
-      float flash = exp(-uAfter * 9.);
-      c = uTint; a = gone * (.22 + .5 * smoothstep(.35, .7, n * .6 + m * .5)) + flash * .7;
-      if (uLook < .5) { c = mix(vec3(.75, .10, .02), vec3(1., .78, .25), smoothstep(.4, .75, n * .55 + m * .55)); a = gone * (.45 + .4 * n); }
-      else if (uLook < 1.5) {
-        // A web: rays and rings, not quite even.
-        float ang = atan(vAt.x, vAt.y) / 6.2831853 * 11., far = length(vAt), ray = smoothstep(.10, .02, abs(fract(ang) - .5) * far * .57), rings = smoothstep(.10, .02, abs(fract(far * 2.1 + .16 * cos((fract(ang) - .5) * 6.28)) - .5) * .48);
-        c = vec3(.93, .9, 1.); a = gone * (max(ray, rings) * .85 + .12);
-      } else if (uLook < 2.5) { float rip = .5 + .5 * sin(length(vAt) * 9. - uTime * 11.); a = gone * (.25 + .35 * rip + .3 * n); c = mix(uTint, vec3(.9, .98, 1.), rip * .5); }
-      if (uKind > 2.5) { a = gone * smoothstep(0., .3, f.x); c = mix(uTint, vec3(1.), smoothstep(.18, .4, f.x)); }
-      a = max(a, line * gone * .8);
-      c = mix(c, vec3(1.), flash * .6);
-    }
-    gl_FragColor = vec4(c, clamp(a, 0., .94) * in1);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`;
-const LOOK_ID: Partial<Record<ZoneLook, number>> = { fire: 0, web: 1, water: 2 };
-
 function sheet(s: ZoneShape): THREE.BufferGeometry {
   const reach = s.s === 'wave' ? s.max + 0.6 : s.s === 'line' ? s.long : s.r;
   const wide = s.s === 'line' ? s.wide / 2 + 0.1 : reach + 0.1;
@@ -76,45 +28,15 @@ function sheet(s: ZoneShape): THREE.BufferGeometry {
   return g;
 }
 
-const boulder = () => (rock ??= lump(1, 'pit-rock', 0.3, 2));
-let rock: THREE.BufferGeometry | undefined;
-const stoneMaterial = new THREE.MeshStandardMaterial({ color: '#8c7a6e', roughness: 0.95, flatShading: true });
 const armMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTint: { value: new THREE.Color() }, uTime: { value: 0 }, uA: { value: 0 }, uNoise: { value: noiseTexture() } },
   vertexShader: 'varying vec2 vUvw; varying vec3 vN; varying vec3 vV; void main() { vUvw = uv; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -m.xyz; gl_Position = projectionMatrix * m; }',
   fragmentShader: 'uniform vec3 uTint; uniform float uTime, uA; uniform sampler2D uNoise; varying vec2 vUvw; varying vec3 vN; varying vec3 vV; void main() { float n = texture2D(uNoise, vec2(vUvw.x * .7 + uTime * .3, vUvw.y * 1.4 - uTime * .9)).g; float e = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(mix(uTint, vec3(1.), smoothstep(.5, .8, n) * .8 + e * .3), uA * (.35 + .5 * n + .5 * e)); }',
 });
-const FLAME_VERTEX = 'varying vec2 vUvw; varying float vSeed; attribute float seed; uniform float uTime; void main() { vUvw = uv; vSeed = seed; vec4 o = instanceMatrix * vec4(0., 0., 0., 1.); vec4 m = modelViewMatrix * o; float k = length(instanceMatrix[0].xyz); m.xy += vec2(position.x, position.y) * k; gl_Position = projectionMatrix * m; }';
-export const flameMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uA: { value: 1 }, uNoise: { value: noiseTexture() }, uCold: { value: 0 } }, vertexShader: FLAME_VERTEX,
-  fragmentShader: 'uniform float uTime, uA, uCold; uniform sampler2D uNoise; varying vec2 vUvw; varying float vSeed; void main() { vec2 p = vec2((vUvw.x - .5) * 2., vUvw.y); float n = texture2D(uNoise, vec2(p.x * .22 + vSeed, p.y * .3 - uTime * .75)).g - .5; p.x += n * 1.1 * p.y; float w = .62 * sqrt(max(0., p.y * 1.5 + .03)) * (1. - p.y); float d = abs(p.x) / max(w, .02); float a = smoothstep(1., .35, d) * smoothstep(0., .06, p.y); vec3 c = mix(vec3(1., .22, .03), vec3(1., .72, .2), smoothstep(.9, .3, d + p.y * .6)); c = mix(c, vec3(1., .96, .75), smoothstep(.45, .1, d + p.y * .5)); if (uCold > .5) c = c.bgr * vec3(.8, .75, 1.1); gl_FragColor = vec4(c * a * uA * 1.5, a * uA); }',
-});
-const flameShape = () => {
-  const g = new THREE.PlaneGeometry(1, 1.5).translate(0, 0.72, 0) as THREE.BufferGeometry;
-  return g;
-};
-/** Flames standing at these places. */
-export function Flames({ at, size = 0.8, power, cold = false }: { at: readonly (readonly [number, number, number?])[]; size?: number; power: () => number; cold?: boolean }) {
-  const { mesh, material } = useMemo(() => {
-    const g = flameShape(), material = flameMaterial();
-    material.uniforms.uCold!.value = cold ? 1 : 0;
-    g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from(at, (_, i) => (i * 0.37) % 1), 1));
-    const mesh = new THREE.InstancedMesh(g, material, at.length), o = new THREE.Object3D();
-    at.forEach(([x, z, y = 0], i) => {
-      o.position.set(x, y, z);
-      o.scale.setScalar(size * (0.75 + ((i * 7) % 5) * 0.12));
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-    });
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 4;
-    return { mesh, material };
-  }, [at, size, cold]);
-  useEffect(() => () => {
-    mesh.geometry.dispose();
-    material.dispose();
-    mesh.dispose();
-  }, [mesh, material]);
+/** Flames standing at these places, always burning. */
+export function Flames({ at, size = 0.8, power, cold = false }: { at: readonly Spot[]; size?: number; power: () => number; cold?: boolean }) {
+  const mesh = useMemo(() => risingMesh(at, size, risingMaterial(cold ? 'cold' : 'fire')), [at, size, cold]), material = mesh.material as THREE.ShaderMaterial;
+  useEffect(() => () => freed(mesh), [mesh]);
   useFrame(({ clock }) => {
     material.uniforms.uTime!.value = clock.elapsedTime;
     material.uniforms.uA!.value = power();
@@ -122,29 +44,22 @@ export function Flames({ at, size = 0.8, power, cold = false }: { at: readonly (
   });
   return <primitive object={mesh} dispose={null} />;
 }
-/** Where the flames of a fire stand. */
-function hearths(s: ZoneShape): [number, number][] {
-  const out: [number, number][] = [];
-  if (s.s === 'disc') for (let i = 0, n = s.r < 1 ? 3 : 9; i < n; i++) { const a = i * 2.4, d = s.r * 0.82 * Math.sqrt((i + 0.4) / n); out.push([Math.sin(a) * d, Math.cos(a) * d]); }
-  else if (s.s === 'cone') for (let i = 0; i < 12; i++) { const d = s.r * Math.sqrt((i + 0.8) / 12.5), a = (((i * 0.618) % 1) * 2 - 1) * s.half * 0.85; out.push([Math.sin(a) * d, Math.cos(a) * d]); }
-  else if (s.s === 'line') for (let i = 0, n = Math.ceil(s.long * 1.6); i < n; i++) out.push([(((i * 0.618) % 1) - 0.5) * s.wide * 0.8, ((i + 0.5) / n) * s.long]);
-  return out;
+function freed(mesh: THREE.InstancedMesh) {
+  mesh.geometry.dispose();
+  (mesh.material as THREE.Material).dispose();
+  mesh.dispose();
 }
 
-function OneDanger({ d, sparks, calm }: { d: Danger; sparks: Sparks; calm: boolean }) {
+function OneDanger({ d, kind, sparks, calm }: { d: Danger; kind: FoeKind | undefined; sparks: Sparks; calm: boolean }) {
   const own = d.by < HEROES, s = d.shape;
   const { shape, material } = useMemo(() => ({
     shape: sheet(s),
-    material: new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, vertexShader: VERTEX, fragmentShader: FRAGMENT,
-      uniforms: {
-        uEdge: { value: new THREE.Color(own ? '#ffd06a' : '#ff3a1c') }, uTint: { value: new THREE.Color(INSIDE[d.look]) }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uFill: { value: 0 }, uAfter: { value: 0 }, uLook: { value: LOOK_ID[d.look] ?? 9 },
-        uStay: { value: (d.ends - d.lands) / 1000 }, uKind: { value: { disc: 0, cone: 1, line: 2, wave: 3, sweep: 2 }[s.s] },
-        uSize: { value: s.s === 'disc' ? new THREE.Vector4(s.r) : s.s === 'cone' ? new THREE.Vector4(s.r, s.half) : s.s === 'line' ? new THREE.Vector4(s.long, s.wide) : s.s === 'wave' ? new THREE.Vector4(s.r, s.speed) : new THREE.Vector4(s.r, s.wide) },
-      },
-    }),
+    material: groundOf(s, d.look, own ? '#ffd06a' : '#ff3a1c', INSIDE[d.look], (d.ends - d.lands) / 1000, d.id),
   }), [d, own, s]);
   const arm = useMemo(() => (s.s === 'sweep' || s.s === 'wave' ? armMaterial() : null), [s]);
+  // Who has an arm of its own sweeps with that; the others with one of light and water.
+  const limb = useMemo(() => (s.s === 'sweep' ? sweepArm(kind, s.r, s.wide, s.spin < 0 ? -1 : 1) : null), [s, kind]), dust = useRef(0);
+  useEffect(() => () => limb?.dispose(), [limb]);
   useEffect(() => () => {
     shape.dispose();
     material.dispose();
@@ -152,22 +67,42 @@ function OneDanger({ d, sparks, calm }: { d: Danger; sparks: Sparks; calm: boole
   }, [shape, material, arm]);
   const turning = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null), falling = useRef<THREE.Mesh>(null);
   const landed = useRef(false);
-  const fires = useMemo(() => (d.look === 'fire' && d.ends - d.lands > 300 ? hearths(s) : null), [d, s]);
-  const burning = useRef(0);
-  const drops = d.look === 'stone' && s.s === 'disc' && d.lands - d.born > 500;
+  // What stands up from the boards: flames, spray, lightning, dust.
+  const rising = useMemo(() => {
+    const r = RISES[d.look], at = r && s.s !== 'wave' && s.s !== 'sweep' ? spotsOf(s) : [];
+    return r && at.length ? { mesh: risingMesh(calm ? at.filter((_, i) => i % 2 === 0) : at, r[1] * (own ? 0.7 : 0.95) * (s.s === 'disc' ? Math.min(1.5, 0.62 + s.r * 0.24) : s.s === 'cone' ? Math.min(1.7, 0.72 + s.r * 0.08) : 'wide' in s ? 0.7 + s.wide * 0.18 : 1), risingMaterial(r[0], r[2])), seconds: r[3], fire: d.look === 'fire' } : null;
+  }, [d, s, own, calm]);
+  useEffect(() => () => void (rising && freed(rising.mesh)), [rising]);
+  const drops = d.look === 'stone' && s.s === 'disc' && d.lands - d.born > 500 && kind !== 'statue', skull = kind === 'gasha';
   useFrame(({ clock }) => {
     const now = performance.now(), u = material.uniforms, after = (now - d.lands) / 1000, stay = (d.ends - d.lands) / 1000;
     u.uTime!.value = clock.elapsedTime;
     u.uFill!.value = Math.min(1, (now - d.born) / Math.max(1, d.lands - d.born));
     u.uAfter!.value = Math.max(0, after);
-    burning.current = after < 0 ? 0 : Math.min(1, after * 6) * Math.max(0, Math.min(1, (stay - after) * 3));
+    if (rising) {
+      const v = (rising.mesh.material as THREE.ShaderMaterial).uniforms, last = Math.max(stay, rising.seconds || 0.35);
+      rising.mesh.visible = after >= 0 && after < last + 0.3;
+      v.uTime!.value = clock.elapsedTime + d.id * 0.31;
+      v.uAge!.value = after;
+      v.uA!.value = Math.min(1, after * 12) * Math.max(0, Math.min(1, (last + 0.3 - after) * 3.3)) * (own ? 0.6 : 1);
+    }
     if (turning.current && s.s === 'sweep') turning.current.rotation.y = s.yaw + Math.max(0, after) * s.spin;
     if (arm && body.current) {
       arm.uniforms.uTime!.value = clock.elapsedTime;
       (arm.uniforms.uTint!.value as THREE.Color).set(INSIDE[d.look]);
       if (s.s === 'sweep') {
         arm.uniforms.uA!.value = after < 0 ? 0.25 * u.uFill!.value : Math.min(1, (stay - after) * 3);
-        body.current.position.y = after < 0 ? -0.5 + 0.5 * u.uFill!.value : 0;
+        // The arm of a body comes up through the boards at the last, and goes back under.
+        if (limb) {
+          const out = Math.min(1, Math.max(0, after < 0 ? 1 + after / 0.32 : (stay - after) / 0.35));
+          body.current.visible = out > 0;
+          body.current.position.y = -1.7 * s.wide * (1 - out) ** 2;
+          if (after > 0 && out === 1 && now - dust.current > (calm ? 130 : 55)) {
+            dust.current = now;
+            const a = s.yaw + after * s.spin, k = s.r * (0.35 + Math.random() * 0.6);
+            sparks.throw(3, s.x + Math.sin(a) * k, 0.1, s.z + Math.cos(a) * k, { color: '#c9b19a', wide: 1.6, up: 1.5, size: 0.36, spread: 0.4, fall: 1, life: 0.6 });
+          }
+        } else body.current.position.y = after < 0 ? -0.5 + 0.5 * u.uFill!.value : 0;
       } else if (s.s === 'wave') {
         const r = s.r + s.speed * Math.max(0, after);
         arm.uniforms.uA!.value = after < 0 ? 0 : Math.max(0, Math.min(1, (s.max - r) * 0.6));
@@ -190,13 +125,14 @@ function OneDanger({ d, sparks, calm }: { d: Danger; sparks: Sparks; calm: boole
     <group position={[s.x, HEIGHT + (d.id % 7) * 0.002, s.z]}>
       <group ref={turning} rotation={[0, yaw, 0]}>
         <mesh geometry={shape} material={material} renderOrder={2} frustumCulled={false} />
-        {s.s === 'sweep' && arm && (
+        {limb && <mesh ref={body} geometry={limb} material={sweepMaterial()} visible={false} castShadow frustumCulled={false} />}
+        {s.s === 'sweep' && arm && !limb && (
           <mesh ref={body} material={arm} position={[0, 0, s.r / 2]} rotation={[Math.PI / 2, 0, 0]} renderOrder={5}><capsuleGeometry args={[s.wide * 0.36, s.r - s.wide * 0.6, 6, 14]} /></mesh>
         )}
-        {fires && <Flames at={fires} size={own ? 0.5 : 0.85} power={() => burning.current} />}
+        {rising && <primitive object={rising.mesh} dispose={null} />}
       </group>
       {s.s === 'wave' && arm && <mesh ref={body} material={arm} renderOrder={5} frustumCulled={false}><cylinderGeometry args={[1, 1.06, 0.62, 64, 1, true]} /></mesh>}
-      {drops && <mesh ref={falling} geometry={boulder()} material={stoneMaterial} scale={s.s === 'disc' ? s.r * 0.5 : 0.8} castShadow />}
+      {drops && <mesh ref={falling} geometry={skull ? skullShape() : boulderShape()} material={skull ? skullMaterial() : boulderMaterial()} scale={s.s === 'disc' ? s.r * 0.46 : 0.8} castShadow />}
     </group>
   );
 }
@@ -233,11 +169,11 @@ export function Dangers({ p, sparks, calm }: { p: Descent; sparks: Sparks; calm:
   const [ids, setIds] = useState('');
   useFrame(() => {
     const now = performance.now();
-    for (const [id, d] of p.dangers) if (now > d.ends + 340) p.dangers.delete(id);
+    for (const [id, d] of p.dangers) if (now > d.ends + SCAR * 1000) p.dangers.delete(id);
     const next = [...p.dangers.keys()].join(',');
     if (next !== ids) setIds(next);
   });
-  return <>{ids.split(',').map((id) => { const d = p.dangers.get(Number(id)); return id && d ? <OneDanger key={id} d={d} sparks={sparks} calm={calm} /> : null; })}</>;
+  return <>{ids.split(',').map((id) => { const d = p.dangers.get(Number(id)); return id && d ? <OneDanger key={id} d={d} kind={p.foes.get(d.by)?.kind} sparks={sparks} calm={calm} /> : null; })}</>;
 }
 
 const threadMaterial = new THREE.ShaderMaterial({

@@ -1,3 +1,5 @@
+import { light } from './light';
+
 const revised = new Set(['sakura_tree', 'arcade_cabinet', 'bamboo', 'bonsai', 'firework_stand', 'golden_lantern', 'ltd_dragon_kite', 'ltd_hina_dolls', 'ltd_kadomatsu', 'ltd_plum_tree', 'ltd_sakura_gate', 'ltd_setsubun_altar',
   'ltd_snow_lantern', 'ltd_winter_camellia', 'ramen_stall', 'torii', 'wind_chime', 'floor_1', 'floor_2', 'pagoda_floor', 'ltd_uguisu',
   'isle_snowman', 'isle_ghost_jar', 'isle_hill_flag', 'isle_cup', 'gyotaku_board', 'sky_bell', 'path_sakura_picnic',
@@ -24,11 +26,16 @@ const polished = new Set(['golden_maneki', 'maneki_neko', 'daruma', 'golden_lant
   'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'baby_dragon', 'ltd_snow_fox', 'ltd_lucky_crane', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'ltd_uguisu']);
 const isPolished = (id: string) => polished.has(id) || id.startsWith('shiny_') || id.startsWith('mythic_');
 
+/** With the new faces of the spirits, and the pets that smile. Auras and trails are worn by a spirit too. */
+const faced = new Set(['hakama', 'haori', 'happi', 'kimono', 'kitsune_robe', 'starlight_robe', 'yukata',
+  'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'baby_dragon', 'ltd_snow_fox', 'ltd_silver_tanuki', 'ltd_sakura_rabbit']);
+const isFaced = (id: string) => faced.has(id) || id.startsWith('aura_') || id.startsWith('trail_');
+
 /** Drawn again more than once. */
 const again: Readonly<Record<string, string | undefined>> = { home_hut: '-v4', koi_pond: '-v3', stone_lantern: '-v3', ltd_kiri_seed_chest: '-v3', ltd_nishijin_loom: '-v4', goldfish_bag: '-v4', spirit_orb: '-v4', teru_bozu: '-v4', shiny_teru_bozu: '-v4', mythic_teru_bozu: '-v4', isle_hill_flag: '-v3' };
 
 /** Revised images get a new URL because the CDN caches these assets as immutable. */
 export function shopThumbPath(id: string): string {
-  const version = (isPolished(id) ? '-v6' : null) ?? again[id] ?? (sculpted.has(id) || worn.has(id) || leafy.has(id) ? '-v3' : null) ?? (id.startsWith('aura_') || id.startsWith('trail_') ? '-v5' : id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
-  return `/assets/anteprime-negozio-v1/${id}${version}.png`;
+  const version = (isFaced(id) ? '-v7' : isPolished(id) ? '-v6' : null) ?? again[id] ?? (sculpted.has(id) || worn.has(id) || leafy.has(id) ? '-v3' : null) ?? (id.startsWith('home_') || id.startsWith('lion_snow') ? '-v3' : revised.has(id) ? '-v2' : '');
+  return light(`/assets/anteprime-negozio-v1/${id}${version}.png`);
 }

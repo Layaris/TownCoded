@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { expect, it } from 'vitest';
+import { SKY_FISH } from '@towncoded/shared';
 
 /**
  * What every action costs in a town twelve times bigger than that of December 2026 and a year older: 96 homes, 12 islands, 40,000 blocks.
@@ -10,11 +11,13 @@ import { expect, it } from 'vitest';
 const READ = 170;
 const MORE: Record<string, number> = {
   // Boards with a row for each spirit: kept a minute for everybody, or opened on purpose.
-  leaderboard: 800, games: 350, sessionGames: 350, agentGames: 350, stats: 300,
+  leaderboard: 1050, games: 350, sessionGames: 350, agentGames: 350, stats: 300,
   // The newest news of one island, and a hundred days of a spirit.
-  profile: 620, 'sessionAct:isle/view': 200, agentStarter: 380, sessionStarter: 380, view: 330, waking: 420, away: 320, agentAway: 320,
+  profile: 620, agentStarter: 380, sessionStarter: 380, view: 160, waking: 350, away: 320, agentAway: 320,
+  // Rankings of a week, added up again only after a game of somebody (`kept`): a line for each game of each spirit, a duel, a descent.
+  'sessionAct:isle/view': 780, 'sessionAct:fight/view': 450, 'sessionAct:abyss/view': 450, 'sessionAct:course/list': 180,
   // Sixty badges and seven AIs to show; the clothes of a spirit, put in one row the first time.
-  me: 200, sessionActivities: 240,
+  me: 160, sessionActivities: 240, agentActivities: 120,
   // The last sales of one thing.
   marketHistory: 1100, treasury: 300,
 };
@@ -62,6 +65,23 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     many(4000, `INSERT INTO trades (item, price, seller_agent, buyer_agent, at) SELECT 'fan', 10, 1 + i % 8, 2, ${now} - i * 1000000 FROM c`);
     many(4000, `INSERT INTO fights (week, day, winner, loser, at) SELECT 2900, '2026-12-20', 1, 2, ${now} FROM c`);
 
+    // Everybody plays on foot, fishes, has friends, runs, climbs, builds courses and goes down the pagoda.
+    const week = Number(w.engine.abyssWeekNow()), day = String(w.engine.arcadeDay(1).day), trace = `'[${Array(400).fill(12).join()}]'`;
+    const players = `agents a JOIN plots p ON p.owner_id = a.owner_id`;
+    many(6, `INSERT INTO isle_scores (week, agent_id, game, played, wins, points, at) SELECT ${week} - k.n, a.id, json_extract('["tag","hide","hill","bomb","ghost","throw"]', '$[' || (i - 1) || ']'), 3, 1, a.id % 90, ${now} FROM c JOIN agents a JOIN (SELECT 0 AS n UNION SELECT 1) k`);
+    many(1, `INSERT INTO isle_months (month, agent_id, points, wins, at) SELECT '${day.slice(0, 7)}', a.id, a.id % 90, 1, ${now} FROM c JOIN agents a`);
+    SKY_FISH.forEach((f, i) => many(1, `INSERT INTO live_catches (owner_id, species, n, best, at) SELECT o.id, '${f.id}', 2, o.id % 70 + ${i}, 0 FROM c JOIN owners o`));
+    many(1, `INSERT OR IGNORE INTO friendships (a_id, b_id, points, last_day) SELECT MIN(a.id, b.id), MAX(a.id, b.id), 9, '2026-12-01' FROM c JOIN agents a JOIN agents b ON b.id <> a.id AND ABS(a.id - b.id) <= 15 WHERE a.id < 1000`);
+    many(1, `INSERT OR IGNORE INTO follows (owner_id, agent_id, at) SELECT o.id, a.id, 0 FROM c JOIN owners o JOIN agents a ON a.owner_id <> o.id WHERE a.id < 1000`);
+    for (const runs of ['laps', 'rides']) many(1, `INSERT INTO ${runs} (day, island, agent_id, ms, trace, at) SELECT '${day}', p.island_id, a.id, 90000 + a.id, ${trace}, 0 FROM c JOIN ${players}`);
+    many(1, `INSERT INTO climbs (week, agent_id, island, ms, paid, at) SELECT ${week}, a.id, p.island_id, 90000 + a.id, 1, 0 FROM c JOIN ${players}`);
+    for (const game of ['yabusame', 'taiko', 'pit']) many(1, `INSERT INTO bests (game, week, agent_id, score, at) SELECT '${game}', ${week}, a.id, 100 + a.id, 0 FROM c JOIN agents a`);
+    many(3, `INSERT INTO abyss_runs (team, owner_id, week, day, party, hard, floor, won, ms, done, at) SELECT o.id * 10 + i, o.id, ${week}, '${day}', 1, 0, 6, 1, 600000 + o.id, 1, 0 FROM c JOIN owners o`);
+    many(1, `INSERT INTO courses (owner_id, version, pieces, at, told) SELECT p.owner_id, 1, 'x', 0, 0 FROM c JOIN plots p`);
+    many(1, `INSERT INTO course_runs (course, owner_id, version, ms, paid, at) SELECT p.owner_id, q.owner_id, 1, 90000 + q.owner_id, 1, 0 FROM c JOIN plots p JOIN plots q ON q.island_id = p.island_id`);
+    many(400, `INSERT INTO fights (week, day, winner, loser, at) SELECT ${week}, '${day}', 1000 + i % 80, 1000 + (i * 7) % 80, ${now} FROM c`);
+    sql.exec(`UPDATE owners SET guide = '{"tried":{"walk":true,"slide":true,"gest":true}}'`);
+
     const cost = (name: string, work: () => unknown, reads = MORE[name] ?? READ, writes = 6) => {
       w.engine.takeRows();
       try {
@@ -88,25 +108,38 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     cost('view', () => w.engine.snapshot(1));
     cost('waking', () => (wake(), w.engine.snapshot(1)));
     // Every ten minutes, 144 times a day; once an hour with the cleanup. By luck an island gets an event: five rows, so a few more are allowed.
-    // By day, when the familiars go out, it also looks at every linked AI once (about 150 rows here): without room for them this test
-    // passed at night and failed in the morning, and with it no release could go out.
+    // By day, when the familiars go out, once an hour it also looks at every linked AI (about 150 rows here): without room for them this
+    // test passed at night and failed in the morning, and with it no release could go out.
     cost('clock', () => w.engine.tick(), 480, 20);
+    cost('clock again', () => w.engine.tick(), 150, 20);
     sql.exec(`UPDATE meta SET value = '0' WHERE key = 'last_cleanup'`);
-    cost('hourly', () => w.engine.tick(), 900, 20);
+    cost('hourly', () => w.engine.tick(), 500, 20);
 
     const cx = { session, token, ip: '1.1.1.1' };
     const signal = (status: string, key: string) => () => w.dispatch('signal', cx, { status, category: 'code', sessionKey: key });
     // The dearest thing of all is what the AIs do all day. The first tasks of a day find badges and prizes, so they are not measured.
-    for (let i = 0; i < 6; i++) {
-      const measured = i > 3;
-      cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
-      if (i === 4) cost('ping', signal('ping', 's4'), 40, 2);
+    // Luck writes a few rows more (a fish, an amulet, a familiar's find): without it, then with all of it at once. Left to chance this test failed one
+    // time in ten, and with it a release could not go out.
+    const chance = w.engine.chance;
+    const fourMinutesLater = () => {
       sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
       w.engine.forgetOpen();
       sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
-      // One more for the luck of a fish or of an amulet.
-      cost('end', signal('end', `s${i}`), 220, measured ? 18 : 99);
+    };
+    w.engine.chance = () => false;
+    for (let i = 0; i < 6; i++) {
+      const measured = i > 3;
+      cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
+      if (i === 4) cost('ping', signal('ping', 's4'), 40, 1);
+      fourMinutesLater();
+      // One row each: session, spirit, day, block of the ledger, AI, yokai of the week, missions of the week. It was 12 until 2026-12-24.
+      cost('end', signal('end', `s${i}`), 100, measured ? 7 : 99);
     }
+    w.engine.chance = () => true;
+    signal('start', 'lucky')();
+    fourMinutesLater();
+    cost('lucky end', signal('end', 'lucky'), 130, 18);
+    w.engine.chance = chance;
 
     // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are kept in memory, and only the ones a signal
     // changes are read again.
@@ -134,6 +167,8 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     cost('away', () => w.dispatch('sessionAway', cx, { handle, since: now - 7 * 86_400_000 }));
     for (const step of ['view', 'pets', 'baits']) op('sessionAct', { action: 'isle', step });
     for (const action of ['fight', 'abyss', 'lap', 'climb', 'ride', 'taiko']) op('sessionAct', { action, step: 'view' });
+    // Nobody has played in the meantime: the rankings are not read again.
+    for (const action of ['isle', 'fight', 'abyss', 'ride', 'taiko']) cost(`${action} again`, () => w.dispatch('sessionAct', cx, { handle, action, step: 'view' }), 60);
     op('sessionAct', { action: 'course', step: 'list' });
     op('agentActivities');
     op('trade');
@@ -148,6 +183,14 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
       click('sessionAct', b);
     click('sessionAct', { action: 'path', season: 1, step: 1 }, 230);
     for (const [o, b] of [['dailyClaim', {}], ['purchase', { item: 'fan' }], ['chatPost', { text: 'ciao a tutti' }], ['cheer', { handle: to }], ['clanCreate', { name: 'Mori Kumo', tag: 'MK' }], ['noticesRead', {}]] as const) click(o, b);
+    // A member of a clan of the highest level: missions, story, yokai of the week and evening count the same minutes, all in the row of the clan.
+    sql.exec(`UPDATE clans SET level = 6, minutes_total = 200000`);
+    w.engine.chance = () => false;
+    for (const [i, most] of [99, 99, 10].entries()) {
+      signal('start', `hall${i}`)();
+      fourMinutesLater();
+      cost('end in a clan', signal('end', `hall${i}`), 110, most);
+    }
   });
   expect(over.join('\n')).toBe('');
 });

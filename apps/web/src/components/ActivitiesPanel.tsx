@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { FairPanel } from './FairPanel';
 import { VoyagePanel } from './VoyagePanel';
 import { CoastPanel, measures } from './CoastPanel';
@@ -8,8 +9,9 @@ import { detailedGraphics, graphicsAssets } from '../three/graphics';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ALBUM_BY_ID, ALBUM_PAGES, CROPS, FISH, GARDENS, ITEM_BY_ID, RODS, RULES, type AlbumEntry } from '@towncoded/shared';
 import { askConfirm } from './ConfirmHost';
-import { api, ApiError, type Activities } from '../api';
+import { api, type Activities } from '../api';
 import { duration, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { WorkshopPanel } from './WorkshopPanel';
 import { WishlistPanel } from './WishlistPanel';
 import { ChallengeCard } from './ChallengeCard';
@@ -56,7 +58,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const [rod, setRod] = useState<Rod>('idle');
   const [fishOut, setFishOut] = useState<Result | null>(null);
   const [gardenOut, setGardenOut] = useState<Result | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   const [explore, setExplore] = useState(false);
   const [showAlbum, setShowAlbum] = useState(false);
   const [sfx, toggleSfx] = useSfx();
@@ -88,7 +90,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   }, [now, resetsAt]);
   useEffect(() => {
     void load();
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(townNow()), 1000);
     return () => {
       clearInterval(id);
       clear();
@@ -102,7 +104,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
     return r;
   };
   // The player's language when the code has a text (boosts, garden, fishing), else the server's own message.
-  const fail = (e: unknown): Result => ({ icon: '⚠️', title: e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error, bad: true });
+  const fail = (e: unknown): Result => ({ icon: '⚠️', title: whyNot(e, t), bad: true });
 
   /** The bite was missed: the cast is already used up on the server; just close it there. */
   const missed = (title: string, icon: string) => {

@@ -26,13 +26,22 @@ interface Bot { x: number; z: number; y: number; vy: number; yaw: number; vx: nu
 
 export interface Tale { won: boolean; floor: number; ms: number; hp: number[]; causes: Record<string, number>; bossMs: number; events: AbyssEvent[]; stuck?: unknown }
 
-export function descend(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false, cls?: FightClass, more: { deep?: boolean; pal?: Pal } = {}): Tale {
+interface More { deep?: boolean; pal?: Pal; /** Other monsters in that floor, and the end when it is won. */ script?: (r: AbyssRun) => Generator<number, void, void> }
+export function descend(...all: Parameters<typeof descending>): Tale {
+  const steps = descending(...all);
+  for (;;) {
+    const o = steps.next();
+    if (o.done) return o.value;
+  }
+}
+/** The same, fifty milliseconds at a time: what the players of numbers do can be looked at (apps/web/foes-play.html). */
+export function* descending(week: number, party: number, skill: Skill, seed: number, hard = false, from = 0, keep = false, cls?: FightClass, more: More = {}): Generator<{ run: AbyssRun; now: number; said: AbyssEvent[] }, Tale> {
   const random = dice(seed), events: AbyssEvent[] = [];
   let now = 1_000_000, inbox: AbyssEvent[] = [];
   const hp: number[] = [], causes: Record<string, number> = {};
   let bossMs = 0;
   const run = new AbyssRun(week, hard, Array.from({ length: party }, (_, i) => ({ handle: `b${i}`, name: `B${i}`, aura: null, style: 'fists' as const, cls, pal: more.pal })), now, {
-    say: (e) => void inbox.push(e), changed: () => undefined, over: () => undefined, random,
+    say: (e) => void inbox.push(e), changed: () => undefined, over: () => undefined, random, ...(more.script ? { script: more.script } : {}),
     cleared: (n) => void hp.push(Math.round(run.heroes.reduce((s, h) => s + (h.state === 'up' ? h.f.hp : 0), 0) / party)),
   });
   const kinds = new Map<number, string>();
@@ -44,7 +53,7 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
   }
   let floor = -1;
   const DT = 0.05;
-  for (const end = now + 45 * 60_000; now < end && (run.phase !== 'over' || (more.deep && run.end?.won)); now += 50) {
+  for (const end = now + (more.script ? 8 : 45) * 60_000; now < end && !(more.script && run.floor === from && run.phase === 'pick') && (run.phase !== 'over' || (more.deep && run.end?.won)); now += 50) {
     if (run.phase === 'over') run.heroes.forEach((_, i) => run.word(i, 'deep', now));
     if (more.pal && run.phase === 'play' && random() < 0.01) run.word(Math.floor(random() * party), 'pal', now);
     if (run.floor !== floor) {
@@ -76,6 +85,7 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
       if (e.k === 'out') causes[`${run.floor + 1} ${e.how === 'fall' ? 'void' : 'ko'}`] = (causes[`${run.floor + 1} ${e.how === 'fall' ? 'void' : 'ko'}`] ?? 0) + 1;
       if (e.k === 'charm') causes[`${run.floor + 1} charm`] = 1;
     }
+    const said = inbox;
     inbox = [];
     if (run.phase === 'pick') run.offer.forEach((o, k) => o !== 'glass' && run.heroes.forEach((h, i) => !h.picked && run.word(i, `pick${k}` as 'pick0', now)));
     bots.forEach((b, i) => {
@@ -148,8 +158,9 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
             }
             if (f.high) return;
             // Behind the armour and the wall.
-            const hard = (f.kind === 'armour' && f.stun < now) || (f.kind === 'nurikabe' && f.exposed < now);
-            if (hard && f.kind === 'armour') {
+            const shut = f.kind === 'shell' && f.mind.shut === 1;
+            const hard = shut || (f.kind === 'armour' && f.stun < now) || (f.kind === 'nurikabe' && f.exposed < now);
+            if (hard && (f.kind === 'armour' || shut)) {
               if (d < 2.6) {
                 if (!b.stay) (b.stay = now + 520), press('charge');
                 else if (now > b.stay) (b.stay = 0), press('strike');
@@ -228,6 +239,7 @@ export function descend(week: number, party: number, skill: Skill, seed: number,
       }
       if ((now / 50) % 2 === 0) run.step(i, [Math.round(b.x * 100), Math.round(b.z * 100), Math.round(b.y * 100), Math.round(b.yaw * 100)], now);
     });
+    yield { run, now, said };
   }
   for (const e of inbox) if (e.k === 'out') causes[`${run.floor + 1} ${e.how === 'fall' ? 'void' : 'ko'}`] = 1;
   return { won: run.end?.won ?? false, floor: run.end?.floor ?? run.floor, ms: run.played, hp, causes, bossMs, events, ...(run.end ? {} : { stuck: { floor: run.floor, foes: run.standing().map((f) => [f.kind, Math.round(f.f.x), Math.round(f.f.z), Math.round(f.f.hp), f.pose, f.high]), heroes: run.heroes.map((h) => [h.state, Math.round(h.f.x), Math.round(h.f.z), h.f.hp, Math.round(h.f.ki)]), lamp: run.lamp, fires: [...run.fires] } }) };

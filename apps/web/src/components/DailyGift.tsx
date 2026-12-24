@@ -4,6 +4,7 @@ import { ITEM_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { resetSessionProbe, sessionDaily, setSessionDaily } from '../signedIn';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { Modal } from './Modal';
 
 interface DailyStatus {
@@ -84,7 +85,7 @@ export function DailyGift({ inline = false }: { inline?: boolean }) {
       // Share the answer: the gift on other pages (and other tabs) must not offer it again.
       setSessionDaily(r as unknown as Record<string, unknown>);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
       // Claimed elsewhere meanwhile (another tab, another device): show the real state.
       if (e instanceof ApiError && e.code === 'already_claimed') resetSessionProbe();
     } finally {

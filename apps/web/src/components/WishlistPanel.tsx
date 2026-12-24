@@ -1,8 +1,9 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { useState } from 'react';
 import { ITEMS, ITEM_BY_ID, RULES, isReleased, isWishable } from '@towncoded/shared';
-import { ApiError } from '../api';
 import { fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 
 /** Shop items a spirit can wish for: decorations, pets and clothes sold in the shop (not homes, capsules or forge). */
 const WISHABLE = ITEMS.filter(isWishable);
@@ -22,7 +23,7 @@ export function WishlistPanel({ w, act }: { w: { wishlist: string[]; reserve: nu
       await act({ action: 'wishlist', items, reserve: r });
       setMsg(x.saved);
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const name = (id: string) => ITEM_BY_ID.get(id)?.name[lang] ?? id;
@@ -33,7 +34,7 @@ export function WishlistPanel({ w, act }: { w: { wishlist: string[]; reserve: nu
     [list[i], list[j]] = [list[j]!, list[i]!];
     void save(list);
   };
-  const options = WISHABLE.filter((i) => isReleased(i.expansion, Date.now()) && !w.wishlist.includes(i.id));
+  const options = WISHABLE.filter((i) => isReleased(i.expansion, townNow()) && !w.wishlist.includes(i.id));
   return (
     <div className="panel stack" style={{ padding: 12, gap: 8 }}>
       <b>⭐ {x.title}</b>

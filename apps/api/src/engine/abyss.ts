@@ -65,7 +65,7 @@ export abstract class EngineAbyss extends EnginePath {
       const r = this.get<{ owner_id: number; week: number; party: number; done: number }>(`SELECT owner_id, week, party, done FROM abyss_runs WHERE id = ?`, run);
       if (!r || r.done) return false;
       const fair = won && ms >= R.minMs;
-      const before = this.get<{ ms: number | null }>(`SELECT MIN(ms) AS ms FROM abyss_runs WHERE owner_id = ? AND week = ? AND won = 1 AND (party > 1) = ?`, r.owner_id, r.week, r.party > 1 ? 1 : 0)!.ms;
+      const before = this.get<{ ms: number | null }>(`SELECT MIN(ms) AS ms FROM abyss_runs WHERE owner_id = ? AND +week = ? AND +won = 1 AND (party > 1) = ?`, r.owner_id, r.week, r.party > 1 ? 1 : 0)!.ms;
       this.run(`UPDATE abyss_runs SET floor = ?, won = ?, ms = ?, done = 1 WHERE id = ?`, floor, fair ? 1 : 0, Math.round(ms), run);
       if (!won) return false;
       const a = this.mainSpirit(r.owner_id);
@@ -175,27 +175,39 @@ export abstract class EngineAbyss extends EnginePath {
     });
   }
 
-  private abyssRows(week: number, team: boolean): AbyssRow[] {
-    // The best descent of each spirit alone, or of each group.
-    const rows = this.all<{ team: number; ms: number; hard: number; handles: string; names: string; who: string }>(
-      `SELECT r.team, MIN(r.ms) AS ms, r.hard, GROUP_CONCAT(a.handle, '|') AS handles, GROUP_CONCAT(a.name, '|') AS names, GROUP_CONCAT(r.owner_id) AS who
-         FROM (SELECT * FROM abyss_runs WHERE week = ? AND won = 1 AND party ${team ? '> 1' : '= 1'} ORDER BY team, owner_id) r
-         JOIN agents a ON a.id = (SELECT id FROM agents WHERE owner_id = r.owner_id AND revoked = 0 AND merged_into IS NULL ORDER BY id LIMIT 1)
-        GROUP BY r.team ORDER BY ms LIMIT 200`,
-      week,
-    );
-    const seen = new Set<string>();
-    return rows.filter((r) => !seen.has(r.who) && seen.add(r.who)).slice(0, R.board).map((r) => ({ names: r.names.split('|'), handles: r.handles.split('|'), ms: r.ms, hard: !!r.hard }));
+  /** The best descents of a week, of who went alone and of the groups: one of each spirit and of each group. */
+  private abyssBoards(week: number): { solo: AbyssRow[]; team: AbyssRow[] } {
+    return this.kept(`abyss:${week}`, ['abyss_runs', 'agents'], () => {
+      const teams = new Map<number, { ms: number; hard: number; party: number; who: number[] }>();
+      for (const r of this.all<{ team: number; owner_id: number; party: number; hard: number; ms: number }>(`SELECT team, owner_id, party, hard, ms FROM abyss_runs WHERE week = ? AND won = 1`, week)) {
+        const t = teams.get(r.team) ?? { ms: r.ms, hard: r.hard, party: r.party, who: [] };
+        t.ms = Math.min(t.ms, r.ms);
+        t.who.push(r.owner_id);
+        teams.set(r.team, t);
+      }
+      const seen = new Set<string>(), out = { solo: [] as AbyssRow[], team: [] as AbyssRow[] };
+      for (const t of [...teams.values()].sort((a, b) => a.ms - b.ms)) {
+        const board = t.party > 1 ? out.team : out.solo, key = `${t.party > 1}:${t.who.sort((a, b) => a - b).join()}`;
+        if (board.length >= R.board || seen.has(key)) continue;
+        seen.add(key);
+        const names = t.who.map((o) => this.mainSpirit(o)).filter((a) => a != null);
+        if (names.length) board.push({ names: names.map((a) => a.name), handles: names.map((a) => a.handle), ms: t.ms, hard: !!t.hard });
+      }
+      return out;
+    });
   }
 
   abyssCard(agent: AgentRow): AbyssCard & { endsAt: number; shop: ReturnType<EngineAbyss['abyssShop']> } {
     const a = this.mainSpirit(agent.owner_id!)!, o = a.owner_id!, week = this.abyssWeekNow();
     const got = this.abyssGot(o, week), ever = this.abyssGot(o, EVER), { boss, curse } = abyssWeek(week);
-    const best = (team: boolean) => this.get<{ ms: number | null }>(`SELECT MIN(ms) AS ms FROM abyss_runs WHERE owner_id = ? AND week = ? AND won = 1 AND party ${team ? '> 1' : '= 1'}`, o, week)!.ms ?? null;
+    // `+`: by the human, who has a few descents a week, and not by the week, that has those of everybody.
+    const best = this.get<{ solo: number | null; team: number | null }>(
+      `SELECT MIN(CASE WHEN party = 1 THEN ms END) AS solo, MIN(CASE WHEN party > 1 THEN ms END) AS team FROM abyss_runs WHERE owner_id = ? AND +week = ? AND +won = 1`, o, week,
+    )!;
     const masks = [...ever].filter((k) => k.startsWith('mask:')).map((k) => k.slice(5) as AbyssBoss);
     return {
       week, boss, curse, endsAt: weekStartAfter(this.now(), 1, this.tz), ...this.abyssLeft(o), seals: this.sealsOf(o), paid: [1, 2, 3, 4, 5, 6].filter((n) => got.has(`f${n}`)), hardPaid: got.has('hard'), hard: masks.length > 0, masks,
-      best: { solo: best(false), team: best(true) }, solo: this.abyssRows(week, false), team: this.abyssRows(week, true), deep: this.bests('pit', week, R.board).map(({ score, ...r }) => ({ ...r, ...readDeep(score) })), shop: this.abyssShop(a),
+      best: { solo: best.solo ?? null, team: best.team ?? null }, ...this.abyssBoards(week), deep: this.bests('pit', week, R.board).map(({ score, ...r }) => ({ ...r, ...readDeep(score) })), shop: this.abyssShop(a),
     };
   }
 

@@ -39,7 +39,13 @@ def fang(c, a, b, r, bone, color='#fff6e4', mirror=True, bend=(0, 0, 0)):
 def plate(c, corners, color, bone, thick=.03, edge=None, rows=5, cols=7, bow=.0, mirror=False, trim=None, **k):
     """A bent board between four corners (low left, low right, up left, up right), swollen by `bow` along its normal."""
     p = np.array(corners, float)
-    u, v = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows))
+    us, vs = np.linspace(0, 1, cols), np.linspace(0, 1, rows)
+    if trim is not None:
+        # Two lines close together where the border ends: its edge is a line, not a wash.
+        rim = lambda q, long: np.unique(np.concatenate([[0, .024 / long, .031 / long], q[(q > .06 / long) & (q < 1 - .06 / long)], [1 - .031 / long, 1 - .024 / long, 1]]))
+        us, vs = rim(us, np.linalg.norm(p[1] - p[0])), rim(vs, np.linalg.norm(p[2] - p[0]))
+        rows, cols = len(vs), len(us)
+    u, v = np.meshgrid(us, vs)
     at = (1 - v)[..., None] * ((1 - u)[..., None] * p[0] + u[..., None] * p[1]) + v[..., None] * ((1 - u)[..., None] * p[2] + u[..., None] * p[3])
     n = unit(np.cross(p[1] - p[0], p[2] - p[0]))
     at = at + n * (bow * np.sin(np.pi * u) * (.7 + .3 * np.sin(np.pi * v)))[..., None]
@@ -55,9 +61,31 @@ def plate(c, corners, color, bone, thick=.03, edge=None, rows=5, cols=7, bow=.0,
     T = facing(V, T, lambda m: m - mid[np.argmin(np.linalg.norm(m[:, None] - mid[None], axis=2), 1)] + 1e-4 * n)
     col = np.tile(rgb(color) if isinstance(color, str) else color, (len(V), 1))
     if trim is not None:
-        e = np.minimum(np.minimum(u, 1 - u) * cols, np.minimum(v, 1 - v) * rows).ravel()
-        col = mix(col, rgb(trim), np.tile((e < .6).astype(float), 2))
+        e = np.minimum(np.minimum(u, 1 - u) * np.linalg.norm(p[1] - p[0]), np.minimum(v, 1 - v) * np.linalg.norm(p[2] - p[0])).ravel()
+        col = mix(col, rgb(trim), np.tile((e < .0275).astype(float), 2))
     c.plain(V, T, col, bone, mirror=mirror, **k)
+
+
+def open_hand(c, wrist, up, side, bone, size=1., tag='arm', claws=False):
+    """A hand held open: palm, four fingers that bend a little, the thumb. `up` is where the fingers point, `side` where the thumb is."""
+    wrist, up, side = np.asarray(wrist, float), unit(np.asarray(up, float)), np.asarray(side, float)
+    side = unit(side - up * side.dot(up))
+    out = np.cross(side, up)
+    out = out * np.sign(out[2] or 1)
+    at = lambda s, u, o=0.: wrist + (side * s + up * u + out * o) * size
+    c.chain([at(0, -.01), at(0, .04), at(0, .075, .006)], [.030 * size, .040 * size, .038 * size], [bone], .012, tag, mirror=True)
+    tips = []
+    for s, u, long in ((.040, .085, .088), (.014, .098, .100), (-.014, .094, .094), (-.040, .078, .074)):
+        q = [at(s * .8, u * .7), at(s * 1.15, u + long * .35, .004), at(s * 1.45, u + long * .75, .016), at(s * 1.6, u + long, .036)]
+        c.chain(q, [.019 * size, .017 * size, .015 * size, .011 * size], [bone], .008, tag, mirror=True)
+        tips.append(q[-2:])
+    q = [at(.022, .02, .01), at(.062, .040, .018), at(.090, .076, .030)]
+    c.chain(q, [.022 * size, .019 * size, .013 * size], [bone], .010, tag, mirror=True)
+    tips.append(q[-2:])
+    if claws:
+        for a, b in tips:
+            d = unit(b - a)
+            fang(c, b - d * .004, b + d * .055 * size + out * .016 * size, .0125 * size, bone, claws, bend=tuple(-out * .006))
 
 
 # --- hungry lantern ---------------------------------------------------------------------------------------------------
@@ -74,6 +102,10 @@ def lantern():
     # The tear: wide in front, it closes at the back.
     c.ball((0, m, .30), (.62, .105, .44), 'head', .02, 'mouth', op=CUT)
     c.ball((0, m, .06), (.36, .14, .34), 'head', .03, 'mouth', op=CUT)
+    # Two little arms of shadow with claws.
+    c.chain([(.38, .51, .02), (.50, .455, .03), (.59, .385, .07), (.635, .375, .125)], [.046, .034, .031, .036], ['frontL'], .02, 'arm', mirror=True)
+    c.chain([(.635, .375, .125), (.655, .425, .20), (.650, .490, .270)], [.036, .030, .028], ['frontLb'], .02, 'arm', mirror=True)
+    open_hand(c, (.648, .50, .28), (.10, .9, .42), (-1, .1, .2), 'frontLb', .92, claws='#ffb45a')
 
     def paint(c, P, N, F):
         k = Coat(c, P, N, F, lock=.10)
@@ -96,14 +128,19 @@ def lantern():
         inside = smooth(.012, -.004, near) * (np.hypot(x / .46, z / .44) < .93)
         fire = mix(np.tile(rgb('#ff7a1e'), (len(P), 1)), rgb('#fff0a8'), smooth(.42, .08, np.hypot(x, z - .02)))
         col = mix(paper, fire, inside)
-        glow = np.clip(inside + (1 - rib) * (1 - burn) * smooth(.34, .10, np.abs(y - .58)) * .42 + .10 * (1 - rib), 0, 1)
+        arm = k.on('arm', soft=.012, rough=.0) * (np.abs(x) > .405)
+        ember = arm * smooth(.62, .80, noise(P + 5, 24)) * .8
+        col = mix(col, mix(np.tile(rgb('#1d0d18'), (len(P), 1)), rgb('#5a2632'), smooth(-.2, .9, N[:, 1]) * .6), arm)
+        col = mix(col, rgb('#ff7a2a'), ember * .55)
+        inside, rib = inside * (1 - arm), np.maximum(rib, arm)
+        glow = np.clip(ember * .5 + inside + (1 - rib) * (1 - burn) * smooth(.34, .10, np.abs(y - .58)) * .42 + .10 * (1 - rib), 0, 1)
         c.memo_tones = np.zeros(len(P)), glow
         return col
 
     def relief(c, P, N, F):
-        return np.cos((P[:, 1] - .58) * 2 * np.pi / .092) * .012 + (noise(P, 22) - .5) * .008
+        return np.cos((P[:, 1] - .58) * 2 * np.pi / .092) * .012 * (np.hypot(P[:, 0], P[:, 2]) < .49) + (noise(P, 22) - .5) * .008
     c.fold = (.25, .30, .30)
-    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=5200, clump=lambda c, V, N: np.cos((V[:, 1] - .58) * 2 * np.pi / .092) * .010)
+    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=6800, clump=lambda c, V, N: np.cos((V[:, 1] - .58) * 2 * np.pi / .092) * .010 * (np.hypot(V[:, 0], V[:, 2]) < .49))
     # One great eye and a small one that never closed well.
     c.eye((.0, .02, 1.), .165, .175, '#ffe14a', '#8a2416', origin=(-.085, .86, 0), slit=.75, roll=0, only=('top',))
     c.parts.pop()  # one eye only on this side
@@ -153,11 +190,6 @@ def lantern():
     c.pipe([(.316, .25, .385), (.335, .10, .435)], .010, RED, 'body', 4, 3)
     for x in (-.10, .0, .10):
         c.pipe([(x, .05, 0), (x * 1.2, -.10, .01), (x * 1.5, -.26 - .04 * (x == 0), .0)], [.022, .026, .008], RED, 'body', 6, 6, rough=.9)
-    # Two little arms of shadow with claws.
-    c.pipe([(.40, .50, .02), (.56, .44, .06), (.64, .38, .14)], [.040, .034, .030], rgb('#2c1420'), 'frontL', 7, 7, rough=.7, mirror=True)
-    c.pipe([(.64, .38, .14), (.68, .44, .26), (.64, .52, .34)], [.030, .030, .036], rgb('#2c1420'), 'frontLb', 7, 7, rough=.7, mirror=True)
-    for dx, dy in ((-.05, .02), (.0, .05), (.05, .03)):
-        fang(c, (.64 + dx * .6, .53 + dy * .4, .36), (.64 + dx * 2.0, .58 + dy, .49), .018, 'frontLb', '#ffb45a')
     for x, y, z, r in ((.0, 1.44, .0, .060), (.50, .98, -.10, .034), (-.54, .20, .10, .030)):
         paws.flame(c, np.array([x, y, z]), r, 'head' if y > .5 else 'root', '#ff5a1e', '#ffe9a0')
     c.save(OUT, rough=.72, fuzz=.15)
@@ -176,13 +208,24 @@ def umbrella():
     for a, b in zip(ys, ys[1:]):
         c.cone((0, a, 0), (0, b, 0), rad(a), rad(b), ('body' if a < .7 else 'head', 'head'), .06, 'cloth')
     # The hem goes up between one rib and the next.
-    c.ball((0, .06, 0), (.66, .40, .66), 'body', .03, 'under', op=CUT)
+    c.ball((0, .06, 0), (.66, .52, .66), 'body', .03, 'under', op=CUT)
     for i in range(n):
         a = (i + .5) / n * 2 * np.pi
-        c.ball((np.sin(a) * .48, .47, np.cos(a) * .48), (.075, .085, .075), 'body', .03, 'under', op=CUT)
+        c.ball((np.sin(a) * .47, .425, np.cos(a) * .47), (.088, .085, .088), 'body', .02, 'under', op=CUT)
     c.ball((0, .73, .36), (.170, .062, .20), 'head', .02, 'mouth', op=CUT)
+    # One leg with its knee, calf and foot; thin arms and open hands.
+    c.chain([(0, .60, .0), (0, .46, .018), (0, .34, .030), (0, .28, .034)], [.080, .094, .072, .074], ['backL'], .03, 'skin')
+    c.chain([(0, .28, .034), (0, .20, .002), (0, .115, -.012), (0, .080, .0)], [.070, .083, .052, .056], ['backLb'], .03, 'skin')
+    c.ball((0, .066, .085), (.066, .040, .115), 'backLb', .03, 'skin', turn=(8, 0, 0))
+    c.ball((0, .068, -.035), (.050, .044, .050), 'backLb', .03, 'skin')
+    for x, z, r in ((-.055, .172, .0225), (-.024, .196, .0225), (.007, .202, .0235), (.046, .190, .030)):
+        c.ball((x, .054, z), (r, r * .95, r * 1.45), 'backLb', .010, 'skin')
+    c.chain([(.26, .77, .05), (.36, .72, .045), (.455, .695, .085), (.50, .705, .150)], [.036, .034, .029, .032], ['frontL'], .02, 'skin', mirror=True)
+    c.chain([(.50, .705, .150), (.535, .765, .215), (.555, .825, .265)], [.032, .030, .024], ['frontLb'], .02, 'skin', mirror=True)
+    open_hand(c, (.558, .832, .272), (.12, .9, .35), (-1, .25, .15), 'frontLb', 1., 'skin')
 
     def paint(c, P, N, F):
+        k = Coat(c, P, N, F)
         x, y, z = P.T
         a = np.arctan2(x, z)
         s = a * n / (2 * np.pi)
@@ -207,6 +250,12 @@ def umbrella():
         inner = smooth(.01, -.004, near)
         col = mix(col, rgb('#6a0f2c'), inner)
         col = mix(col, rgb('#3a2014'), smooth(.02, -.01, c.near(P, 'under')) * (N[:, 1] < -.2))
+        # Skin, warmer on the joints.
+        wide = np.hypot(x, z)
+        flesh = np.maximum(np.maximum(smooth(.24, .20, wide) * (y < .56), y < .13), smooth(.030, .040, wide - rad(y) + .02 * (c.near(P, 'skin') < c.near(P, 'cloth'))) * (np.abs(x) > .26) * (y > .62) * (c.near(P, 'skin') < .02))
+        tone = mix(np.tile(rgb('#e9ad86'), (len(P), 1)), rgb('#c9765a'), smooth(.55, .85, noise(P + 9, 9)) * .5)
+        tone = mix(tone, rgb('#d8755c'), np.exp(-((y - .285) / .035) ** 2) * (z > .06) * .55 + np.exp(-((y - .05) / .02) ** 2) * smooth(.15, .22, z) * .45)
+        col = mix(col, tone, flesh)
         d = ((np.abs(x) - .17) / .05) ** 2 + ((y - .83) / .03) ** 2
         col = mix(col, rgb('#ff6f9a'), np.exp(-d) * .6 * (z > 0))
         c.memo_tones = np.zeros(len(P)), np.zeros(len(P))
@@ -215,11 +264,12 @@ def umbrella():
 
     def relief(c, P, N, F):
         s = np.arctan2(P[:, 0], P[:, 2]) * n / (2 * np.pi)
-        return smooth(.30, .0, np.abs(s - np.round(s)) * 2) * .014 + (noise(P, 30) - .5) * .006
+        cloth = smooth(.03, .0, np.hypot(P[:, 0], P[:, 2]) - rad(P[:, 1])) * (P[:, 1] > .40) * (np.hypot(P[:, 0], P[:, 2]) > .20 * (P[:, 1] < .6))
+        return smooth(.30, .0, np.abs(s - np.round(s)) * 2) * .014 * cloth + (noise(P, 30) - .5) * (.002 + .004 * cloth)
     def clump(c, V, N):
         s = np.arctan2(V[:, 0], V[:, 2]) * n / (2 * np.pi)
-        return (np.cos(s * 2 * np.pi) * .5) * .035 * smooth(1.6, .5, V[:, 1])
-    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=5200, clump=clump)
+        return (np.cos(s * 2 * np.pi) * .5) * .035 * smooth(1.6, .5, V[:, 1]) * smooth(.05, .02, np.hypot(V[:, 0], V[:, 2]) - rad(V[:, 1])) * (V[:, 1] > .43) * (np.hypot(V[:, 0], V[:, 2]) > .20 * (V[:, 1] < .6))
+    c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=7000, clump=clump)
     c.eye((0, .02, 1.), .165, .175, '#ff3f6a', '#5b2a86', origin=(0, .985, 0), slit=.0, only=('cloth',))
     c.parts.pop()
     p = [c.on_body(np.array([[0, .98, 0.]]), unit(np.array([[x, y - .98, .33]])), .012, .8, ('mouth',))[0] for x, y in ((-.18, 1.155), (0, 1.215), (.18, 1.155))]
@@ -245,24 +295,12 @@ def umbrella():
         d = np.array([np.sin(a), 0, np.cos(a)])
         c.pipe([d * .455 + [0, .55, 0], d * .505 + [0, .395, 0]], [.018, .014], rgb('#c79a5e'), 'body', 6, 3, rough=.6)
         c.blob(d * .507 + [0, .39, 0], .024, rgb('#e0a83a'), 'body', 6, 8, rough=.3, metal=.8)
-    # One leg, hairy at the knee, with a tall wooden sandal.
-    skin = rgb('#e6a27c')
-    c.pipe([(0, .60, 0), (.0, .44, .015), (0, .27, .03)], [.085, .095, .070], skin, 'backL', 10, 7, rough=.7)
-    c.pipe([(0, .29, .03), (0, .20, .0), (0, .09, -.01)], [.070, .082, .052], skin, 'backLb', 10, 7, rough=.7)
-    c.blob((0, .075, .075), (.075, .045, .150), skin, 'backLb', 9, 12, rough=.7)
-    for x, z in ((-.05, .215), (-.018, .235), (.018, .232), (.05, .212)):
-        c.blob((x, .062, z), (.021, .024, .030), skin * .97, 'backLb', 6, 8, rough=.7)
+    # A tall wooden sandal.
     c.blob((0, .018, .06), (.115, .022, .235), rgb('#8a5a34'), 'backLb', 6, 16, rough=.6)
-    for z in (-.06, .15):
-        c.blob((0, -.035, z), (.105, .048, .028), rgb('#6b4126'), 'backLb', 6, 12, rough=.6)
+    for z in (-.055, .145):
+        plate(c, [(-.092, -.082, z), (.092, -.082, z), (-.100, .010, z), (.100, .010, z)], '#6b4126', 'backLb', thick=.040, rows=3, cols=4, rough=.6)
     for s in (-1, 1):
-        c.pipe([(0, .10, .19), (s * .045, .115, .11), (s * .085, .04, .02)], .013, RED, 'backLb', 5, 7)
-    # Thin arms, open hands.
-    c.pipe([(.27, .76, .05), (.40, .70, .06), (.50, .70, .16)], [.036, .032, .030], skin, 'frontL', 7, 7, rough=.7, mirror=True)
-    c.pipe([(.50, .70, .16), (.56, .80, .26)], [.030, .032], skin, 'frontLb', 7, 4, rough=.7, mirror=True)
-    c.blob((.575, .83, .285), (.044, .048, .034), skin, 'frontLb', 7, 9, rough=.7, mirror=True)
-    for dx, dy in ((-.055, .06), (-.018, .09), (.022, .09), (.06, .055)):
-        c.pipe([(.575 + dx * .5, .85, .29), (.575 + dx, .87 + dy, .33)], [.017, .010], skin, 'frontLb', 6, 3, rough=.7, mirror=True)
+        c.pipe([(0, .040, .205), (0, .095, .165), (s * .046, .110, .095), (s * .082, .034, .01)], .013, RED, 'backLb', 5, 7)
     c.save(OUT, rough=.82, fuzz=.2)
 
 
@@ -275,14 +313,16 @@ def foxfire():
     head = c.head = np.array([0, y, .06])
     c.skeleton(root=(0, 0, 0), body=(0, y - .22, 0), head=(0, y - .02, 0), eyes=head, tail=(0, y + .20, -.10), tip=(.02, y + .44, -.22), end=(.05, y + .64, -.26), wingL=(.24, y - .06, -.05), wingLb=(.42, y + .08, -.10))
     c.ball((0, y - .02, -.05), (.31, .30, .27), 'body', .10, 'body')
-    for pts, r, bone in (([(0, .10, -.10), (-.03, .34, -.20), (.06, .55, -.26), (.14, .74, -.20), (.10, .92, -.10)], (.25, .19, .13, .07, .006), ('body', 'tail', 'tip', 'end', 'end')),
-                         ([(.15, .10, -.10), (.28, .30, -.14), (.26, .52, -.08), (.34, .66, -.04)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
-                         ([(-.15, .10, -.12), (-.30, .26, -.16), (-.34, .48, -.10), (-.26, .62, -.06)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
-                         ([(0, -.14, -.14), (.05, -.32, -.22), (-.03, -.44, -.26)], (.16, .07, .006), ('body',)),
-                         ([(.13, -.16, -.08), (.17, -.30, -.12), (.12, -.40, -.13)], (.10, .05, .006), ('body',)),
-                         ([(-.13, -.16, -.08), (-.19, -.28, -.12), (-.15, -.38, -.13)], (.10, .05, .006), ('body',)),
-                         ([(0, .05, -.24), (.04, .20, -.40), (-.04, .40, -.44)], (.16, .10, .006), ('body', 'tail', 'tip'))):
-        c.chain([np.array(p) + [0, y, 0] for p in pts], r, list(bone), .08, 'tongue')
+    tongues = (([(0, .10, -.10), (-.03, .34, -.20), (.06, .55, -.26), (.14, .74, -.20), (.10, .92, -.10)], (.25, .19, .13, .07, .006), ('body', 'tail', 'tip', 'end', 'end')),
+               ([(.15, .10, -.10), (.28, .30, -.14), (.26, .52, -.08), (.34, .66, -.04)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
+               ([(-.15, .10, -.12), (-.30, .26, -.16), (-.34, .48, -.10), (-.26, .62, -.06)], (.15, .10, .05, .006), ('body', 'tail', 'tip', 'tip')),
+               ([(0, -.14, -.14), (.05, -.32, -.22), (-.03, -.44, -.26)], (.16, .07, .006), ('body',)),
+               ([(.13, -.16, -.08), (.17, -.30, -.12), (.12, -.40, -.13)], (.10, .05, .006), ('body',)),
+               ([(-.13, -.16, -.08), (-.19, -.28, -.12), (-.15, -.38, -.13)], (.10, .05, .006), ('body',)),
+               ([(0, .05, -.24), (.04, .20, -.40), (-.04, .40, -.44)], (.16, .10, .006), ('body', 'tail', 'tip')))
+    # A solid heart, short: all around it the fire is alive.
+    for pts, r, bone in tongues:
+        c.chain([np.array(p) * ([.62, .62, .8] if p[1] > .12 else [1, 1, 1]) + [0, y, 0] for p in pts], np.array(r) * .80, list(bone), .08, 'tongue')
     c.chain([(.24, y - .06, -.04), (.42, y + .02, -.08), (.50, y + .20, -.06)], [.10, .062, .006], ['wingL', 'wingLb', 'wingLb'], .06, 'tongue', mirror=True)
 
     def paint(c, P, N, F):
@@ -298,54 +338,66 @@ def foxfire():
         return col
     c.fold = (.10, .08, .04)
     c.dress(paint, None, lambda c, P, N, F: c.memo_tones, triangles=3600, size=512, small=256, clump=lambda c, V, N: (strands(V, c.flow(V, N), .09, .5) - .5) * .03 * smooth(.02, .12, V[:, 1] - y))
-    # The mask: white wood, red marks, one ear broken.
-    n = 26
-    rows = []
-    prof = lambda a: 1 + .10 * np.cos(2 * a) - .20 * smooth(.6, 1, np.cos(a - np.pi)) * 0
+    blue = '#c4f0ff', '#3f9cff', '#5a2fe0'
+    for i, (pts, r, bone) in enumerate(tongues):
+        for j in range(4 if i < 3 else 2):
+            turn = j * 1.7 + i
+            off = np.array([np.sin(turn) * .085, .03 * j, -abs(np.cos(turn)) * .06]) * (j > 0)
+            l = 1.06 - .16 * j
+            c.fire([(np.array(p) - pts[0]) * [1, l, 1] * (1 + .12 * (j % 2)) + pts[0] + off * (1 + k_ * .35) + [0, y, 0] for k_, p in enumerate(pts)], np.maximum(np.array(r) * (.95 - .14 * j), .003), blue, bone, 7, 9)
+    for e in (1, -1):
+        for j in range(2):
+            c.fire([(.20 * e, y - .10 + .10 * j, -.05), (.40 * e, y + .0 + .08 * j, -.09), (.50 * e, y + .16 + .10 * j, -.07), (.47 * e, y + .32 + .12 * j, -.04)], [.10, .085, .05, .003], blue, ('wingL', 'wingLb', 'wingLb') if e > 0 else ('wingR', 'wingRb', 'wingRb'), 7, 8)
+    # The mask: white wood carved like a face, with the marks laid on by a brush; one ear is broken.
+    def rim_at(a):
+        low = smooth(.05, 1., -np.cos(a))
+        return np.hypot(np.sin(a) * .292 * (1 - .50 * low), np.cos(a) * (.285 + .045 * low))
+    def face(x, q):
+        t = np.hypot(x, q) / rim_at(np.arctan2(x, q))
+        g = lambda cx, cy, rx, ry: np.exp(-(((np.abs(x) - cx) / rx) ** 2 + ((q - cy) / ry) ** 2))
+        return .275 + .125 * np.sqrt(np.maximum(0, 1 - np.minimum(t, 1) ** 2.4)) + .205 * g(0, -.125, .082, .098) + .035 * g(0, -.02, .05, .10) - .048 * g(.125, .045, .070, .042) + .026 * g(.12, .125, .09, .035) + .022 * g(.17, -.06, .06, .06)
+    n, m = 44, 13
     a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
-    out = np.stack([np.sin(a) * .285 * (1 - .30 * smooth(.2, 1, -np.cos(a))), np.cos(a) * .30 - .02], 1)
-    for t in (0, .25, .5, .72, .88, 1.):
-        xy = out * t
-        snout = np.exp(-((xy[:, 0] / .10) ** 2 + ((xy[:, 1] + .13) / .11) ** 2)) * .20
-        z = .30 + .10 * (1 - t ** 2) + snout
-        rows.append(np.stack([xy[:, 0], xy[:, 1] + y, z], 1))
-    A, TA = grid(np.array(rows), True)
-    B, TB = grid(np.array(rows) - [0, 0, .035], True)
-    V = np.concatenate([A, B])
-    T = np.concatenate([facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), facing(B, TB, lambda m: m * 0 - [0, 0, 1.]) + len(A)])
-    last = np.arange(n) + n * 5
-    T = np.concatenate([T, facing(V, np.concatenate([np.stack([last, np.roll(last, -1), np.roll(last, -1) + len(A)], 1), np.stack([last, np.roll(last, -1) + len(A), last + len(A)], 1)]), lambda m: m - [0, y, .3])])
-    # Finer, so that the marks are sharp.
-    for _ in range(2):
-        e = {}
-        W, t2 = list(V), []
-        def half(i, j):
-            q = (min(i, j), max(i, j))
-            if q not in e:
-                e[q] = len(W)
-                W.append((V[i] + V[j]) / 2)
-            return e[q]
-        for i, j, k in T:
-            ij, jk, ki = half(i, j), half(j, k), half(k, i)
-            t2 += [[i, ij, ki], [ij, j, jk], [ki, jk, k], [ij, jk, ki]]
-        V, T = np.array(W), np.array(t2)
-    x, yy = np.abs(V[:, 0]), V[:, 1] - y
-    col = np.tile(IVORY, (len(V), 1)) * (.92 + .12 * noise(V, 14))[:, None]
-    red = np.zeros(len(V))
-    P = V * [1, 1, 0]
-    for pts, r in (([(.10, y - .10, 0), (.19, y - .06, 0), (.245, y + .01, 0)], .020), ([(.11, y - .16, 0), (.18, y - .13, 0), (.215, y - .08, 0)], .016), ([(0, y + .12, 0), (0, y + .24, 0)], .024), ([(.06, y + .15, 0), (.075, y + .23, 0)], .015)):
-        red = np.maximum(red, stroke(P, pts, r, .004))
-    col = mix(col, rgb('#c8202c'), red)
-    eye = stroke(P, [(.055, y + .015, 0), (.12, y + .045, 0), (.20, y + .10, 0)], .036, .004)
-    col = mix(col, rgb('#0e0a22'), eye)
-    pupil = smooth(.024, .016, np.hypot(x - .125, (yy - .048)))
-    nose_ = smooth(.036, .028, np.hypot(x, (yy + .10) * 1.3)) * (V[:, 2] > .4)
-    col = mix(col, BLACK, nose_)
-    col = mix(col, rgb('#8a1420'), stroke(P, [(0, y - .175, 0), (.05, y - .19, 0), (.10, y - .165, 0)], .010, .003))
-    crack = stroke(P, [(-.02, y + .27, 0), (-.07, y + .18, 0), (-.05, y + .10, 0), (-.11, y + .03, 0)], .008, .003, False)
-    col = mix(col, rgb('#3a2a4a'), crack)
-    col = mix(col, rgb('#9fe6ff'), pupil)
-    c.plain(V, T, col, 'head', rough=.34, glow=pupil)
+    ts = np.linspace(.0, 1, m) ** .85
+    rows = np.array([np.stack([np.sin(a) * rim_at(a) * t, np.cos(a) * rim_at(a) * t + y, face(np.sin(a) * rim_at(a) * t, np.cos(a) * rim_at(a) * t)], 1) for t in ts])
+    A, TA = grid(rows, True)
+    B, TB = grid(np.array([rows[-1], rows[-1] * [1.02, 1, 1] - [0, -.0, .035], rows[-1] * [.90, 1, 1] - [0, 0, .030]]), True)
+    wood = lambda V: np.tile(IVORY, (len(V), 1)) * (.88 + .10 * noise(V * [3, 1, 1], 16) + .10 * smooth(.26, .40, V[:, 2]))[:, None]
+    c.plain(A, facing(A, TA, lambda m: m * 0 + [0, 0, 1.]), wood(A), 'head', rough=.30)
+    # Its hollow back, lit by the fire: whoever goes around it must not see through.
+    back = A * [.90, 1, 1] - [0, 0, .030]
+    c.plain(back, facing(back, TA, lambda m: m * 0 + [0, 0, -1.]), mix(np.tile(rgb('#1a2f8a'), (len(A), 1)), rgb('#6fb8ff'), smooth(.40, .28, A[:, 2])), 'head', rough=.8, glow=.35)
+    c.plain(B, facing(B, TB, lambda m: (m - [0, y, .3]) * [1, 1, .2]), wood(B) * .82, 'head', rough=.4)
+
+    def ink(pts, w, color, mirror=True, lift=.004, ends=(.12, .05), **k):
+        """A stroke of the brush that lies on the carved wood."""
+        q = curve([np.array([px, py, 0.]) for px, py in pts], 15)[:, :2]
+        d = unit(np.gradient(q, axis=0))
+        side = np.stack([-d[:, 1], d[:, 0]], 1)
+        t = np.linspace(0, 1, 15)
+        r = w * np.clip(np.sin(np.pi * (ends[0] + (1 - ends[0] - ends[1]) * t)) ** .75, .04, 1)
+        R = []
+        for f in (-1, -.4, .4, 1):
+            e = q + side * (r * f)[:, None]
+            R.append(np.stack([e[:, 0], e[:, 1] + y, face(e[:, 0], e[:, 1]) + lift + .004 * (abs(f) < 1)], 1))
+        V, T = grid(np.array(R).transpose(1, 0, 2))
+        c.plain(V, facing(V, T, lambda m: m * 0 + [0, 0, 1.]), rgb(color), 'head', mirror=mirror, **k)
+    for pts, w in (([(.105, -.075), (.165, -.060), (.225, -.005)], .017), ([(.110, -.120), (.165, -.110), (.205, -.065)], .014), ([(.105, -.160), (.145, -.155), (.175, -.120)], .010),
+                   ([(.085, .115), (.150, .150), (.205, .185)], .012)):
+        ink(pts, w, '#c8202c', rough=.45)
+    ink([(0, .10), (.0, .17), (0, .255)], .024, '#c8202c', False, rough=.45)
+    for s_ in (1, -1):
+        ink([(s_ * .046, .135), (s_ * .056, .185), (s_ * .050, .235)], .011, '#c8202c', False, rough=.45)
+    # Eyes: a dark slit with a tail, a cold light at the bottom of it, a red line under.
+    ink([(.050, .012), (.115, .052), (.175, .082), (.228, .135)], .034, '#0c0818', lift=.005, ends=(.10, .02), rough=.5)
+    ink([(.072, -.018), (.13, .012), (.195, .060)], .008, '#c8202c', lift=.007, rough=.45)
+    ink([(.092, .040), (.125, .055), (.158, .068)], .019, '#9fe6ff', lift=.012, ends=(.06, .06), glow=1.)
+    c.blob((0, y - .098, face(0., -.098) - .004), (.036, .027, .026), BLACK, 'head', 9, 14, rough=.15)
+    ink([(0, -.128), (.0, -.150), (.0, -.170)], .006, '#5a1018', False, rough=.5)
+    ink([(.0, -.170), (.045, -.190), (.085, -.172), (.112, -.140)], .008, '#5a1018', rough=.5)
+    for i, (px, py) in enumerate(((.050, -.128), (.066, -.146), (.076, -.122))):
+        c.blob((px, py + y, face(px, py)), .0065, BLACK, 'head', 5, 7, mirror=True)
+    ink([(-.02, .275), (-.075, .20), (-.050, .15), (-.115, .10), (-.095, .06)], .006, '#3a2a4a', False, ends=(.3, .02), rough=.8)
     for s in (1, -1):
         tip = [s * .235, y + .53, .30] if s > 0 else [s * .205, y + .42, .30]
         c.leaf((s * .175, y + .19, .315), tip, .092, (0, 0, 1), IVORY, 'head', n=6, fold=.35, thick=.02, rough=.35, shape=lambda t: (1 - t) ** .75 * (1 if s > 0 else 1) + (.0 if s > 0 else .35 * t))
@@ -551,14 +603,17 @@ def stormcrow():
     def parts(k, c, P, N):
         g = noise(P + 2., 3.) - .5
         bolt = np.zeros(len(P))
-        for q in ([(.03, .82, 0), (.12, .72, 0), (.07, .64, 0), (.17, .50, 0)], [(.21, .74, 0), (.27, .62, 0), (.22, .54, 0)]):
-            bolt = np.maximum(bolt, stroke(P * [1, 1, 0], q, .016, .006) * (P[:, 2] > .05))
+        # Forks of lightning down the breast, straight from bend to bend.
+        for q, r in (([(0, .80), (.055, .725), (.025, .70), (.095, .60), (.060, .575), (.135, .44)], .0085), ([(.095, .60), (.150, .565), (.135, .54), (.190, .47)], .006), ([(.055, .725), (.120, .705), (.115, .68), (.180, .64)], .0065),
+                     ([(.21, .79), (.255, .70), (.225, .67), (.285, .55)], .0075), ([(.225, .67), (.19, .60)], .005)):
+            for (x0, y0), (x1, y1) in zip(q, q[1:]):
+                bolt = np.maximum(bolt, stroke(P * [1, 1, 0], [(x0, y0, 0), ((x0 + x1) / 2, (y0 + y1) / 2, 0), (x1, y1, 0)], r, .004) * (P[:, 2] > .0))
         c.bolt = bolt
         return [(smooth(.0, .9, N[:, 1] + g * 1.2) * .7, '#3f4a8a'), (k.on('crest', soft=.03) * smooth(head[1] + .16, head[1] + .36, k.y), '#6f8bff'), (bolt, '#fff27a')]
     p, s = feathered('#262a4a', '#14142a', [parts], blushed=0.)
     c.dress(p, down_relief(), lambda c, P, N, F: (np.zeros(len(P)), c.bolt), triangles=4400, clump=fur_clump(.016))
     c.eye((.62, .10, .78), .074, .070, '#ffe04a', '#262a4a', roll=22, slit=.4, only=('head',))
-    beak(c, head + [0, -.045, .22], head + [0, -.10, .72], .098, .098, '#4a4658', '#15131e', hook=.12)
+    beak(c, head + [0, -.040, .21], head + [0, -.11, .73], .104, .110, '#5a5570', '#1c1926', hook=.12)
     legs(c, (.14, .36, .0), (.145, .22, -.03), (.145, .05, .02), .030, '#6a6278', .19, thigh=.11, claw='#ffd84a')
     k = '#252848'
     wing(c, (.24, .74, .02), .40, .50, (.50, .72), (k, '#1c1e3a', '#15162c'), ('#4a5aa8', '#5a78e0', '#fff27a'), count=(8, 8), glow=.0, lift=.16)
@@ -610,7 +665,26 @@ def spider():
         col = mix(col, rgb('#ff8a3c'), k.on('leg', soft=.02) * smooth(.35, .6, np.sin(y * 30 + np.hypot(x, z) * 20)) * .8)
         c.memo_tones = np.zeros(len(P)), np.zeros(len(P))
         return k.grain(col, .8)
-    c.dress(paint, lambda c, P, N, F: (strands(P, F, .014, .06) - .5) * .010, lambda c, P, N, F: c.memo_tones, triangles=4200, size=512, small=256, sigma=.03, clump=fur_clump(.014, bare=(), width=.05))
+    c.dress(paint, lambda c, P, N, F: (strands(P, F, .014, .06) - .5) * .010, lambda c, P, N, F: c.memo_tones, triangles=6000, size=1024, small=256, sigma=.03, clump=fur_clump(.012, bare=(), width=.05))
+    # Bristles: along the legs, a ruff behind the head, around the tail.
+    r = np.random.default_rng(5)
+    hair = lambda a, d, long, bone, tone='#4a2a5e', w=.008: c.pipe([a - d * .012, a + d * long * .55, a + d * long + np.array([0, -.10, 0]) * long], [w, w * .6, .0006], rgb(tone), bone, 3, rough=.7)
+    for i, (a, k, b, e) in enumerate(feet):
+        for p, q, bone, r0, r1, m in ((a, k, 'tail', .044, .036, 7), (k, b, 'tip', .037, .023, 9), (b, e, 'end', .024, .010, 5)):
+            ax = unit(q - p)
+            for j in range(m):
+                t = (j + .6) / (m + .3)
+                d = unit(np.cross(ax, unit(r.normal(size=3))))
+                d = unit(d * [1, .6, 1] + [0, .5, 0] - ax * .45 * (1 if bone != 'tail' else -1))
+                hair(p + (q - p) * t + d * (r0 + (r1 - r0) * t) * .8, d, .055 + .035 * r.random(), f'{bone}{i + 2}', ('#4a2a5e', '#ff9a4a')[j % 3 == 1])
+    for i in range(16):
+        t = i / 15 * 2 * np.pi
+        o = np.array([np.sin(t), np.cos(t) * .9, 0])
+        hair(np.array([0, .34, .115]) + o * .145, unit(o + [0, .1, .25]), .085 + .03 * r.random(), 'head', ('#6a4080', '#ff9a4a')[i % 4 == 1], .011)
+    for i in range(26):
+        d = unit(np.array([r.normal(), r.normal() * .8 + .15, -abs(r.normal()) - .35]))
+        p = c.on_body(np.array([[0, .43, -.38]]), d[None], -.004, .8)[0]
+        hair(p, unit(d + [0, .1, -.3]), .06 + .03 * r.random(), 'tip', '#4a2a5e', .010)
     c.eye((.40, .20, .88), .060, .064, '#ff3b30', '#5a3074', slit=.2, roll=16, only=('chest',))
     for d, r in (((.12, .62, .72), .022), ((.44, .62, .62), .020), ((.78, .34, .55), .018)):
         p = c.on_body(head[None], unit(np.array([d])), .0, .8)[0]
@@ -638,7 +712,17 @@ def oni(red=True):
     c.chain([(.44, 1.00, .0), (.60, .78, .04), (.66, .74, .08)], [.165, .150, .120], ['frontL', 'frontL', 'frontLb'], .06, 'arm', mirror=True)
     c.ball((.535, .90, .05), (.115, .135, .125), 'frontL', .05, 'arm', mirror=True)
     c.cone((.65, .74, .08), (.70, .58, .30), .135, .098, 'frontLb', .06, 'arm', mirror=True)
-    c.ball((.705, .555, .35), (.112, .105, .115), 'frontLb', .04, 'hand', mirror=True)
+    c.ball((.705, .555, .35), (.100, .100, .105), 'frontLb', .04, 'hand', mirror=True)
+    # Fingers closed around what it holds, the thumb over them.
+    hold, along = np.array([.705, .555, .36]), unit(np.array([.05, .52, .85]))
+    reach = unit(np.array([.05, -.16, .22]) - along * (np.array([.05, -.16, .22]) @ along))
+    out_ = np.cross(along, reach)
+    out_ = out_ * np.sign(out_[0])
+    ring_ = lambda o, t, r: hold + along * o + (out_ * np.cos(t) + reach * np.sin(t)) * r
+    for i in range(4):
+        o = (i - 1.5) * .058
+        c.chain([ring_(o, -.2, .080), ring_(o * 1.02, .75, .112), ring_(o, 1.7, .110), ring_(o * .95, 2.6, .088)], [.040, .040, .037, .030], ['frontLb'], .012, 'finger', mirror=True)
+    c.chain([ring_(.075, 3.6, .085), ring_(.125, 3.0, .110), ring_(.120, 2.2, .118)], [.044, .040, .030], ['frontLb'], .016, 'finger', mirror=True)
     c.chain([(.20, .46, 0), (.245, .28, .05), (.245, .12, .02)], [.185, .140, .110], ['backL', 'backLb', 'backLb'], .06, 'leg', mirror=True)
     c.ball((.255, .075, .10), (.140, .078, .200), 'backLb', .05, 'foot', turn=(0, 10, 0), mirror=True)
     for dx in (-.055, .015, .085):
@@ -698,6 +782,10 @@ def oni(red=True):
         return on * ((strands(P, F, .018, .25) - .5) * .016 + (strands(P, F, .05, .35) - .5) * .02) + (1 - on) * ((noise(P, 24) - .5) * .008 + (noise(P, 60) - .5) * .003)
     c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=8000, clump=lambda c, V, N: (strands(V, c.flow(V, N), .06, .3) - .5) * .022 * smooth(.03, 0, c.near(V, 'mane')))
     c.eye((.40, .06, .90), .060, .052, '#ffd23c' if red else '#7ff0ff', deep, slit=.55, roll=18, only=('head', 'brow', 'cheek', 'jaw'))
+    # Claws.
+    for i in range(4):
+        o = (i - 1.5) * .055
+        fang(c, ring_(o, 2.55, .108), ring_(o, 3.05, .082), .020, 'frontLb', '#3a2620' if red else '#1c2038')
     # Fangs from below, teeth.
     for x, l, r in ((.115, .125, .030), (.055, .050, .018), (.015, .040, .015)):
         z = .335 - x * .45
@@ -715,18 +803,24 @@ def oni(red=True):
         horn(h + [0, .20, .16], h + [0, .66, .22], h + [0, .42, .30], .080, False)
         horn(h + [.19, .17, .04], h + [.30, .34, .02], h + [.27, .24, .05], .045, True)
     # Tiger skin with a belt of rope and gourds.
-    n = 30
+    n = 96
     a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
     rows = []
-    zig = .035 * (np.arange(n) % 2) + .03 * np.sin(a * 3)
-    for t in (0, .3, .65, 1.):
+    zig = .040 * np.abs((np.arange(n) % 6) - 3) / 3 + .03 * np.sin(a * 3)
+    for t in np.linspace(0, 1, 9):
         r = .345 + .055 * t
         rows.append(np.stack([np.sin(a) * r * 1.06, .52 - t * (.215 + zig), np.cos(a) * r * .94 + .015], 1))
     R = np.array(rows)
     V, T = grid(np.concatenate([R, R[::-1] * [.93, 1, .93]]), True)
     for _ in range(1):
         pass
-    st = smooth(.1, .5, np.sin(np.tile(a, 8) * 7 + V[:, 1] * 26))
+    # Stripes that taper: from the belt down and from the hem up, never the same twice.
+    A_, q = np.tile(a, 18), (.52 - V[:, 1]) / .235
+    st = 0.
+    for i in range(15):
+        at, up = i / 15 * 2 * np.pi + .13 * np.sin(i * 7.), i % 2
+        dist = np.abs((A_ - at - .16 * np.sin(q * 3. + i * 2.) + np.pi) % (2 * np.pi) - np.pi)
+        st = np.maximum(st, smooth(.022, .0, dist - .078 * np.clip(q if up else 1.05 - q, 0, 1) ** .8))
     tiger = mix(np.tile(rgb('#f2a93a') if red else rgb('#e8e2d6'), (len(V), 1)), rgb('#2a1a18'), st)
     f = V[T].mean(1)
     mid = f * [.965, 1, .965]

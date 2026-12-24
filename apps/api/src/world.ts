@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
+import { ACTIONS, CHAT_PACE, CRANE_OPEN, KITTEN_CALL, KITTEN_HIDE, RULES, isDig, classOf, readAbyss, rivalOf, readHome, readPick, readStep, type AbyssMessage, type AbyssPrize, type AloneNews, type ArenaNo, type CraneNews, type KittenNews, type FightGain, type FightKiNews, type StillOn, type StrollStep, type Weather, type WorldSnapshot } from '@towncoded/shared';
 import { Engine, GameError } from './engine/engine.js';
 import { ReadTally, SAVING } from './reads.js';
 import type { Env } from './env.js';
@@ -12,6 +12,7 @@ import { AbyssHall } from './abyss.js';
 import { Arena, type Fencer, type Islander } from './arena.js';
 import { sha256Hex } from './engine/util.js';
 import { open, safeKey, seal } from './keySafe.js';
+import { odd } from './odd.js';
 import { RESTING, dayLimit } from './limits.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
@@ -39,6 +40,8 @@ interface ArenaLine {
   who?: Fencer;
 }
 
+/** Before the ten seconds of quiet after which the object sleeps. */
+const QUIET_MS = 5000;
 /** Changes within this window are sent to viewers as one snapshot. */
 const BROADCAST_DELAY_MS = 1500;
 /** A cached snapshot is reused while the world version is unchanged, up to this age. */
@@ -61,6 +64,7 @@ const OPEN_READS = new Set([
 export class World extends DurableObject<Env> {
   private readonly engine: Engine;
   private readonly reads: ReadTally;
+  private quiet: ReturnType<typeof setTimeout> | null = null;
   // Aggregate counts only, lifetime of this Durable Object instance. Never persisted or sent to players.
   private readonly workload = { since:Date.now(), calls:0, hits:0, builds:0 };
   private readonly limits = new RateLimiter();
@@ -68,7 +72,7 @@ export class World extends DurableObject<Env> {
     now: () => Date.now(),
     toOwner: (o, m) => this.send(`o:${o}`, JSON.stringify(m)),
     toIsland: (i, m) => this.send(`i:${i}`, JSON.stringify(m)),
-    won: (w, l, left) => {
+    won: (w, l, left) => this.written('fight_won', undefined, () => {
       const before = [w, l].map((o) => this.engine.growthOf(o).xp);
       this.engine.fightWon(w, l, left);
       [w, l].forEach((o, i) => {
@@ -76,7 +80,7 @@ export class World extends DurableObject<Env> {
         const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before[i]! };
         this.send(`o:${o}`, JSON.stringify(news));
       });
-    },
+    }),
     stake: (from, to, ki) => {
       const pool = this.engine.stakeFight(from, to, ki);
       this.ctx.waitUntil(this.scheduleBroadcast());
@@ -89,20 +93,20 @@ export class World extends DurableObject<Env> {
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     settle: (id, pool, winner) => {
-      for (const { ownerId, ...k } of this.engine.settleFight(pool, winner)) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
+      for (const { ownerId, ...k } of this.written('fight_ki', [], () => this.engine.settleFight(pool, winner))) this.send(`o:${ownerId}`, JSON.stringify({ type: 'fight_ki', id, ...k } satisfies FightKiNews));
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     homes: (i) => this.engine.homesOn(i),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     elsewhere: (o) => this.ground.playing(o) || this.abyss.inside(o) || this.arena.fighting(o),
     master: (i, handle, at) => this.send(`i:${i}`, JSON.stringify({ type: 'walk', handle, at })),
-    practiced: (o, level, won, free) => {
+    practiced: (o, level, won, free) => this.written('practiced', undefined, () => {
       const before = this.engine.growthOf(o).xp;
       const tokens = this.engine.practiceDone(o, level, won, free);
       const now = this.engine.growthOf(o);
       const news: FightGain = { type: 'fight_xp', ...now, gain: now.xp - before, practice: { level, won, tokens, ...(free ? { free } : {}) } };
       this.send(`o:${o}`, JSON.stringify(news));
-    },
+    }),
   });
   private readonly ground: Playground = new Playground({
     now: () => Date.now(),
@@ -111,7 +115,7 @@ export class World extends DurableObject<Env> {
     here: (island) => this.contenders().filter((c) => c.island === island),
     walking: (o) => this.ctx.getWebSockets(`walk:${o}`).some(outside),
     fighting: (o) => this.fights.fighting(o) || this.abyss.inside(o),
-    done: (kind, players) => this.engine.isleDone(kind, players),
+    done: (kind, players) => this.written('isle_done', new Map(), () => this.engine.isleDone(kind, players)),
   });
   private readonly together = new Together({
     now: () => Date.now(),
@@ -128,9 +132,9 @@ export class World extends DurableObject<Env> {
     busy: (o) => this.fights.fighting(o) || this.ground.playing(o) || this.abyss.inside(o),
     rings: (i) => this.snapshot(i).data.island.rings ?? 0,
     has: (o, bait) => this.engine.baitsOf(o)[bait] > 0,
-    bite: (o, bait) => this.engine.bite(o, bait),
+    bite: (o, bait) => this.written('bite', null, () => this.engine.bite(o, bait)),
     land: (o, fish, size) => {
-      const news = this.engine.landLive(o, fish, size);
+      const news = this.written('land', null, () => this.engine.landLive(o, fish, size));
       this.ctx.waitUntil(this.scheduleBroadcast());
       return news;
     },
@@ -155,18 +159,18 @@ export class World extends DurableObject<Env> {
     },
     start: (owners, hard) => this.engine.abyssStart(owners, hard),
     end: (row, floor, won, ms) => {
-      const best = this.engine.abyssEnd(row, floor, won, ms);
+      const best = this.written('abyss_end', false, () => this.engine.abyssEnd(row, floor, won, ms));
       if (won) this.ctx.waitUntil(this.scheduleBroadcast());
       return best;
     },
     cleared: (owners, week, floor, hard) => {
-      const got = this.engine.abyssCleared(owners, week, floor, hard);
+      const got = this.written('abyss_floor', new Map<number, AbyssPrize>(), () => this.engine.abyssCleared(owners, week, floor, hard));
       this.ctx.waitUntil(this.scheduleBroadcast());
       return got;
     },
-    deeper: (owners, week, floor, ms) => this.engine.abyssDeeper(owners, week, floor, ms),
+    deeper: (owners, week, floor, ms) => this.written('abyss_deeper', new Map<number, AbyssPrize>(), () => this.engine.abyssDeeper(owners, week, floor, ms)),
     back: (owners, floor) => {
-      this.engine.abyssBack(owners, floor);
+      this.written('abyss_back', undefined, () => this.engine.abyssBack(owners, floor));
       this.ctx.waitUntil(this.scheduleBroadcast());
     },
     pal: (o) => this.engine.abyssPal(o),
@@ -197,7 +201,10 @@ export class World extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.engine = new Engine(ctx.storage, { baseUrl: env.PUBLIC_URL });
-    this.reads = new ReadTally(this.engine);
+    this.reads = new ReadTally(this.engine, Date.now, (work) => {
+      if (this.quiet) clearTimeout(this.quiet);
+      this.quiet = setTimeout(work, QUIET_MS);
+    });
     this.reads.charge('start');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -254,6 +261,19 @@ export class World extends DurableObject<Env> {
       clearInterval(this.fightTimer);
       this.fightTimer = null;
     }, 50);
+  }
+
+  /**
+   * What a game writes when something happens in it. If the database says no, the game goes on with `otherwise`: thrown inside a tick, a floor
+   * just won would be won again twenty times a second, for ever, and nobody would go down.
+   */
+  private written<T>(name: string, otherwise: T, work: () => T): T {
+    try {
+      return work();
+    } catch (e) {
+      this.tickFault(name, e);
+      return otherwise;
+    }
   }
 
   private readonly faults = new Map<string, number>();
@@ -317,6 +337,7 @@ export class World extends DurableObject<Env> {
   // WebSocket viewers
 
   override async fetch(request: Request): Promise<Response> {
+    this.reads.count('asked');
     try {
       return await this.open(request);
     } finally {
@@ -340,14 +361,33 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [`i:${island}`, ipTag]);
+    this.company(island);
     server.send(first.json);
     server.send(JSON.stringify({ type: 'presence', online: this.onlineOwners().length }));
-    for (const f of [...this.fights.current(island), ...this.ground.current(island), ...this.together.current(island), ...this.angling.current(island), ...this.abyss.current(island)]) server.send(JSON.stringify(f));
+    const fights = this.fights.current(island), games = this.ground.current(island), rides = this.together.current(island), lines = this.angling.current(island);
+    for (const m of [...fights, ...games, ...rides, ...lines, ...this.abyss.current(island)]) server.send(JSON.stringify(m));
+    // A page that lost its line (a new version went online, a phone without signal) lets go of what is over meanwhile.
+    server.send(JSON.stringify({ type: 'now', fights: fights.map((m) => m.f.id), game: games[0]?.g.id ?? null, riders: rides.flatMap((m) => (m.type === 'carry' ? [m.who] : [])), lines: lines.map((m) => m.handle) } satisfies StillOn));
     for (const ws of this.ctx.getWebSockets('walk')) {
       const who = walkerOf(ws);
       if (who?.home && who.island === island) server.send(indoors(who));
     }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * Tells who walks on an island whether anybody else has it open: the only line there is their own, and nobody hears each of their steps.
+   * `gone`: a line that is closing now.
+   */
+  private company(island: number, gone?: WebSocket): void {
+    const open = this.ctx.getWebSockets(`i:${island}`).filter((ws) => ws !== gone && ws.readyState === WebSocket.OPEN).length;
+    // More than two were already together before this one came, or still are.
+    if (open > 2) return;
+    const text = JSON.stringify({ type: 'alone', alone: open < 2 } satisfies AloneNews);
+    for (const ws of this.ctx.getWebSockets('walk')) {
+      const who = walkerOf(ws);
+      if (who?.island === island) this.send(`walk:${who.owner}`, text);
+    }
   }
 
   /**
@@ -414,7 +454,10 @@ export class World extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['walk', tag]);
     pair[1].serializeAttachment({ ...who, owner: ownerId });
+    // It may come back from a descent that is over: a restart of the world ends them all.
+    if (!this.abyss.inside(ownerId) && !this.abyss.waiting(ownerId)) this.send(tag, JSON.stringify({ type: 'abyss_off', lost: true } satisfies AbyssMessage));
     this.arrived(ownerId);
+    this.company(who.island);
     this.friendHere({ ...who, owner: ownerId });
     if (this.engine.craneWaits(ownerId)) this.send(tag, JSON.stringify({ type: 'crane' } satisfies CraneNews));
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -516,7 +559,7 @@ export class World extends DurableObject<Env> {
     } catch {
       // not for us
     }
-    if (!hi || typeof hi !== 'object') return;
+    if (!hi || typeof hi !== 'object' || odd(hi)) return;
     const no = (why: ArenaNo) => ws.send(JSON.stringify({ type: 'arena_no', why }));
     const body = hi.member ? (line.owner == null ? null : this.engine.arenaBody(line.owner)) : null;
     if (hi.member && !body) return no('signin');
@@ -702,8 +745,12 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    this.reads.count('heard');
     try {
       this.heard(ws, message);
+    } catch (e) {
+      // One bad word is only not listened to. A day that is over says so elsewhere.
+      if (!dayLimit(e)) this.tickFault('line', e);
     } finally {
       this.reads.charge('walk');
     }
@@ -743,8 +790,16 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    const tags = this.ctx.getTags(ws);
+    let tags: string[];
+    try {
+      tags = this.ctx.getTags(ws);
+    } catch {
+      // We closed it ourselves and it has already been let go: its spirit was sent away then, and it has no name any more.
+      return;
+    }
     if (tags.includes('chat')) this.presenceBroadcast(ws);
+    const looked = tags.find((t) => t.startsWith('i:'));
+    if (looked) this.company(Number(looked.slice(2)), ws);
     if (tags.includes('walk')) this.walked(ws, null);
     if (tags.includes('arena')) {
       this.cutArena(ws, 1000);
@@ -766,6 +821,7 @@ export class World extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    this.reads.count('asked');
     try {
       await this.rung();
     } finally {
@@ -850,6 +906,7 @@ export class World extends DurableObject<Env> {
 
   async call(op: string, cx: CallContext, body: Record<string, unknown> = {}): Promise<CallResult> {
     this.asking = null;
+    this.reads.count('asked');
     const r = await this.answer(op, cx, body);
     // Only actions that exist: the text of a refused request is not worth a name.
     this.reads.charge(r.status === 200 && (op === 'sessionAct' || op === 'agentAct') ? `${op}:${String(body.action)}` : op, 1, op === 'signal' ? null : this.asking);
@@ -877,6 +934,7 @@ export class World extends DurableObject<Env> {
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
     if (!this.spared(op, cx)) return { status: 503, body: { ...RESTING, limit: 'saving' } };
+    if (odd(body)) return { status: 400, body: { error: 'bad_request', message: 'The request has fields that cannot be read.' } };
     try {
       if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
       if (op === 'keyShow') return { status: 200, body: await this.showKey(cx, body.id) };
@@ -1725,7 +1783,13 @@ export class World extends DurableObject<Env> {
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
     this.reads.charge('other');
-    const r = this.engine.tick();
+    let r = { taxed: 0, dropped: 0 };
+    try {
+      r = this.engine.tick();
+    } catch (err) {
+      // The jobs that did not fail are done, and which one did is already written for the admins.
+      console.error('tick', err);
+    }
     this.reads.charge('tick');
     // Once a week: a backup of every table to KV (the previous one is deleted after the new one is saved) and a
     // point-in-time bookmark of this Durable Object (Cloudflare keeps restore points for 30 days).

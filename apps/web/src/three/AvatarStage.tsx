@@ -17,6 +17,7 @@ import { Vox } from './Vox';
 import type { Walk } from './walkers';
 import { GraphicAsset } from './GraphicAssetBoundary';
 import { PortraitFallback } from './PreviewFallback';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 const portraitCenter = new THREE.Vector3();
@@ -72,8 +73,9 @@ export function AvatarStage({ tailor, stitch, look, outfit = null, dye, steed, h
   );
   return (
     <GraphicAsset fallback={<PortraitFallback look={look} name={name} />}>
-      <Canvas style={tailor ? { borderRadius: 12, contain: 'inline-size' } : undefined} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.48,.42,4.63] : framedEffect ? [2.4, 1.76, 8.4] : detailedGraphics ? [2.16, 1.62, 7.65] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
+      <Canvas style={tailor ? { borderRadius: 12, contain: 'inline-size' } : undefined} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: 26, position: tailor && detailedGraphics ? [.48,.42,4.63] : framedEffect ? [2.08, 1.54, 7.25] : detailedGraphics ? [1.88, 1.42, 6.62] : [0, 1.5, 8.2] }} onCreated={({ camera }) => camera.lookAt(0, 0.35, 0)}>
         <Release />
+        <DeepPicture />
         {framedEffect && !fitting && <EffectFit />}
         {fitting && <FittingDrive drive={drive} fitting={fitting} worn={agent} />}
         <Suspense fallback={null}>

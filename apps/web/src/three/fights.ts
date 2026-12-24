@@ -131,7 +131,11 @@ export function setPit(b: Bout | null) {
 }
 export const inPit = () => pit;
 /** Hands free again: a new floor begins, or somebody got up. */
-export const freshHands = () => void (hands = idle());
+export const freshHands = () => {
+  hands = idle();
+  owed = [];
+  doused = [];
+};
 /** Whether its blows count now, and its share of energy. */
 export function energyOf(handle: string): { go: boolean; ki: number } | null {
   const l = fightOf(handle);
@@ -148,7 +152,7 @@ export const onHill = () => pit ?? (hill && hill.me != null && !myFight() ? hill
 export const steered = () => (wire ? myHandle : null);
 export const sayWord = (text: string) => wire?.(text);
 
-const idle = () => ({ busy: 0, cover: 0, stunned: 0, guard: 0, guardRest: 0, charge: 0, lit: 0, gather: 0, chain: 0, chainAt: 0, next: null as null | { move: FightMove; until: number } });
+const idle = () => ({ busy: 0, cover: 0, stunned: 0, guard: 0, guardRest: 0, charge: 0, lit: 0, gather: 0, heard: 0, chain: 0, chainAt: 0, next: null as null | { move: FightMove; until: number } });
 export let hands = idle();
 /** Presses made a moment too early are kept this long. */
 const EARLY_MS = 320;
@@ -168,6 +172,37 @@ function refused(): false {
   }
   return false;
 }
+/** How long the page waits for the server to say that something asked has begun. */
+const ANSWER_MS = 800;
+/**
+ * Energy spent here that the server has not taken yet: what it says in the meantime is still about before, and would give it
+ * back for a moment. Never answered: it did not happen, and the energy is there again.
+ */
+let owed: { m: FightMove; n: number; at: number }[] = [];
+function spend(live: Bout, m: FightMove, n: number) {
+  owed.push({ m, n, at: performance.now() });
+  live.ki[live.me!] = Math.max(0, (live.ki[live.me!] ?? 0) - n);
+}
+/** The energy of our own spirit as the server knows it, less what is on its way. */
+export const kiLeft = (n: number) => Math.max(0, owed.reduce((k, o) => k - o.n, n));
+function paid(e: FightEvent & { k: 'move' | 'skill' }) {
+  const shot = e.k === 'move' && (e.m === 'bolt' || e.m === 'blast');
+  const i = owed.findIndex((o) => (e.k === 'skill' ? o.m === 'skill' || o.m === 'art' : shot ? o.m === 'bolt' || o.m === 'blast' : o.m === e.m));
+  if (i >= 0) owed.splice(i, 1);
+}
+/** When the aura was put out here: the server says it again, and that is no news. */
+let doused: number[] = [];
+/** What was asked and never answered did not happen. */
+function doubt(live: Bout) {
+  const now = performance.now(), h = hands;
+  while (owed.length && now - owed[0]!.at > ANSWER_MS) live.ki[live.me!] = Math.min(RULES.fight.ki, (live.ki[live.me!] ?? 0) + owed.shift()!.n);
+  // A lit aura is spoken of five times a second: a longer silence means it is out.
+  if (h.gather ? h.heard >= h.gather : !h.lit) return;
+  if (now - Math.max(h.lit || h.gather, h.heard) < ANSWER_MS) return;
+  h.lit = h.gather = 0;
+  acts.delete(live.who[live.me!]!.handle);
+}
+
 /** The server would not believe a slide now. */
 export const reeling = () => performance.now() < hands.stunned;
 const open = () => (hands.guard = hands.charge = hands.lit = hands.gather = 0);
@@ -210,6 +245,7 @@ export function press(move: FightMove): boolean {
   if (move === 'relax') {
     if (h.next?.move === 'gather') h.next = null;
     if (!h.lit && !h.gather) return false;
+    doused.push(now);
     open();
     return say();
   }
@@ -254,7 +290,7 @@ export function press(move: FightMove): boolean {
     open();
     asked(which, id);
     h.busy = h.cover = now + F.skills[id].busy;
-    live.ki[live.me] = ki - F.skills[id].ki;
+    spend(live, move, F.skills[id].ki);
     return say();
   }
   // On the hill there is only what hands can do.
@@ -277,14 +313,14 @@ export function press(move: FightMove): boolean {
     if (ki < F[move].ki) return refused();
     open();
     occupy(move);
-    live.ki[live.me] = ki - F[move].ki;
+    spend(live, move, F[move].ki);
     return say();
   }
   if (ki < F.ki) return refused();
   open();
   occupy('special');
-  live.ki[live.me] = 0;
-  return say((mine ? specialMs(farFrom(live)) : F.special.windup) / 1000);
+  spend(live, move, F.ki);
+  return say((mine || live.pit ? specialMs(farFrom(live)) : F.special.windup) / 1000);
 }
 /** Tiles to the nearest of the others, as they are drawn. */
 function farFrom(live: Bout): number {
@@ -297,6 +333,8 @@ function farFrom(live: Bout): number {
 /** Tries again the press that came too early. Called every frame. */
 export function pump(standing = true) {
   forgive();
+  const mine = myFight(), live = mine ? boutOf(mine) : onHill();
+  if (live?.me != null) doubt(live);
   if (power.held && standing && !hands.lit && !hands.next && !hands.guard && !hands.charge && !hands.gather) press('aura');
   if (!hands.next && !hands.guard && performance.now() >= hands.stunned) {
     if (kept.guard) press('guard');
@@ -383,7 +421,8 @@ export function tell(live: Bout, e: FightEvent) {
     if (who && ms) gesture(who, m, n, ms);
     else act(e.who, m, n);
   } else if (e.k === 'glow') {
-    if (live.ki[e.who] !== undefined) live.ki[e.who] = e.n;
+    if (e.who === live.me) hands.heard = now;
+    if (live.ki[e.who] !== undefined) live.ki[e.who] = e.who === live.me ? kiLeft(e.n) : e.n;
   } else if (e.k === 'end') {
     hands = idle();
     if (e.winner != null) act(e.winner, 'win');
@@ -398,22 +437,36 @@ export function tell(live: Bout, e: FightEvent) {
 }
 /** A blow said by the server. Our own moves were already shown when the key was pressed; only a guard lowered by the server is news. */
 export function hearBlow(live: Bout, e: FightEvent) {
+  if (!live.duel && (e.k === 'move' || e.k === 'skill') && e.who === live.me) paid(e);
   const own = e.k === 'move' && e.who === live.me;
   // Tired arms: the key has to be pressed again.
   if (own && e.m === 'drop') kept.guard = false;
   if (own && e.m === 'drop' && hands.guard) Object.assign(hands, { guard: 0, guardRest: performance.now() + RULES.fight.guard.restMs });
-  else if (own) return;
+  else if (own && e.m === 'relax') {
+    doused = doused.filter((at) => performance.now() - at < ANSWER_MS);
+    if (doused.shift() !== undefined || !(hands.lit || hands.gather)) return;
+    // Put out by the server (carried too far from where it was lit): here it is out too, and held down it lights up again.
+    hands.lit = hands.gather = 0;
+  } else if (own) {
+    if (e.m === 'aura' || e.m === 'gather') hands.heard = performance.now();
+    return;
+  }
   tell(live, e);
 }
 
 export function hearFight({ f, e }: FightMessage) {
+  const side = sideOf(f);
+  // What the server says next already counts this one.
+  if (side != null && (e?.k === 'move' || e?.k === 'skill') && e.who === side) paid(e);
+  if (side != null && f.phase === 'go') f.ki[side] = kiLeft(f.ki[side]);
+  else if (side != null) owed = [];
   const old = lives.get(f.id);
   const live: Live = old ?? { f, until: 0, me: null };
   if (old && old.f.phase === 'over') return;
   const phase = old?.f.phase;
   live.f = f;
   live.until = performance.now() + f.left;
-  live.me = sideOf(f);
+  live.me = side;
   lives.set(f.id, live);
   for (const w of f.who) if (!seats.has(w.handle)) seats.set(w.handle, { x: 0, y: 0, z: 0, yaw: 0 });
   if (f.phase === 'ready' && phase !== 'ready') {
@@ -436,6 +489,14 @@ export function forgetFight(id: number) {
       dropTail(w.handle);
     }
   changed();
+}
+/** The page has its line back: the duels that are not going on any more never told their end. */
+export function keepFights(ids: readonly number[]) {
+  for (const [id, l] of lives) {
+    if (ids.includes(id) || l.f.phase === 'over') continue;
+    if (l.me != null) window.dispatchEvent(new Event('tc-cut'));
+    forgetFight(id);
+  }
 }
 export function forgetFights() {
   for (const id of [...lives.keys()]) forgetFight(id);

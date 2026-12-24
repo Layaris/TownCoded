@@ -1,7 +1,9 @@
+import { townNow } from '../townClock';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang, type Lang } from '../i18n';
+import { whyNot } from '../why';
 import { askConfirm } from '../components/ConfirmHost';
 import { GameIcon, type GameIconName } from '../components/GameIcon';
 import { Modal } from '../components/Modal';
@@ -253,7 +255,7 @@ export default function GamesPage() {
   const [bjTo, setBjTo] = useState('');
   const [attackTarget, setAttackTarget] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   const load = (h: string | null) =>
     api
       .get<Games>(h ? `/session/games/${h}` : '/games')
@@ -262,7 +264,7 @@ export default function GamesPage() {
         // Arrived from a profile's "challenge" link: jump to the challenge box once it is drawn.
         if (location.hash === '#duel') requestAnimationFrame(() => document.getElementById('duel')?.scrollIntoView({ block: 'start' }));
       })
-      .catch(() => setMsg(t.common.error));
+      .catch((e) => setMsg(whyNot(e, t)));
   useEffect(() => {
     api
       .get<SessionInfo & { signedIn?: false }>('/session')
@@ -272,7 +274,7 @@ export default function GamesPage() {
         void load(a?.handle ?? null);
       })
       .catch(() => void load(null));
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(townNow()), 1000);
     return () => clearInterval(id);
   }, []);
   // A challenge arrived or was answered elsewhere (the floating ⚔️ button, another tab): show the current lists, so a
@@ -305,7 +307,7 @@ export default function GamesPage() {
       // Reloads this page and the floating challenge button (an answered challenge must leave it at once).
       window.dispatchEvent(new Event('tc-games'));
     } catch (e) {
-      const text = e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error;
+      const text = whyNot(e, t);
       setMsg(text);
       setPopup(text);
       // A race closed or a lock changed meanwhile: show the current options.
@@ -355,7 +357,7 @@ export default function GamesPage() {
       setMsg(cap > 0 ? x.aiOn(cap) : x.aiOff);
       void load(handle);
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
 

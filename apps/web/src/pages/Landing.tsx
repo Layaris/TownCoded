@@ -73,7 +73,7 @@ export function Landing() {
           </div>
           <div className="landing-visual panel">
             <div className="landing-window" ref={previewRef} aria-hidden="true">
-              <img className="landing-poster" src="/assets/towncoded-3d-v1/brand/isola-paesaggio-v3.webp"
+              <img className="landing-poster" src="/assets/towncoded-3d-v1/brand/isola-paesaggio-v4.webp"
                 width={1300} height={990} alt="" fetchPriority="high" />
               {world && showPreview && (
                 <div className="landing-live-scene">

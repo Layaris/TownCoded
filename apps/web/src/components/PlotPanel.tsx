@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { ShopThumb } from './ShopThumb';
 import { RankNeed } from './RankNeed';
 import { play } from '../sfx';
@@ -8,6 +9,7 @@ import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, I
 import { petVoice } from '../petVoice';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { RARITY } from './feed';
 import { askConfirm, askNumber } from './ConfirmHost';
 
@@ -76,7 +78,9 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
       await load();
       onChange();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
+      // An offer or a swap that is gone goes from the list too.
+      if (e instanceof ApiError) void load();
     } finally {
       if (body.action === 'capsule') setDrawing(false);
     }
@@ -119,18 +123,18 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
           {rarity && <span className="faint" style={{ fontSize: 12 }}>· {RARITY[lang][rarity]}</span>}
           {i.spot != null && <span className="faint" style={{ fontSize: 12 }}>· {p.spot(i.spot)}</span>}
           {i.listing && <span className="chip">{p.listed(i.listing.price)}</span>}
-          {away && <span className="chip">{p.away(duration(Math.max(0, i.awayUntil! - Date.now()), lang))}</span>}
+          {away && <span className="chip">{p.away(duration(Math.max(0, i.awayUntil! - townNow()), lang))}</span>}
         </span>
         <span className="row" style={{ gap: 4 }}>
           {away ? (
-            i.awayUntil! <= Date.now() ? (
+            i.awayUntil! <= townNow() ? (
               <button className="btn small primary" onClick={() => act({ action: 'collect', inventory_id: i.id }, (r) => (r.empty ? p.cameBackEmpty : p.capsuleGot(name(String(r.item)), RARITY[lang][String(r.rarity)] ?? '') + second(r)))}>
                 <GameIcon name="gift"/> {p.collect}
               </button>
             ) : (
               (() => {
                 // A boost calls the pet home now: priced per hour still away (the server checks it never got dearer).
-                const ki = Math.max(RULES.boosts.minKi, Math.ceil(((i.awayUntil! - Date.now()) / 3_600_000) * RULES.boosts.expeditionKiPerHour));
+                const ki = Math.max(RULES.boosts.minKi, Math.ceil(((i.awayUntil! - townNow()) / 3_600_000) * RULES.boosts.expeditionKiPerHour));
                 return (
                   <button
                     className="btn small"

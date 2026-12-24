@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState, type ComponentProps } from 'react';
 import { CROPS, DYES, DYE_BY_ID, RULES, cropsFor, saddleOf, tintsFor, type Dye, type DyeView } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import type { AvatarStage as Stage } from '../three/AvatarStage';
 import './dyes.css';
@@ -50,7 +51,7 @@ export function DyeWorks({ handle, stage, onChange }: { handle: string; stage: C
       } else setTried(undefined);
       onChange();
     } catch (e) {
-      setNote({ bad: true, text: e instanceof ApiError ? d.errors[e.code] ?? t.common.error : t.common.error });
+      setNote({ bad: true, text: whyNot(e, t, d.errors) });
     } finally {
       setBusy(false);
     }

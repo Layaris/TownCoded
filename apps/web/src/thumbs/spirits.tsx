@@ -98,7 +98,8 @@ function Director() {
       cam.updateProjectionMatrix();
       return;
     }
-    cam.position.set(0, mid + d * (view === 'face' ? 0.05 : 0.12), d);
+    // `&high=0.6`: from above, as the camera of the walk sees who plays.
+    cam.position.set(0, mid + d * Number(query.get('high') ?? (view === 'face' ? 0.05 : 0.12)), d);
     cam.lookAt(0, mid, 0);
     cam.updateProjectionMatrix();
   }, -2);

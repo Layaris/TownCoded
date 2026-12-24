@@ -92,6 +92,22 @@ class Beast(Creature):
         T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
         self.plain(V, T, color, bone, **k)
 
+    def fire(self, points, radii, colors, bone=None, sides=7, n=9, skin=None):
+        """A tongue of living fire: the game makes it flicker, whitens its heart and frays its tip (`FIRE` in creature.ts knows it by
+        rough = 1 with the way from root to tip kept where the metal is). `colors`: root, middle, tip. `bone`: one, or many from root to tip."""
+        p = curve(points, n)
+        r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(radii)), radii)
+        V, T = tube(p, r, sides)
+        k = np.argmin(np.linalg.norm(V[:, None] - p[None], axis=2), 1)
+        T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
+        t = k / (n - 1)
+        if isinstance(bone, (list, tuple)):
+            skin = np.zeros((len(V), len(self.bones)))
+            for i, name in enumerate(bone):
+                skin[:, self.bones.index(name)] += np.clip(1 - np.abs(t * (len(bone) - 1) - i), 0, 1)
+        a, b, d = (np.tile(rgb(x) if isinstance(x, str) else x, (len(V), 1)) for x in colors)
+        self.plain(V, T, mix(mix(a, b, smooth(.05, .5, t)), d, smooth(.5, 1., t)), bone, rough=1., glow=.92, metal=.06 + .94 * t, skin=skin)
+
     def leaf(self, base, tip, wide, up, color, bone, n=7, bend=0., fold=.25, thick=.012, shape=None, edge=None, across=(-1, -.5, 0, .5, 1), **k):
         """A leaf, a petal, a feather: a thin closed blade from base to tip, `up` is the way it faces."""
         base, tip = np.asarray(base, float), np.asarray(tip, float)
@@ -168,6 +184,20 @@ class Beast(Creature):
             tip = a + np.array([1, -k * .7 - .08, -back]) * long
             mid = (a + tip) / 2 + [0, .03, .02]
             self.pipe([a, mid, tip], [thick, thick * .8, thick * .15], rgb(color), bone, 4, 5, rough=.5, mirror=True)
+
+    def smile(self, y, z, wide, glum=False):
+        """The nose and the line of the mouth, down from it and up at the corners, laid on a muzzle `wide` with its tip at height y and depth z. `glum`: corners down, for yokai."""
+        ny, nz = y + .055, z + .085
+        self.nose = np.array([0, ny, nz])
+        if glum:
+            self.mouth = [(0, ny - .03, nz + .02), (.004, ny - .082, nz + .008), (.045, ny - .104, nz - .015), (.108, ny - .066, nz - .065)]
+        else:
+            # Wider than the muzzle and it would go around it: from the front the corners would hang.
+            q = np.array([(0, ny - .03), (.004, ny - .080), (.045, ny - .106), (.092, ny - .092), (.124, ny - .050)]) * [min(1, wide / .15), 1]
+            o = np.stack([q[:, 0], q[:, 1], q[:, 0] * 0 + z - .12], 1)
+            self.mouth = [tuple(m) for m in self.on_body(o, np.tile([0, 0, 1.], (len(q), 1)), -.004, .6)]
+        for a, b in zip(self.mouth, self.mouth[1:]):
+            self.cone(a, b, .009, .009, 'head', .012, op=CUT, mirror=True)
 
     # -- eyes
 

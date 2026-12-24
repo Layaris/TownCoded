@@ -42,6 +42,8 @@ Si misura con `node scripts/island-weight.mjs` (server locale acceso e isola rie
   aggiunta a `busy` o a `stir` in `WorldScene.tsx`. Le ombre si aggiornano 30 volte al secondo (20 sul telefono), non a ogni fotogramma.
 - **Caricamento** (`GraphicAppear.tsx`): dentro la scena usa `SoftGraphic` e non `GraphicAsset`. Il posto resta vuoto, poi il modello cresce dal
   terreno; i cubi compaiono solo se il modello è rotto o ci mette più di 5 secondi.
+- **Ombre degli angoli** (`deep.ts`, solo computer): disegna l'isola su un'immagine e poi la ripassa. Il peso che misura `island-weight.mjs` conta tutti i
+  passaggi. Misurato il 2026-12-23: computer 559 disegni a fotogramma, telefono 294.
 - **Sul telefono** chi si muove (spiriti, animali) usa `ContactShadow` al posto dell'ombra vera.
 
 ## Riempire un'isola in locale

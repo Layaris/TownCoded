@@ -1,6 +1,6 @@
 // The physics of the walk: the same on every screen, solid things with their real shape, a body with a weight.
 import { expect, it } from 'vitest';
-import { GRAVITY, ITEMS, JUMP, type WorldSnapshot } from '@towncoded/shared';
+import { GRAVITY, ITEMS, JUMP, strollGear, type WorldSnapshot } from '@towncoded/shared';
 import { world } from './island';
 import { Heard, Weight } from '../src/three/bodyWeight';
 import { fly } from '../src/three/flight';
@@ -187,3 +187,20 @@ it('the others move at an even pace between the places heard, and stop where the
   expect(h.pace).toBeLessThan(0.05);
 });
 
+
+it('the blue lion leaps once more in the air, and only once; the longest leap is still the one of the tiger', () => {
+  const top = (mount: string) => {
+    const b = fresh({ cloud: true });
+    let high = 0, leaps = 0;
+    // The key is pressed again at every top.
+    for (let i = 0; i < 400 && (i === 0 || !b.grounded); i++) {
+      if (advance(b, { x: 1, z: 0 }, i === 0 || (b.vy < 0.2 && b.vy > -0.5), [], everywhere, SLICE, strollGear({ mount }, true)) === 'jump') leaps++;
+      high = Math.max(high, b.y);
+    }
+    return { high, leaps };
+  };
+  const lion = top('lion_azure'), snow = top('lion_snow'), tiger = top('tiger_royal');
+  expect([lion.leaps, snow.leaps, tiger.leaps]).toEqual([2, 1, 1]);
+  expect(lion.high).toBeGreaterThan(snow.high * 1.5);
+  expect(lion.high).toBeLessThan(tiger.high * 1.05);
+});

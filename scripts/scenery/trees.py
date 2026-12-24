@@ -23,21 +23,32 @@ def leafy(name, dark, mid, light, tile='leaf', count=330, size=.42, seed=3, berr
             for j in range(3):
                 m.put(ball(.032, 0), fade(berries, '#8e1f22'), 'glaze', crease=180, at=p + rng.normal(size=3) * .030, ao=.4)
     if snow:
-        blanket(m, c, r, seed)
+        blanket(m, c, r, seed, size * .92, 170)
     return m
 
 
-def blanket(m, centers, radii, seed, amount=.62, thick=.045, detail=2):
-    """Snow lying on the upper half of soft balls, with a wavy hem."""
+def blanket(m, centers, radii, seed, size, count, detail=3, tile='leaf', deep=.21):
+    """
+    Snow on a crown. Heaps of soft lumps lie on top of each cloud and end where the leaves begin; around them, and in the gaps,
+    sprays of leaves that carry their own snow, so the white goes over into the green a leaf at a time and never in a straight hem.
+    """
+    centers, radii = np.asarray(centers, float), np.broadcast_to(np.asarray(radii, float), (len(centers), 3))
+    rng = np.random.default_rng(seed + 9)
     for i, (c, r) in enumerate(zip(centers, radii)):
         V, T = ico(detail)
-        cut = (noise(V * [1, 0, 1] + i * 3.7 + seed, 2.6) - .5) * .5 + .28
+        # Lumps: the nearest of some points on the cloud decides how high the snow stands, so it bulges between soft valleys.
+        spots = unit(rng.normal(size=(26, 3)) * [1, .8, 1] + [0, .35, 0])
+        near = np.sort(np.linalg.norm(V[:, None] - spots[None], axis=2), axis=1)
+        lump = smooth(.0, .34, near[:, 1] - near[:, 0]) * .75 + .25 * smooth(.75, .1, near[:, 0])
+        cut = .30 + (noise(V * [1, .4, 1] + i * 3.7 + seed, 3.4) - .5) * .75 + (.5 - lump) * .22
         up = V[:, 1] - cut
-        r = np.broadcast_to(np.asarray(r, float), 3)
-        P = V * r * (1 + smooth(-.05, .3, up)[:, None] * thick / r.mean() * 2.4 + .04)
-        keep = (up[T] > -.12).all(1)
-        P[:, 1] -= np.where(up < 0, .02, 0)
-        m.put((P, T[keep]), fade('#fbfdff', '#c9d9ea', a=.0, b=.55, vary=.03), 'cloth', at=c, crease=180, ao=.8, edge=0)
+        P = V * r * (.86 + smooth(-.02, .42, up)[:, None] * deep * (.55 + .9 * lump)[:, None] + .035 * smooth(-.05, .1, up)[:, None])
+        keep = (up[T] > -.10).all(1)
+        white, blue = tone('#fcfeff'), tone('#b4c9e0')
+        C = mix(np.broadcast_to(blue, V.shape), np.broadcast_to(white, V.shape), np.clip(.25 + .55 * smooth(.0, .5, up) + .35 * (lump - .4), 0, 1))
+        raw(m, P + c, T[keep], C, 'cloth', ao=.7)
+    # Leaves with their snow: many at the hem, fewer on the top, where they come through the heap.
+    sprays(m, centers, radii, count, size, tile, '#9fb8d0', '#dce8f3', '#ffffff', seed + 31, core=.1, core_detail=0, skip_below=.02, shell=(.90, 1.03), lean=.45, bend=.34, ao=.4)
 
 
 def conifer(name, tiers, snow=False, seed=5):
@@ -152,7 +163,7 @@ def plaza(name, seed=21, season='spring'):
     m.put(place(lathe([[2.02, -.12], [1.9, .04], [1.2, .09], [0, .10]], 34, 9)), stone('#7f9a55' if season != 'winter' else '#e4edf1', seed=4, vary=.22 if season != 'winter' else .06), 'leaf', crease=180)
     for i in range(24):
         a = TAU * i / 24 + rng.uniform(-.03, .03); s = rng.uniform(.9, 1.12)
-        m.put(rock((.30 * s, .17 * s, .22), seed + i, 1, cuts=6), stone('#c2beb0', moss=.30, seed=i), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0))
+        m.put(rock((.31 * s, .19 * s, .23), seed + i, 3 if i % 2 else 2, cuts=5, rough=.05), stone('#b9b6aa', moss=.26, seed=i, low='#7d7a70'), 'stone', at=(np.sin(a) * 2.12, .03, np.cos(a) * 2.12), turn=(0, np.degrees(a), 0), crease=180)
     # The rope lies on the bark: how far the trunk comes out at each angle is read from the trunk itself.
     B = m.bits[0]['V']
     B = B[(B[:, 1] > 1.02) & (B[:, 1] < 1.34)]
@@ -197,7 +208,7 @@ def plaza(name, seed=21, season='spring'):
     # Winter: leaves white with frost under the snow.
     if season == 'winter':
         sprays(m, c, r, 700, 1.10, 'leaf', '#7d93a6', '#b3c8d4', '#eef5f8', seed + 8)
-        blanket(m, c, r, seed, thick=.16, detail=3)
+        blanket(m, c, r, seed, 1.0, 620)
     return m
 
 
@@ -206,9 +217,9 @@ MODELS = {
     'ambiente/snow_pine-v4': lambda n: conifer(n, FIR, snow=True),
     'ambiente/round_tree-v4': lambda n: leafy(n, '#2c6638', '#68a944', '#cfe67c', seed=3),
     'ambiente/maple_autumn-v4': lambda n: leafy(n, '#a83220', '#ec6f26', '#ffcb5c', tile='maple', spots=[('#f9b23c', .20), ('#cf4226', .18)], count=330, size=.44, seed=3),
-    'ambiente/snow_rowan-v3': lambda n: leafy(n, '#1f4a40', '#3f8063', '#9cc9a0', seed=3, count=260, berries='#e0403a', snow=True),
+    'ambiente/snow_rowan-v4': lambda n: leafy(n, '#1f4a40', '#3f8063', '#9cc9a0', seed=3, count=260, berries='#e0403a', snow=True),
     'catalogo/sakura_tree-v3': sakura,
-    'ambiente/plaza_sakura-v5': plaza,
-    'ambiente/plaza_leaves-v3': lambda n: plaza(n, season='leaves'),
-    'ambiente/plaza_winter-v3': lambda n: plaza(n, season='winter'),
+    'ambiente/plaza_sakura-v6': plaza,
+    'ambiente/plaza_leaves-v4': lambda n: plaza(n, season='leaves'),
+    'ambiente/plaza_winter-v5': lambda n: plaza(n, season='winter'),
 }

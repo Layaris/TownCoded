@@ -82,7 +82,7 @@ export function useClimb(handle: string, steering: MutableRefObject<Steering>, d
           }, CARD_MS);
           return;
         }
-        const sent = api.post<ClimbResult>('/session/act', { action: 'climb', handle, step: 'finish', week, ms: time, trace });
+        const sent = api.finish<ClimbResult>({ action: 'climb', handle, week, ms: time, trace });
         // Shown together, and an answer that fails early is not left alone.
         sent.catch(() => undefined);
         timer = setTimeout(() => {

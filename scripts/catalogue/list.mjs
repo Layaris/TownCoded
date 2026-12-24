@@ -27,12 +27,12 @@ const PLACES = {
   'luoghi/arcade-v6': 'Sala giochi', 'luoghi/greater-torii-v6': 'Grande torii', 'luoghi/sky-pagoda-v5': 'Pagoda del cielo', 'luoghi/sky-bridge-v4': 'Ponte celeste', 'luoghi/lantern-post-v5': 'Lampione di carta',
   'luoghi/covered-market-v5': 'Mercato coperto', 'luoghi/orders-v6': 'Bacheca degli ordini', 'luoghi/wayside-shrine-v6': 'Santuario dell’anello', 'luoghi/market-courtyard-v6': 'Cortile del mercato',
   'luoghi/resting-courtyard-v5': 'Cortile per riposare', 'luoghi/shrine-courtyard-v6': 'Cortile del santuario', 'luoghi/scaffold-v4': 'Cantiere pubblico', 'luoghi/home-scaffold-v4': 'Cantiere di una casa',
-  'luoghi/sky-ferry-v5': 'Traghetto del cielo', 'luoghi/ferry-pier-v5': 'Molo del traghetto', 'luoghi/night-market-v4': 'Bancarella notturna', 'luoghi/traveler-v4': 'Mercante viandante', 'luoghi/wish-lantern-v4': 'Lanterna dei desideri',
+  'luoghi/sky-ferry-v5': 'Traghetto del cielo', 'luoghi/ferry-pier-v5': 'Molo del traghetto', 'luoghi/night-market-v4': 'Bancarella notturna', 'luoghi/traveler-v5': 'Mercante viandante', 'luoghi/wish-lantern-v4': 'Lanterna dei desideri',
 };
 /** Pieces of the land and small things around, each with the file it comes from. */
 const LAND = {
-  'piazza/stall-v2': 'Bancarella della fiera', 'piazza/host-suzu-v2': 'Suzu, la coniglietta della fiera', 'piazza/host-ren-v2': 'Ren, la volpe della fiera', 'piazza/host-nami-v2': 'Nami, il gatto della fiera', 'piazza/host-kumo-v2': 'Kumo, l’orso della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/mast': 'Palo delle feste', 'piazza/festoon': 'Corda di lanterne delle feste', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp-v2': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish-v4': 'Cristallo dello spirito dell’albero',
-  'ambiente/plaza_sakura-v5': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves-v3': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter-v3': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v4': 'Pino innevato', 'ambiente/snow_rowan-v3': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v4': 'Acero d’autunno', 'ambiente/home_islet-v5': 'Isolotto volante della casa',
+  'piazza/stall-v2': 'Bancarella della fiera', 'piazza/pole-0': 'Palo dei festoni', 'piazza/garland': 'Festone di bandierine', 'piazza/hanging-0': 'Lanterna del ciliegio', 'piazza/mast': 'Palo delle feste', 'piazza/festoon': 'Corda di lanterne delle feste', 'piazza/bench': 'Panchina della piazza', 'piazza/lamp-v2': 'Lampada di pietra della piazza', 'piazza/stele': 'Stele delle opere', 'piazza/standard': 'Stendardo della stele', 'piazza/wish-v4': 'Cristallo dello spirito dell’albero',
+  'ambiente/plaza_sakura-v6': 'Grande ciliegio della piazza', 'ambiente/plaza_leaves-v4': 'Grande ciliegio, estate e autunno', 'ambiente/plaza_winter-v5': 'Grande ciliegio d’inverno', 'ambiente/snow_pine-v4': 'Pino innevato', 'ambiente/snow_rowan-v4': 'Albero tondo d’inverno', 'ambiente/maple_autumn-v4': 'Acero d’autunno', 'ambiente/home_islet-v5': 'Isolotto volante della casa',
   'ambiente/home_islet_stone-v5': 'Pietra sospesa dell’isolotto', 'ambiente/sky_islet-v4': 'Isola lontana nel cielo', 'ambiente/island_ring_2-v5': 'Secondo anello di terra', 'ambiente/island_ring_3-v5': 'Terzo anello di terra', 'ambiente/ascension_crystal-v3': 'Cristallo dell’ascensione',
   'ambiente/plot_fence-v2': 'Recinto del terreno', 'ambiente/plot_sign-v2': 'Cartello con il nome', 'ambiente/clan_banner-v2': 'Stendardo del clan', 'ambiente/delivery_parcel-v2': 'Pacco da consegnare', 'ambiente/work_terminal-v2': 'Terminale dello spirito al lavoro',
   'ambiente/stone_stairs-v2': 'Scale di pietra', 'ambiente/wood_bench-v2': 'Panchina', 'extra/ofuda': 'Spirito di carta, primo grado',
@@ -51,9 +51,11 @@ const SOUNDS = [
   ['Duelli', 'sfx.ts · weaponSound', 'Spada di bambù', 'bokken'], ['Duelli', 'sfx.ts · weaponSound', 'Ventagli', 'fan'], ['Duelli', 'sfx.ts · weaponSound', 'Lancia', 'spear'], ['Duelli', 'sfx.ts · weaponSound', 'Rosario', 'beads'],
 ];
 const MORE_SOUNDS = [
+  ['Natura', 'nature.ts', 'Uccelli di giorno', 'song, call'], ['Natura', 'nature.ts', 'Grilli di notte', 'cricket, bell'], ['Natura', 'sfx.ts · footfall', 'Passi sulla neve', 'step.snow'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Voci dei sei yokai e degli Oni', 'kappa, nurikabe, bakeneko, jorogumo, tengu, umibozu, oni'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Mostri che arrivano, scoppiano, svaniscono', 'foe, burst, gone'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Avviso e colpi sul pavimento', 'warn, slam, water, thunder, beam'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Assi che cedono e cadono', 'crack, fall'],
   ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'Piano, talismano, colpo all’unisono', 'open, floor, clear, pick, unison, exposed'], ['Pagoda Capovolta', 'pitSfx.ts · abyssSound', 'A terra, rialzarsi, vittoria e sconfitta', 'down, lift, won, lost'], ['Pagoda Capovolta', 'pitSfx.ts · useBreath', 'Respiro della pagoda', 'bed.loop'],
+  ['Prossimi dungeon', 'pitSfx.ts · abyssSound', 'Voci dei ventuno mostri nuovi', 'dread: due per mostro, voce e ultimo respiro per i tre signori'],
   ['Duelli', 'classSfx.ts · classSound', 'Abilità delle classi', 'le dieci abilità, la scelta e la scoperta della classe'],
   ['Duelli', 'auraSfx.ts · auraVoice', 'Aura che si carica', 'ruggito che sale finché resta accesa, accordo a energia piena'], ['Duelli', 'auraSfx.ts · energySound', 'Sfere: lancio, carica, sfera grande', 'bolt, gather, blast'],
   ['Duelli', 'auraSfx.ts · energySound', 'Sfere: scoppio, scontro, respinta', 'burst, boom, clash, back'], ['Duelli', 'auraSfx.ts · energySound', 'Scatto verso l’avversario', 'rush'],
@@ -148,12 +150,19 @@ export function buildList(game, root) {
   ]);
   section('Ortaggi', 'Disegni usati nell’orto e nell’album.', CROPS.map((c) => ({ it: c.name.it, id: c.id, pics: [`asset:${SHELF}/immagini-album/${c.id}-v2.webp`] })));
   section('Tesoro del giorno', '', [{ it: 'Forziere', pics: ['treasure:open'] }, ...glb({ hole: 'Buca scavata', spade: 'Vanga' }, 'tesoro/')]);
+  section('Mercanti della fiera', 'Chi tiene la bancarella della grande piazza: uno ogni festa.', Object.entries({ suzu: 'Suzu, la coniglietta', ren: 'Ren, la volpe', nami: 'Nami, il gatto', kumo: 'Kumo, l’orso' }).map(([k, it]) => ({ it, pics: [`life:host:${k}:#57c7b1|stand|1`] })));
   section('Yokai della settimana', 'I mostri che tutta l’isola combatte insieme.', YOKAI.map((y) => ({ it: y.name.it, pics: [`vox:yokai:${y.id}`] })));
   section('Pagoda Capovolta', 'Il dungeon sotto l’isola: portale, sei piani, mostri e yokai.', [
     ...Object.entries({ lantern: 'Lanterna affamata', umbrella: 'Ombrello saltatore', wisp: 'Fuoco fatuo', armour: 'Armatura vuota', crow: 'Corvo di tempesta', spider: 'Ragnetto della Jorogumo', oni_red: 'Oni rosso', oni_blue: 'Oni blu' }).map(([k, it]) => ({ it, note: 'mostro della pagoda', pics: [`life:foe:${k}`] })),
-    ...glb({ 'gate-v2': 'Portale della pagoda', arch: 'Arco della parata', brazier: 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', lamp: 'Lampada del buio' }, 'abissi/'),
-    ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5], ['Piano 6, il fondo', 6]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
+    ...glb({ 'gate-v2': 'Portale della pagoda', arch: 'Arco della parata', 'brazier-v2': 'Braciere', lantern: 'Lanterna appesa', pillar: 'Colonna', tier: 'Tetto capovolto', 'lamp-v2': 'Lampada del buio' }, 'abissi/'),
+    ...[['Piano 1, la sala delle lanterne', 1], ['Piano 2, i ponti nel vuoto', 2], ['Piano 3, gli Oni gemelli', 3], ['Piano 4, il buio', 4], ['Piano 5, la parata notturna', 5]].map(([it, n]) => ({ ...scenes(it, '', `pagoda-piano-${n}`), wide: true, from: ['apps/web/src/three/AbyssScene.tsx', 'apps/web/src/three/pitLook.ts'] })),
+    ...YOKAI.map((y) => ({ ...scenes(`Piano 6, la sala di ${y.name.it}`, 'una settimana ciascuno', `pagoda-signore-${y.id}`), wide: true, from: ['apps/web/src/three/pitAir.ts', 'apps/web/src/three/AbyssScene.tsx'] })),
   ]);
+  section('Mostri dei prossimi dungeon', 'Pronti ma non ancora in nessun dungeon: cinque mostri, un campione e un signore per ognuno dei tre luoghi.', Object.entries({
+    jelly: ['Medusa campana', 'porta sommersa'], drowned: ['Marinaio annegato', 'porta sommersa'], shark: ['Squalo dell’ancora', 'porta sommersa'], shell: ['Orco conchiglia', 'porta sommersa'], fugu: ['Pesce palla', 'porta sommersa'], octopus: ['Akkorokamui, il polpo del torii', 'campione della porta sommersa'], heike: ['Heike, il granchio samurai', 'signore della porta sommersa'],
+    bones: ['Guerriero d’ossa', 'campo delle ossa'], weasel: ['Donnola falce', 'campo delle ossa'], cloth: ['Stoffa stregata', 'campo delle ossa'], tree: ['Albero delle teste', 'campo delle ossa'], well: ['Okiku, la fanciulla del pozzo', 'campo delle ossa'], rider: ['Il cavaliere senza testa', 'campione del campo delle ossa'], gasha: ['Gashadokuro, lo scheletro gigante', 'signore del campo delle ossa'],
+    wheel: ['Ruota di fuoco', 'picco del tuono'], statue: ['Lanterna di pietra che cammina', 'picco del tuono'], thunder: ['Bestia del tuono', 'picco del tuono'], rat: ['Topo di ferro', 'picco del tuono'], drum: ['Tamburo stregato', 'picco del tuono'], fujin: ['Fujin, il dio del vento', 'campione del picco del tuono'], orochi: ['Orochi, il serpente', 'signore del picco del tuono'],
+  }).map(([k, [it, note]]) => ({ it, note, pics: [`life:foe:${k}`] })));
   section('Armi dei duelli e Maestro', '', [
     ...Object.entries({ bokken: 'Spada di bambù', fan: 'Ventaglio da guerra', spear: 'Lancia', beads: 'Rosario' }).map(([w, it]) => ({ it, pics: [`weapon:${w}`] })),
     shape('Maestro Tengu, il viso', 'master:tenguModel'), shape('Tappeto del Maestro', 'master:dojoModel'),
@@ -182,16 +191,16 @@ export function buildList(game, root) {
   ]);
   section('Luce, cielo e tempo', 'L’isola intera a ore e stagioni diverse.', [
     page('Isola, mezzogiorno di primavera', 'isola-giorno'), page('Isola al tramonto', 'isola-tramonto'), page('Isola di notte', 'isola-notte'), page('Isola con la pioggia', 'isola-pioggia'), page('Isola d’inverno con la neve', 'isola-neve'), page('Isola d’autunno', 'isola-autunno'), page('Isola d’estate', 'isola-estate'),
-    page('Camminata', 'cammina', 'isola di prova'),
+    page('Isola nel temporale', 'isola-temporale'), page('Notte d’inverno con l’aurora', 'isola-aurora'), page('Camminata', 'cammina', 'isola di prova'),
   ]);
   section('Pagine e pulsanti', 'Come si presenta il sito, al computer e al telefono.', [
-    page('Pagina iniziale', 'home'), page('Profilo di uno spirito', 'profilo'), page('Mercato', 'mercato'), page('Clan', 'clan'), page('Giochi del santuario', 'giochi'), page('Cimitero', 'cimitero'), page('Tutorial', 'tutorial'), page('I miei spiriti', 'miei-spiriti'), page('Negozio', 'negozio'), page('Pagina iniziale, tema scuro', 'home-scuro'),
-    page('Pagina iniziale, telefono', 'telefono-home'), page('Isola, telefono', 'telefono-isola'), page('I miei spiriti, telefono', 'telefono-miei-spiriti'), page('Negozio, telefono', 'telefono-negozio'),
+    page('Pagina iniziale', 'home'), page('Duello senza iscriversi', 'duello-ospiti'), page('Profilo di uno spirito', 'profilo'), page('Mercato', 'mercato'), page('Clan', 'clan'), page('Giochi del santuario', 'giochi'), page('Cimitero', 'cimitero'), page('Tutorial', 'tutorial'), page('I miei spiriti', 'miei-spiriti'), page('Negozio', 'negozio'), page('Pagina iniziale, tema scuro', 'home-scuro'),
+    page('Pagina iniziale, telefono', 'telefono-home'), page('Duello senza iscriversi, telefono', 'telefono-duello-ospiti'), page('Isola, telefono', 'telefono-isola'), page('I miei spiriti, telefono', 'telefono-miei-spiriti'), page('Negozio, telefono', 'telefono-negozio'),
   ]);
   const asset = (...files) => files.map((f) => `asset:${f}`);
   section('Disegni, icone e carte', '', [
-    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v3.webp`) },
-    { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v2.webp`, `${SHELF}/attivita/riva-notte-v2.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v2.webp`)) }, { it: 'Quadro di oggi', note: 'uno per stagione', pics: asset(...['sakura', 'matsuri', 'momiji', 'yuki'].map((s) => `${SHELF}/brand/oggi-${s}-v2.webp`)) },
+    { it: 'Logo e marchio', pics: asset(`${SHELF}/brand/towncoded-logo.png`, `${SHELF}/brand/towncoded-marchio.png`) }, { it: 'Icona dell’app', pics: ['asset:../icon-512.png'] }, { it: 'Paesaggio della pagina iniziale', wide: true, pics: asset(`${SHELF}/brand/isola-paesaggio-v4.webp`) },
+    { it: 'Riva della pesca', note: 'giorno e notte', wide: true, pics: asset(`${SHELF}/attivita/riva-giorno-v2.webp`, `${SHELF}/attivita/riva-notte-v2.webp`) }, { it: 'Orto dipinto', note: 'tre fasi', wide: true, pics: asset(...[1, 2, 3].map((n) => `${SHELF}/attivita/orto-${n}-v2.webp`)) }, { it: 'Quadro di oggi', note: 'uno per stagione', pics: asset(...['sakura', 'matsuri', 'momiji', 'yuki'].map((s) => `${SHELF}/brand/oggi-${s}-v3.webp`)) },
     { it: 'Carte da gioco', note: '52 carte e il dorso', wide: true, pics: asset('carte/0.svg', 'carte/12.svg', 'carte/25.svg', 'carte/38.svg', 'carte/dorso.svg') },
     { it: 'Icone del gioco', note: `${readdirSync(join(root, 'icone-v3')).filter((f) => f.endsWith('.svg')).length} in tutto`, wide: true, pics: asset(...['attack', 'castle', 'chat', 'forge', 'fox', 'gift', 'market', 'shrine', 'trophy', 'firework'].map((n) => `icone-v3/${n}.svg`)) },
   ]);

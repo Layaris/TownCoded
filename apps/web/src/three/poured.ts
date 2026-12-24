@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { pairDetail } from './FarDetail';
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
+import { handGrain } from './handGrain';
 import { townLight } from './townLight';
 
 /**
@@ -70,7 +71,7 @@ const SNOW = new THREE.Color('#eef4f8');
 function pourOne(spots: readonly PourSpot[], from: 'near' | 'far'): THREE.BufferGeometry {
   let many = 0, corners = 0;
   for (const { piece } of spots) for (const part of piece[from]) { many += part.glow.length; corners += part.index.length; }
-  const at = new Float32Array(many * 3), normal = new Int8Array(many * 4), color = new Uint16Array(many * 3), glow = new Uint8Array(many), index = many > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
+  const at = new Float32Array(many * 3), normal = new Int8Array(many * 4), color = new Uint16Array(many * 3), glow = new Uint8Array(many * 2), index = many > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
   const v = new THREE.Vector3(), turn = new THREE.Matrix3(), dye = new THREE.Color(), c = new THREE.Color();
   let first = 0, k = 0;
   for (const { piece, at: matrix, dyes, snowAbove } of spots) {
@@ -87,7 +88,8 @@ function pourOne(spots: readonly PourSpot[], from: 'near' | 'far'): THREE.Buffer
         const snow = snowAbove !== undefined && low > snowAbove ? THREE.MathUtils.smoothstep(v.y, .35, .75) : 0;
         c.lerp(SNOW, snow);
         color.set([Math.min(1, c.r) * 65535, Math.min(1, c.g) * 65535, Math.min(1, c.b) * 65535], first * 3);
-        glow[first] = part.glow[i]! * (1 - snow) * 255;
+        glow[first * 2] = part.glow[i]! * (1 - snow) * 255;
+        glow[first * 2 + 1] = part.dye === 'spark' ? 255 : 0;
       }
     }
   }
@@ -95,7 +97,7 @@ function pourOne(spots: readonly PourSpot[], from: 'near' | 'far'): THREE.Buffer
   g.setAttribute('position', new THREE.BufferAttribute(at, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
   g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
-  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1, true));
+  g.setAttribute('glow', new THREE.BufferAttribute(glow, 2, true));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingBox();
   g.computeBoundingSphere();
@@ -115,11 +117,22 @@ export function pouredMaterial(): THREE.MeshStandardMaterial {
   if (paint) return paint;
   paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
   paint.onBeforeCompile = (s) => {
+    handGrain(s);
     townLight(s);
     s.uniforms.pouredShine = pouredShine;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pouredShine; varying float vGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * pouredShine;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 glow; varying vec2 vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pouredShine; varying vec2 vGlow;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .10, vGlow.y);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vColor.rgb * vGlow.x * pouredShine;
+        if (vGlow.y > .5) {
+          // A cut stone: the light that went in comes out of the faces on the other side, and jumps from one to the next as one walks around it.
+          vec3 eye = normalize(vViewPosition), in_ = refract(-eye, normal, .62), world = (vec4(in_, 0.) * viewMatrix).xyz;
+          float inside = sin(world.x * 9. + world.y * 5.) * sin(world.z * 11. - world.y * 7.) * .5 + .5, rim = pow(1. - abs(dot(normal, eye)), 2.5);
+          vec3 deep = pow(max(vColor.rgb, vec3(.02)), vec3(1.9));
+          diffuseColor.rgb = mix(deep, diffuseColor.rgb, .35 + .5 * inside);
+          totalEmissiveRadiance += (deep * .30 + vColor.rgb * (smoothstep(.55, .95, inside) * .55 + rim * .45)) * (.55 + .45 * pouredShine);
+        }`);
   };
   return paint;
 }

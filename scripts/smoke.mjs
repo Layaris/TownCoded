@@ -96,7 +96,7 @@ if (claimUrl) {
   check(await page.locator('.cast-bank i.filled').count() === 1 && await page.locator('.fishing-action').isEnabled(), 'First free cast is ready');
   const fair = page.locator('.fair').first();
   await fair.locator('summary').click();
-  check(await fair.locator('.fair-book svg').count() === 4, 'All four visitor seals are rendered');
+  check(await fair.locator('.fair-book .host-seal').count() === 4, 'All four visitor seals are rendered');
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const tab of await fair.locator('.fair-nav').first().locator('button').all()) {

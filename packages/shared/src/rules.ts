@@ -17,7 +17,7 @@ export const RULES = {
     gear: { waraji_wind: { speed: 0.15 }, geta_thunder: { speed: 0.3 }, charm_crane: { jump: 0.4 }, charm_tengu: { jump: 1 },
       // air: height of a second jump, as a share of the first; glide: fastest fall (tiles a second) while the jump key is held.
       fan_tengu: { air: 0.8 }, umbrella_paper: { glide: 1.7 }, cloud_nimbus: { speed: 0.5 },
-      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 }, nue_abyss: { speed: 0.6 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
+      fox_celestial: { speed: 0.6 }, lion_snow: { speed: 0.5 }, tiger_royal: { speed: 0.6 }, dragon_sky: { speed: 0.75 }, koi_sky: { speed: 0.55 }, nue_abyss: { speed: 0.6 }, lion_azure: { speed: 0.6 } } as Record<string, { speed?: number; jump?: number; air?: number; glide?: number }>,
     /** How far past the shore the flying cloud can go, in tiles. The dragon and the koi have their own (RULES.mounts.skill). */
     cloudReach: 7,
     /** The lantern run in the saddle: every mount runs at the same pace. */
@@ -35,12 +35,13 @@ export const RULES = {
    * hours really worked: first value adult, second its last look.
    */
   mounts: {
-    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20, nue_abyss: 30 } as Record<string, number>,
+    eggTasks: { fox_celestial: 20, lion_snow: 25, tiger_royal: 30, dragon_sky: 50, koi_sky: 20, nue_abyss: 30, lion_azure: 35 } as Record<string, number>,
     growHours: [12, 80],
     /**
      * What each can do. dashes: slides in a row before waiting; leap: height of the jump, as a share added; ice: seconds it
      * can run past the shore on its own ice; reach and high: how far past the shore and how high it flies; rise: tiles a
-     * second going up while jump is held; falls: it climbs the great waterfall.
+     * second going up while jump is held; falls: it climbs the great waterfall; again: height of a second jump in the air, as a
+     * share of the first.
      */
     skill: {
       fox_celestial: { dashes: 2 },
@@ -49,7 +50,8 @@ export const RULES = {
       dragon_sky: { reach: 16, high: 7, rise: 4.2 },
       koi_sky: { reach: 9, high: 2.2, rise: 3, falls: true },
       nue_abyss: { reach: 10, high: 3.4, rise: 3.4 },
-    } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean }>,
+      lion_azure: { again: 0.85 },
+    } as Record<string, { dashes?: number; ice?: number; leap?: number; reach?: number; high?: number; rise?: number; falls?: boolean; again?: number }>,
   },
   /**
    * The sky over the island, for who walks: mushrooms that throw up, winds that carry around, and the sky course, a new
@@ -300,6 +302,8 @@ export const RULES = {
     near: 6, share: 0.7, crowd: 0.5,
     /** After a blow nothing else touches a player for this long. */
     safeMs: 650,
+    /** Share of the usual energy that the aura gives in the weeks of the veil. */
+    veil: 0.6,
     /** A big shot of a player bursts this far around where it lands. */
     burst: 2.2,
     /** Out of health: friends have this long to stand near and lift them, at most `lifts` times; they get up with `back` health. */
@@ -324,6 +328,38 @@ export const RULES = {
       crow: { hp: 17, speed: 4.6, r: 0.5, damage: 6, points: 2 },
       spider: { hp: 12, speed: 4.4, r: 0.4, damage: 5, points: 1 },
       double: { hp: 26, speed: 3.6, r: 0.4, damage: 9, points: 1 },
+    },
+    /**
+     * Monsters ready for the dungeons to come (abyssNext.ts): no floor of the pagoda sends them. Same numbers as `foes`;
+     * the lords share everything else with `boss`.
+     */
+    next: {
+      foes: {
+        jelly: { hp: 36, speed: 1.9, r: 0.55, damage: 9, points: 2 },
+        drowned: { hp: 38, speed: 2.4, r: 0.45, damage: 9, points: 2 },
+        shark: { hp: 72, speed: 2.7, r: 0.7, damage: 15, points: 4 },
+        shell: { hp: 52, speed: 1.7, r: 0.65, damage: 12, points: 3 },
+        bones: { hp: 36, speed: 2.8, r: 0.45, damage: 10, points: 2 },
+        weasel: { hp: 28, speed: 4.4, r: 0.45, damage: 7, points: 2 },
+        cloth: { hp: 26, speed: 3.8, r: 0.5, damage: 8, points: 2 },
+        tree: { hp: 85, speed: 0.7, r: 0.8, damage: 14, points: 4 },
+        wheel: { hp: 42, speed: 3.6, r: 0.6, damage: 13, points: 3 },
+        statue: { hp: 90, speed: 1.5, r: 0.75, damage: 16, points: 4 },
+        thunder: { hp: 50, speed: 4.2, r: 0.6, damage: 11, points: 3 },
+        rat: { hp: 36, speed: 3, r: 0.45, damage: 8, points: 3 },
+        fugu: { hp: 40, speed: 2.1, r: 0.6, damage: 11, points: 3 },
+        well: { hp: 58, speed: 1.1, r: 0.7, damage: 12, points: 4 },
+        drum: { hp: 56, speed: 2.2, r: 0.65, damage: 11, points: 4 },
+        // The champions: one guards the way to each lord.
+        octopus: { hp: 340, speed: 1.7, r: 1.05, damage: 15, points: 12 },
+        rider: { hp: 330, speed: 4.4, r: 0.95, damage: 16, points: 12 },
+        fujin: { hp: 320, speed: 3.1, r: 0.8, damage: 13, points: 12 },
+      },
+      lords: {
+        heike: { hp: 1700, speed: 3, r: 1.5 },
+        gasha: { hp: 1850, speed: 1.2, r: 1.7 },
+        orochi: { hp: 2350, speed: 0.9, r: 1.9 },
+      },
     },
     twins: { hp: 170, speed: 2.7, r: 0.95, damage: 15, together: 10_000, back: 0.45, rage: 1.3 },
     boss: { hp: 1650, r: 1.25, phases: [0.66, 0.33], damage: 1, exposed: 1.6 },

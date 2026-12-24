@@ -4,8 +4,9 @@ import { play } from '../sfx';
 import { HomePhotos, HomeStudio } from './HomeStudio';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { arrangeRoom, HOME_POSE, type FurniturePose, FISH, HOME_ROOMS, ITEM_BY_ID, RULES, type AgentView } from '@towncoded/shared';
-import { api, ApiError, type Interior } from '../api';
+import { api, type Interior } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { RoomIcon } from './GameIcon';
 
 import './atelier.css';
@@ -85,7 +86,7 @@ export function InteriorPanel({ owner, visitor, handle, editable = false, agent 
       await api.post('/session/act', { handle, action: 'inside', inventory_id: inventoryId, slot });
       load();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
 
@@ -110,7 +111,7 @@ export function InteriorPanel({ owner, visitor, handle, editable = false, agent 
       await api.post('/session/act',{handle,action:'aquarium',fish:ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id]});
       setData(await api.get<Interior>(`/interior/${handle}`));
       setMsg(null);
-    } catch (e) { setMsg(e instanceof ApiError ? e.message : t.common.error); }
+    } catch (e) { setMsg(whyNot(e, t)); }
     finally { setSaving(false); }
   };
   const inside = new Map(data.items.map((i) => [i.slot, i]));

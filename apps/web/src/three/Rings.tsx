@@ -51,7 +51,7 @@ function RingModel({ url, season, theme, ring, last }: { url: string; season: Se
     const object = painted(scene, { key: 'ring' }).clone(true);
     const snowy: THREE.Material[] = [];
     if (theme) {
-      const land = ringLandMaterial(theme, ring);
+      const land = ringLandMaterial(theme, ring, last);
       snowy.push(land);
       object.traverse(part => { if (part instanceof THREE.Mesh) part.material = land; });
       return { object, snowy };

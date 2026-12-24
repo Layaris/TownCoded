@@ -99,7 +99,7 @@ export function Ascension({ level, reach, night, autumn = false }: { level: numb
       <mesh name="Ascension glow" position={[0, -14, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
         <planeGeometry args={[glow * 2, glow * 2]} />
         <meshBasicMaterial map={haloTexture()} color="#ffd98a" transparent opacity={Math.min(.3 + level * .035, .7)} depthWrite={false}
-          blending={THREE.AdditiveBlending} side={THREE.DoubleSide} fog={false} />
+          blending={THREE.AdditiveBlending} side={THREE.DoubleSide} forceSinglePass fog={false} />
       </mesh>
     </group>
   );

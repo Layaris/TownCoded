@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, type AbyssBoss, type AgentView, type FoeKind, type WorldSnapshot } from '@towncoded/shared';
 import { onPit, type Descent } from './abyss';
@@ -16,9 +16,11 @@ import { PitRig, nearest } from './PitRig';
 import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, watchersOf, type Keepsake } from './pitAir';
 import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
+import { ownShadow } from './shadowInk';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
 import { walkers } from './walkers';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 import { isleSound } from '../sfx';
 
@@ -46,11 +48,14 @@ export function AbyssScene(props: AbyssSceneProps) {
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
     >
       <Release />
+      <DeepPicture on={!props.lite} />
       <FarDetail />
       <Room key={`${p.v.id}:${p.v.floor}`} {...props} boss={boss} />
       <PitRig p={p} handle={props.handle} steering={props.steering} still={props.still} />
       <Suspense fallback={null}>
         <Heroes p={p} world={world} me={props.handle} />
+      </Suspense>
+      <Suspense fallback={null}>
         <FightFx pit />
       </Suspense>
       <Ready onReady={props.onReady} />
@@ -222,9 +227,10 @@ function Beams({ posts, square, castShadow }: { posts: Descent['plan']['posts'];
 }
 function Kept({ thing }: { thing: Keepsake }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(), thing.at.length);
+    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(true), thing.at.length);
     thing.at.forEach(([x, y, z, k, yaw], i) => m.setMatrixAt(i, put(x, y, z, k, yaw)));
     m.frustumCulled = false;
+    ownShadow(m);
     return m;
   }, [thing]);
   useEffect(() => () => {
@@ -309,9 +315,10 @@ function Boards({ p, mood }: { p: Descent; mood: Mood }) {
 /** The same model many times. */
 function Many({ model, at, castShadow, sway = 0, far = false }: { model: string; at: readonly THREE.Matrix4[]; castShadow?: boolean; sway?: number; far?: boolean }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(sculpted(model)[far ? 'far' : 'near'], propMaterial(), at.length);
+    const m = new THREE.InstancedMesh(sculpted(model)[far ? 'far' : 'near'], propMaterial(true), at.length);
     at.forEach((o, i) => m.setMatrixAt(i, o));
     m.frustumCulled = false;
+    ownShadow(m);
     return m;
   }, [model, at, far]);
   useEffect(() => () => void mesh.dispose(), [mesh]);
@@ -380,7 +387,7 @@ function Around({ p, mood, lite }: { p: Descent; mood: Mood; lite: boolean }) {
       {set.pillars.length > 0 && <Many model="abissi/pillar" at={set.pillars} castShadow={!lite} />}
       {plan.posts.length > 3 && kind !== 'dark' && <Beams posts={plan.posts} square={kind === 'twins'} castShadow={!lite} />}
       {set.poles.length > 0 && <Many model="abissi/pillar" at={set.poles} castShadow={!lite} />}
-      {set.braziers.length > 0 && <Many model="abissi/brazier" at={set.braziers} castShadow={!lite} />}
+      {set.braziers.length > 0 && <Many model="abissi/brazier-v2" at={set.braziers} castShadow={!lite} />}
       {set.arches.length > 0 && <Many model="abissi/arch" at={set.arches} castShadow={!lite} />}
       {fires.map((at, i) => <Flames key={i} at={at} size={1.1} power={() => (p.fires.has(i) ? 1 : 0)} />)}
       {kind === 'dark' && <Watchers p={p} />}
@@ -437,11 +444,11 @@ function Lamp({ p }: { p: Descent }) {
       m.position.set(w.x + Math.sin(w.yaw) * 0.42 + Math.cos(w.yaw) * 0.2, w.y + 0.62 + Math.sin(clock.elapsedTime * 6) * 0.02, w.z + Math.cos(w.yaw) * 0.42 - Math.sin(w.yaw) * 0.2);
       m.rotation.z = Math.sin(clock.elapsedTime * 5) * 0.12;
     } else {
-      m.position.lerp(new THREE.Vector3(l.x, 0.12, l.z), Math.min(1, dt * 12));
+      m.position.lerp(new THREE.Vector3(l.x, 0.4 + Math.sin(clock.elapsedTime * 2) * 0.03, l.z), Math.min(1, dt * 12));
       m.rotation.set(0, clock.elapsedTime * 0.4, 0);
     }
   });
-  return <mesh ref={mesh} geometry={sculpted('abissi/lamp').near} material={isleMaterial()} scale={1.25} />;
+  return <mesh ref={mesh} geometry={sculpted('abissi/lamp-v2').near} material={isleMaterial()} scale={1.25} />;
 }
 
 const aimMaterial = new THREE.ShaderMaterial({

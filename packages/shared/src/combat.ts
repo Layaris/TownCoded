@@ -203,6 +203,10 @@ export interface CombatDoors {
   ranged?: boolean;
   /** Whoever is struck again and again gets a moment to answer (`RULES.fight.breath`): the duels only. */
   breath?: boolean;
+  /** A press a little too early waits for the hands to be free (`RULES.fight.earlyMs`): the duels and the pagoda. */
+  early?: boolean;
+  /** Share of the usual energy that a lit aura gives. */
+  glow?(who: number): number;
   /** Plots with a home on them: shots stop there. */
   homes?: readonly number[];
   /** Still in it. Whoever left the game, or was never in it, is not struck. Everybody, when not given. */
@@ -300,6 +304,7 @@ export class Combat {
     this.pending = this.pending.filter((b) => b.who !== who);
     this.casts = this.casts.filter((c) => c.who !== who);
     this.who[who]!.mirror = 0;
+    this.who[who]!.early = null;
   }
   /** The last few steps of each one, the newest at the end. */
   private readonly trails = new Map<Fighter, { x: number; z: number; at: number }[]>();
@@ -333,13 +338,14 @@ export class Combat {
   /** What the player presses. Presses that cannot be done now are simply ignored. */
   press(who: number, move: Exclude<FightMove, 'leave'>, now: number): void {
     const p = this.who[who]!, wait = this.wait(p, move);
-    p.early = this.doors.breath && !p.sharp && now < wait - 60 && wait - now <= RULES.fight.earlyMs ? { move, until: wait } : null;
+    p.early = this.doors.early && !p.sharp && now < wait - 60 && wait - now <= RULES.fight.earlyMs ? { move, until: wait } : null;
     if (!p.early) this.start(who, move, now);
   }
   /** When the hands can do this. What lets go of something never waits. */
   private wait(p: Fighter, move: FightMove): number {
     if (move === 'drop' || move === 'relax' || move === 'strike' || move === 'blast') return 0;
     if (move === 'dodge') return p.stunned;
+    if (move === 'skill' || move === 'art') return Math.max(p.stunned, p.busy, p.rests[move === 'art' ? 1 : 0]);
     return Math.max(p.stunned, move === 'guard' ? Math.max(p.guardRest, Math.min(p.busy, p.cover)) : p.busy);
   }
   private start(who: number, move: Exclude<FightMove, 'leave'>, now: number): void {
@@ -379,6 +385,8 @@ export class Combat {
       return moved();
     }
     if (!free) return;
+    // What the aura has gathered up to now counts for what is asked now.
+    this.fill(p, now);
     if (move === 'fast') {
       this.free(p, now);
       p.chain = now - p.chainAt <= f.chainMs ? (p.chain + 1) % 3 : 0;
@@ -574,7 +582,7 @@ export class Combat {
   }
   private fill(p: Fighter, now: number) {
     if (p.lit == null || now <= p.litAt) return;
-    p.ki = Math.min(RULES.fight.ki, p.ki + ((now - p.litAt) / 1000) * RULES.fight.aura.perSecond);
+    p.ki = Math.min(RULES.fight.ki, p.ki + ((now - p.litAt) / 1000) * RULES.fight.aura.perSecond * (this.doors.glow?.(this.who.indexOf(p)) ?? 1));
     p.litAt = now;
   }
   private nearest(who: number): number {
@@ -746,8 +754,8 @@ export class Combat {
     const of = (n: number | readonly number[]) => (typeof n === 'number' ? n : n[0]! + (n[1]! - n[0]!) * power);
     const dir = own?.dir ?? way ?? (shot ? { x: shot.dx, z: shot.dz } : far > 0.05 ? { x: dx / far, z: dz / far } : { x: 0, z: 1 });
     const strong = bodyOf(a.own).power / bodyOf(v.own).life;
+    let w: ReturnType<NonNullable<CombatDoors['weigh']>> | undefined;
     const hit = (how: 'hit' | 'block' | 'parry' | 'dodge', damage: number, push: number, lift: number, stun: number, breath = false) => {
-      const w = how === 'hit' ? this.doors.weigh?.(side, who, blow, damage, now) : undefined;
       if (w) [damage, push] = [w.damage, w.push ?? push];
       if (w?.stopped) [how, push, lift, stun] = ['block', 0, 0, 0];
       const dealt = this.doors.ko ? Math.min(v.hp, damage * strong) : damage;
@@ -806,7 +814,10 @@ export class Combat {
       breath = v.run > f.breath.blows;
       v.runTo = now + (breath ? 0 : b.stun) + f.breath.graceMs;
     }
-    const armoured = breath || now < v.stone || this.pending.some((p) => p.who === side && p.blow === 'special');
+    const damage = of(b.damage) * (through ? f.skills.shadow.times : 1) * (breath ? f.breath.damage : 1);
+    // Asked before the hands are taken: a blow that something stops does not put out the aura, nor call back what was starting.
+    w = this.doors.weigh?.(side, who, blow, damage, now);
+    const armoured = !!w?.stopped || breath || now < v.stone || this.pending.some((p) => p.who === side && p.blow === 'special');
     if (!armoured) {
       v.stunned = now + b.stun;
       v.early = null;
@@ -818,7 +829,7 @@ export class Combat {
     }
     // A blow that lands lets the next one follow.
     if (!breath && !shot && (blow === 'fast' || blow === 'third' || blow === 'strike')) a.busy = Math.min(a.busy, now + f.flowMs);
-    return hit('hit', of(b.damage) * (through ? f.skills.shadow.times : 1) * (breath ? f.breath.damage : 1), armoured ? 0 : of(b.push), armoured ? 0 : of(b.lift), armoured ? 0 : b.stun, breath);
+    return hit('hit', damage, armoured ? 0 : of(b.push), armoured ? 0 : of(b.lift), armoured ? 0 : b.stun, breath);
   }
 
   /** A page that does not let its spirit be pushed is not believed: the spirit goes where the blow sent it. */

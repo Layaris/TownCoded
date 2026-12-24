@@ -18,6 +18,13 @@ export interface Thing {
   acquired_at: number;
   story: string | null;
 }
+/** The table a query writes, or null when it only reads. A spirit that earns or works does not count: only what the rankings show of it. */
+export function writes(q: string): string | null {
+  const m = /^\s*(?:\/\*.*?\*\/\s*)?(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+(\w+)/i.exec(q);
+  if (!m) return null;
+  if (m[1] === 'agents' && /^\s*(?:\/\*.*?\*\/\s*)?UPDATE/i.test(q) && !/\b(?:handle|name|revoked|merged_into|owner_id)\s*=/.test(q.slice(0, q.lastIndexOf('WHERE') + 1 || undefined))) return null;
+  return m[1]!;
+}
 type ThingRow = [number, string, number | null, number | null, number | null, number, number, number, string | null];
 
 /**
@@ -78,7 +85,44 @@ export abstract class EngineCore {
     const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
     this.rowsRead += cursor.rowsRead ?? 0;
     this.rowsWritten += cursor.rowsWritten ?? 0;
+    const table = this.boards.size ? writes(q) : null;
+    if (table) for (const [key, b] of this.boards) if (b.on.includes(table)) this.boards.delete(key);
     return rows;
+  }
+  /**
+   * Answers kept until one of their tables is written: `kept('fights:12', ['fights', 'agents'], ...)`. For boards and rankings, that many ask
+   * for and few change. `agents` counts as written only when a spirit is born, changes name or goes away (`writes()`), not at every Ki it earns.
+   * Never for what depends on the hour, unless the hour is in the key. Who asks must not change the answer.
+   */
+  private readonly boards = new Map<string, { on: readonly string[]; answer: unknown }>();
+  protected kept<T>(key: string, on: readonly string[], ask: () => T): T {
+    const known = this.boards.get(key);
+    if (known) return known.answer as T;
+    const answer = ask();
+    if (this.boards.size >= 1000) this.boards.clear();
+    this.boards.set(key, { on, answer });
+    return answer;
+  }
+  /**
+   * The first `limit` rows whose spirit is still in the town, with its names. The spirits are read by their number and only as far as needed: with
+   * a JOIN the one of every row is read before the ranking is cut.
+   */
+  protected standing<T extends { agent_id: number }>(rows: readonly T[], limit = Infinity): (T & { handle: string; name: string })[] {
+    const out: (T & { handle: string; name: string })[] = [];
+    for (let i = 0; i < rows.length && out.length < limit; ) {
+      const some = rows.slice(i, i + Math.min(90, limit - out.length));
+      i += some.length;
+      const found = this.all<{ id: number; handle: string; name: string }>(
+        `SELECT id, handle, name FROM agents WHERE id IN (${some.map(() => '?').join(', ')}) AND revoked = 0 AND merged_into IS NULL`,
+        ...some.map((r) => r.agent_id),
+      );
+      const who = new Map(found.map((a) => [Number(a.id), a]));
+      for (const r of some) {
+        const a = who.get(Number(r.agent_id));
+        if (a) out.push({ ...r, handle: a.handle, name: a.name });
+      }
+    }
+    return out;
   }
   /** Rows read and written since the last call. */
   takeRows(): [read: number, written: number] {
@@ -138,6 +182,33 @@ export abstract class EngineCore {
   }
   /** Rows changed so far. */
   private changes = 0;
+  private told = new Map<string, unknown>();
+  private toldAt = 0;
+  /**
+   * An answer that holds until a row changes. The same small questions come several times in one view, and again from each of the views that an
+   * AI or a page opens one after the other. Only for what comes from the database alone: never something that depends on the hour.
+   */
+  protected still<T>(key: string, ask: () => T): T {
+    if (this.toldAt !== this.changes) {
+      this.told.clear();
+      this.toldAt = this.changes;
+    }
+    if (this.told.has(key)) return this.told.get(key) as T;
+    const answer = ask();
+    if (this.toldAt === this.changes) this.told.set(key, answer);
+    return answer;
+  }
+  /** Handle and name of some spirits, asked once each: with a JOIN the same few spirits are read again for every row. */
+  protected namesOf(ids: Iterable<number | null>): Map<number, { handle: string; name: string }> {
+    const known = this.still('names', () => new Map<number, { handle: string; name: string }>());
+    const missing = [...new Set(ids)].filter((id): id is number => id != null && !known.has(id));
+    for (let i = 0; i < missing.length; i += 90) {
+      const some = missing.slice(i, i + 90);
+      for (const a of this.all<{ id: number; handle: string; name: string }>(`SELECT id, handle, name FROM agents WHERE id IN (${some.map(() => '?').join(', ')})`, ...some))
+        known.set(Number(a.id), { handle: a.handle, name: a.name });
+    }
+    return known;
+  }
   /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
   protected run(q: string, ...b: SqlValue[]): number {
     this.rows(q, b);
@@ -174,29 +245,39 @@ export abstract class EngineCore {
     if (!old) this.run(`DELETE FROM bests WHERE game = ? AND week < ?`, game, week - RULES.bestsKeepWeeks);
     return true;
   }
-  /** The board of a week: reads only the rows of that game and week. */
+  /** The board of a week: reads only the rows of that game and week. Put in order here: an ORDER BY without an index counts every row twice. */
   protected bests(game: string, week: number, limit: number): BestRow[] {
-    return this.all<{ handle: string; name: string; score: number }>(
-      `SELECT a.handle, a.name, b.score FROM bests b JOIN agents a ON a.id = b.agent_id
-        WHERE b.game = ? AND b.week = ? AND a.merged_into IS NULL AND a.revoked = 0 ORDER BY b.score DESC, b.at LIMIT ?`,
-      game, week, limit,
-    ).map(({ handle, name, score }) => ({ handle, name, score: Number(score) }));
+    return this.kept(`bests:${game}:${week}:${limit}`, ['bests', 'agents'], () =>
+      this.standing(
+        this.all<{ agent_id: number; score: number; at: number }>(`SELECT agent_id, score, at FROM bests WHERE game = ? AND week = ?`, game, week).sort((a, b) => b.score - a.score || a.at - b.at),
+        limit,
+      ).map(({ handle, name, score }) => ({ handle, name, score: Number(score) })),
+    );
   }
   protected bumpMeta(key: string, by: number): void {
     this.setMeta(key, Number(this.meta(key) ?? 0) + by);
   }
 
   /** Writes were rolled back: what was remembered in the middle of them never was. */
-  protected undone(): void {}
+  protected undone(): void {
+    this.toldAt = -1;
+    this.boards.clear();
+  }
+
+  /** Called when a transaction is about to end (or to open another inside): what was kept to be written once is written now. */
+  protected settle(): void {}
 
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
     const before = new Set(this.dirty), outer = this.later;
+    if (outer) this.settle();
     // A transaction inside another keeps its own settings, handed to the outer one only if it goes well.
     this.later = new Map(outer ?? []);
     try {
       return this.storage.transactionSync(() => {
-        const had = this.changes, r = fn(), mine = this.later!;
+        const had = this.changes, r = fn();
+        this.settle();
+        const mine = this.later!;
         this.later = outer;
         for (const [key, value] of mine) if (outer?.get(key) !== value) this.setMeta(key, value);
         // Nothing written, nothing to tell: the view of the island that everybody shares stays good.
@@ -236,6 +317,18 @@ export abstract class EngineCore {
     return surpriseOf(dayKey(at, this.tz)) === what ? RULES.surpriseTimes : 1;
   }
 
+  /**
+   * The last block: its hash is the head of the chain, and it carries the Ki minted, burned and built since the first one. In a row each of
+   * `meta` those numbers cost two writes more at every movement of Ki, and the database allows few of them.
+   */
+  protected ledgerTail(): { id: number; hash: string; minted: number; burned: number; built: number } {
+    const t = this.get<{ id: number; hash: string; minted: number | null; burned: number | null; built: number | null }>(
+      `SELECT id, hash, minted, burned, built FROM ledger ORDER BY id DESC LIMIT 1`,
+    );
+    if (!t) return { id: 0, hash: this.meta('genesis_hash')!, minted: 0, burned: 0, built: 0 };
+    return { id: Number(t.id), hash: t.hash, minted: Number(t.minted), burned: Number(t.burned), built: Number(t.built) };
+  }
+
   /** `also`: more columns of the spirit that gets the Ki, changed by the same write of its row. */
   protected transfer(kind: string, from: Account, to: Account, amount: number, memo = '', also?: { set: string; values: SqlValue[] }): number {
     amount = Math.floor(amount);
@@ -245,15 +338,17 @@ export abstract class EngineCore {
     const at = this.now();
     if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
     if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
-    const prev = this.meta('ledger_head')!;
-    // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
-    const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
-    const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
+    // Writes are serialized by the Durable Object, so the next id is one more than the last.
+    const last = this.ledgerTail();
+    const id = last.id + 1;
+    const hash = blockHash(last.hash, id, at, kind, from, to, amount, memo);
     this.rows(
-      `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, at, kind, from, to, amount, memo, prev, hash],
+      `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash, minted, burned, built) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id, at, kind, from, to, amount, memo, last.hash, hash,
+        last.minted + (from === 'mint' ? amount : 0), last.burned + (to === 'burn' ? amount : 0), last.built + (to.startsWith('work:') ? amount : 0),
+      ],
     );
-    this.setMeta('ledger_head', hash);
     return id;
   }
 
@@ -268,10 +363,7 @@ export abstract class EngineCore {
   }
 
   protected debit(acct: Account, amount: number): void {
-    if (acct === 'mint') {
-      this.bumpMeta('minted', amount);
-      return;
-    }
+    if (acct === 'mint') return;
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
       if (this.run(`UPDATE agents SET balance = balance - ? WHERE id = ? AND balance >= ?`, amount, Number(a), amount) !== 1)
@@ -296,10 +388,7 @@ export abstract class EngineCore {
   }
 
   protected credit(acct: Account, amount: number, also?: { set: string; values: SqlValue[] }): void {
-    if (acct === 'burn') {
-      this.bumpMeta('burned', amount);
-      return;
-    }
+    if (acct === 'burn') return;
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
       this.run(`UPDATE agents SET balance = balance + ?${also ? ', ' + also.set : ''} WHERE id = ?`, amount, ...(also?.values ?? []), Number(a));
@@ -325,7 +414,6 @@ export abstract class EngineCore {
         b!,
         amount,
       );
-      this.bumpMeta('built', amount);
       return;
     }
     fail(500, 'bad_account', `Cannot credit ${acct}`);

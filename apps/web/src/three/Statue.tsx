@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { STATUE, type AgentView, type StatueView } from '@towncoded/shared';
 import { monthName, useLang } from '../i18n';

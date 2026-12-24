@@ -12,7 +12,9 @@ import numpy as np
 from numba import njit, prange
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mounts'))
-from sculpt import Creature, CUT as CARVE, Glb, _linear, _vertex_normals, curve, field, mix, rgb, right_way, smooth, unit  # noqa: E402
+from sculpt import Creature, Glb, _linear, _vertex_normals, curve, field, mix, rgb, right_way, smooth, unit  # noqa: E402
+
+from head import CENTER, Head  # noqa: E402
 
 # --- bones ------------------------------------------------------------------------------------------------------------
 BONES = {
@@ -20,8 +22,8 @@ BONES = {
     'armL': (-.29, 1.185, -.01), 'foreL': (-.445, .87, .005), 'cuffL': (-.51, .74, 0),
     'armR': (.29, 1.185, -.01), 'foreR': (.445, .87, .005), 'cuffR': (.51, .74, 0),
     'legL': (-.15, .774, 0), 'shinL': (-.155, .42, .01), 'legR': (.15, .774, 0), 'shinR': (.155, .42, .01),
-    'tailL': (-.50, 2.0, -.12), 'tailR': (.50, 2.0, -.12), 'back1': (0, 1.62, -.44), 'back2': (0, 1.18, -.47),
-    'sideL': (-.50, 1.62, .08), 'sideR': (.50, 1.62, .08),
+    'tailL': (-.415, 2.0, -.12), 'tailR': (.415, 2.0, -.12), 'back1': (0, 1.62, -.44), 'back2': (0, 1.18, -.47),
+    'sideL': (-.40, 1.62, .08), 'sideR': (.40, 1.62, .08),
 }
 NAMES = list(BONES)
 PALM = np.array([.59, .57, .04])
@@ -214,28 +216,6 @@ def rot(x=0, y=0, z=0):
 
 
 # --- head, hands, feet ------------------------------------------------------------------------------------------------
-CENTER = np.array([0, 1.80, -.02])
-
-
-def skull():
-    """A round head with full cheeks and a small chin: the features are painted, only the nose is a small bump."""
-    c = Creature('head')
-    c.bone('root', None, (0, 0, 0))
-    B = 'root'
-    c.ball((0, 1.82, -.03), (.505, .455, .490), B, .10)
-    c.ball((.175, 1.615, .085), (.300, .205, .315), B, .16, mirror=True)
-    c.ball((0, 1.490, .140), (.215, .120, .235), B, .16)
-    # The front is a gentle plate, so the eyes sit on it and not on a ball.
-    c.ball((0, 1.70, .145), (.390, .27, .325), B, .14)
-    c.ball((0, 1.578, .468), (.021, .017, .020), B, .030, tag='nose')
-    return c
-
-
-def ears(c):
-    c.ball((.500, 1.655, -.04), (.046, .092, .070), 'root', .040, tag='ear', turn=(0, 22, -8), mirror=True)
-    c.ball((.548, 1.662, -.008), (.026, .056, .038), 'root', .028, tag='shell', op=CARVE, turn=(0, 22, -8), mirror=True)
-
-
 def surface(c, voxel, triangles, clip=None):
     c.mesh(voxel=voxel, triangles=triangles, smooth_weights=0, clump=None)
     V, T = c.V, c.T
@@ -249,26 +229,25 @@ def surface(c, voxel, triangles, clip=None):
     return V, T, c.normals(V, .005)
 
 
-SKULL = skull()
+SKULL, STRONG = Head(0), Head(1)
 
 
-def on_skull(d, lift=0.0):
+def on_skull(d, lift=0.0, head=SKULL):
     d = np.atleast_2d(np.asarray(d, float))
-    return SKULL.on_body(np.tile(CENTER, (len(d), 1)), d, 0) + unit(d) * np.reshape(lift, (-1, 1))
+    return head.on_body(d) + unit(d) * np.reshape(lift, (-1, 1))
 
 
-def base():
-    p = Part('base-4')
-    c = skull()
-    ears(c)
-    V, T, N = surface(c, .0115, 9000)
-    near_ear = smooth(.02, -.004, c.near(V, 'ear'))
+def base(strong=0):
+    p = Part('base-strong-5' if strong else 'base-5')
+    head = STRONG if strong else SKULL
+    V, T, N = head.mesh(.0105, 10000)
+    near_ear = smooth(.012, -.004, field(V, head.ear))
     tone = np.ones((len(V), 3))
     tone *= mix(np.ones(3), np.array([1.05, .86, .82]), near_ear)
     p.add('face', V, T, tone, 'head', N)
     c = Creature('neck')
     c.bone('root', None, (0, 0, 0))
-    c.cone((0, 1.10, -.035), (0, 1.40, -.03), .112, .098, 'root', .05)
+    c.cone((0, 1.10, -.045), (0, 1.46, -.085), .114, .108, 'root', .05)
     c.ball((0, 1.10, -.02), (.25, .085, .135), 'root', .11)
     V, T, N = surface(c, .014, 700)
     p.add('skin', V, T, (1, .97, .96), lambda P: {'head': smooth(1.24, 1.40, P[:, 1]), 'chest': 1 - smooth(1.24, 1.40, P[:, 1])}, N)
@@ -280,16 +259,19 @@ def base():
     s = unit(np.cross(d, f))
     f = np.cross(s, d)
     at = lambda along, front, out: PALM + d * along + f * front - s * out
-    c.cone(at(-.27, 0, 0), at(-.05, 0, 0), .070, .060, 'root', .03)
-    # A small full hand: short round fingers, hardly parted.
-    c.ball(at(.020, .0, .002), (.058, .076, .084), 'root', .045, turn=(0, 0, 20))
+    c.cone(at(-.27, 0, 0), at(-.06, 0, 0), .068, .054, 'root', .03)
+    # A small hand with real fingers: a palm with the ball of the thumb, knuckles, and four fingers that taper and curl one after the other.
+    c.ball(at(.004, -.004, .002), (.046, .066, .074), 'root', .040, turn=(0, 0, 20))
+    c.ball(at(-.008, .042, -.016), (.034, .046, .036), 'root', .026, turn=(0, 0, 20))
     for i in range(4):
-        z = .063 - i * .042
-        l = (.90, 1.0, .97, .80)[i]
-        k = [at(.045, z, .004), at(.045 + .050 * l, z * 1.02, -.004), at(.045 + .082 * l, z * .98, -.026), at(.045 + .092 * l, z * .94, -.050)]
-        c.chain(k, (.031, .0305, .0290, .0260), ('root',), .014)
-    c.chain([at(-.015, .058, -.012), at(.028, .100, -.026), at(.066, .110, -.038)], (.034, .032, .027), ('root',), .022)
-    V, T, N = surface(c, .0085, 1500)
+        z = .064 - i * .0425
+        l = (.93, 1.04, .98, .80)[i]
+        lean = (z - .0) * .10
+        k = [at(.030, z * .94, .006), at(.034 + .048 * l, z + lean, .002), at(.034 + .086 * l, z + lean * 1.4, -.016), at(.034 + .108 * l, z + lean * 1.5, -.040)]
+        c.chain(k, (.0265, .0245, .0225, .0185), ('root',), .010)
+        c.ball(k[0], (.026, .023, .025), 'root', .012)
+    c.chain([at(-.018, .052, -.012), at(.024, .096, -.026), at(.060, .112, -.036), at(.078, .114, -.042)], (.031, .0275, .0235, .0195), ('root',), .016)
+    V, T, N = surface(c, .0062, 3000)
     tips = smooth(.09, .15, (V - PALM) @ d)
     p.both('skin', V, T, mix(np.ones(3), np.array([1.05, .88, .85]), tips), hand_skin, N)
     foot(p)
@@ -336,7 +318,7 @@ def back_skin(P):
     y, z = P[:, 1], P[:, 2]
     behind = smooth(.02, -.16, z)
     a, b = smooth(1.62, 1.36, y), smooth(1.24, .98, y)
-    side = (1 - behind) * smooth(1.60, 1.35, y) * smooth(.30, .42, np.abs(P[:, 0]))
+    side = (1 - behind) * smooth(1.60, 1.35, y) * smooth(.24, .34, np.abs(P[:, 0]))
     one = behind * a
     return {'head': 1 - one - side, 'back1': one * (1 - b), 'back2': one * b, 'sideL': side * (P[:, 0] < 0), 'sideR': side * (P[:, 0] > 0)}
 
@@ -373,8 +355,8 @@ def flower(p, c, r, color, heart, turn, bone, kind='cloth'):
 # --- clothes ----------------------------------------------------------------------------------------------------------
 # Patterns drawn by the game over the cloth: see PATTERNS in spiritPaint.ts.
 PLAIN, SAKURA, STARS, YUKATA, WAVES, HEMP, FLAMES, STRIPES = range(8)
-BODY = [(1.335, .098, .092, -.030), (1.30, .118, .108, -.030), (1.265, .172, .126, -.026), (1.225, .240, .146, -.020), (1.17, .283, .166, -.012), (1.08, .292, .200, .0),
-        (.98, .278, .212, .004), (.90, .272, .212, .004), (.80, .280, .214, .0)]
+BODY = [(1.335, .108, .112, -.052), (1.30, .130, .124, -.052), (1.265, .186, .136, -.042), (1.225, .240, .150, -.026), (1.17, .276, .166, -.012), (1.08, .280, .194, .0),
+        (.98, .258, .196, .002), (.90, .250, .194, .002), (.80, .264, .204, .0)]
 AXIS = unit(PALM - np.array(BONES['armR']))
 ARM = np.linalg.norm(PALM - np.array(BONES['armR']))
 OUT = unit(np.array([-AXIS[1], AXIS[0], 0]))
@@ -422,7 +404,7 @@ def skirt_skin(y0=.80, y1=.40, amount=.9):
     def f(P):
         x, y, z = P.T
         k = smooth(y0, y1, y) * amount
-        side = smooth(-.13, .13, x)
+        side = smooth(-.23, .23, x)  # wide: a narrow border would pull the whole step out of one flower of the pattern
         # Between the knees the cloth is stretched: it belongs a little to both.
         low = smooth(.52, .22, y) * .5
         return {'hips': 1 - k, 'legR': k * side * (1 - low), 'legL': k * (1 - side) * (1 - low), 'shinR': k * side * low, 'shinL': k * (1 - side) * low}
@@ -451,19 +433,40 @@ def cloth(p, G, color, skin, pattern=PLAIN, uv=None, closed=True, both=False, ax
     return V
 
 
+def folds(x, sharp=.55):
+    """Folds of real cloth: wide round backs and a thin line where two of them meet. From -1 (the line) to about .35. Slanting ones want a wider line, or the grid shows."""
+    return np.abs(np.sin(np.asarray(x) / 2)) ** sharp * 1.35 - 1
+
+
+def lines(f, amount=.20):
+    """How dark the cloth is at the bottom of its folds."""
+    return 1 - amount * smooth(-.15, -.95, f)[..., None]
+
+
 def creases(u, a, seed=0.0, amount=.006):
     """Soft diagonal folds: never the same twice."""
     return amount * (np.sin(3 * a + 9 * u + seed) * .6 + np.sin(5 * a - 13 * u + 2.1 * seed) * .35 + np.sin(2 * a + 21 * u + seed * 3) * .4)
 
 
-def trunk(p, color, lift=.012, low=.80, v=(1.02, .115), pattern=PLAIN, open_=True, lining=None, seed=0.0, scale=1.0):
+def trunk(p, color, lift=.012, low=.80, v=(1.02, .115), pattern=PLAIN, open_=True, lining=None, seed=0.0, scale=1.0, cols=96):
     """The robe from the neck to the waist, cut open in a V where the collar goes. v: lowest point, half width at the neck."""
-    ys = np.concatenate([np.linspace(1.318, 1.17, 9), np.linspace(1.14, low, 11)])
-    a = np.linspace(0, 2 * np.pi, 60, endpoint=False)
+    ys = np.concatenate([np.linspace(1.318, 1.17, 9), np.linspace(1.15, low, 17)])
+    a = np.linspace(0, 2 * np.pi, cols, endpoint=False)
     Y, A = np.meshgrid(ys, a, indexing='ij')
-    L = lift + creases(Y * 1.2, A, seed, .0035) * smooth(1.28, 1.15, Y)
-    # Cloth gathers above the belt.
-    L = L + .012 * np.exp(-((Y - 1.005) / .035) ** 2) * (1 + .5 * np.sin(A * 9 + seed))
+    # Two families of folds: from the shoulders down to the belt, slanting inwards, and the small ones the belt gathers.
+    x_ = np.abs(np.sin(A)) * .27
+    long_ = folds(x_ * 46 - (1.22 - Y) * 20 * np.sign(np.cos(A)) + .8 * np.sin(Y * 21 + seed) + seed, 1.2)
+    short = folds(A * 13 + 1.3 * np.sin(A * 3 + seed) + 3 * (Y - 1))
+    reach_, near_ = smooth(1.26, 1.12, Y) * smooth(.30, .75, np.abs(np.cos(A))), smooth(1.11, 1.01, Y)
+    L = lift + creases(Y * 1.2, A, seed, .0035) * smooth(1.28, 1.15, Y) + .0095 * long_ * reach_ + .0100 * short * near_
+    if cols < 90:
+        # Under a coat only the front is seen, and nothing may come out through it.
+        L = np.where(np.cos(A) < .35, lift - .006, np.minimum(L, lift + .004))
+    # Cloth gathers above the belt and falls over it a little.
+    L = L + (.020 if cols > 90 else 0) * np.exp(-((Y - 1.018) / .038) ** 2) * (1 + .25 * np.sin(A * 5 + seed))
+    # Around the neck it goes in under the collar, and never comes out through it.
+    L = L - .032 * smooth(1.250, 1.295, Y)
+    dark = lines(long_ * reach_, .26) * lines(short * near_, .30)
     G = body_at(Y, A, L)
     if open_:
         # The front edge follows the V: the points inside it slide out to its border.
@@ -473,43 +476,43 @@ def trunk(p, color, lift=.012, low=.80, v=(1.02, .115), pattern=PLAIN, open_=Tru
         G[..., 0] = np.where(near, np.sign(G[..., 0] + 1e-9) * x, G[..., 0])
         for i, j in zip(*np.nonzero(near)):
             G[i, j] = front(G[i, j, 0], Y[i, j], lift) if abs(G[i, j, 0]) > 0 else G[i, j]
-        keep = np.ones(G.shape[:2], bool)
     V, T = G.reshape(-1, 3), sheet(G)
     if open_:
         n = near.reshape(-1)
         s = np.sign(V[:, 0] + 1e-9)
         gone = n[T].all(1) | ((n[T].sum(1) >= 2) & (np.abs(s[T].sum(1)) < 3))
         T = T[~gone]
-        del keep
     N = _vertex_normals(V, T)
     if (N * (V * [1, 0, 1])).sum() < 0:
         T, N = T[:, ::-1], -N
     flow = np.stack([(A * .25).ravel(), -Y.ravel(), np.full(len(V), float(pattern)), np.full(len(V), scale)], 1)
-    p.add('cloth', V, T, color, trunk_skin, N, flow)
+    p.add('cloth', V, T, (np.asarray(color) * dark).reshape(-1, 3), trunk_skin, N, flow)
     # Inside, seen between the neck and the collar.
-    I = body_at(Y[:9], A[:9], lift - .012)
+    I = body_at(Y[:9], A[:9], lift - .012 - .032 * smooth(1.250, 1.295, Y[:9]))
     V, T = I.reshape(-1, 3), sheet(I)
     N = _vertex_normals(V, T)
     if (N * (V * [1, 0, 1])).sum() > 0:
         T, N = T[:, ::-1], -N
     behind = V[:, 2] < .02
-    p.add('cloth', V, T[behind[T].all(1)], np.asarray(color) * .62, trunk_skin, N)
+    p.add('cloth', V, T[behind[T].all(1)], np.asarray(color) * .35 + rgb('#f3e6d2') * .85, trunk_skin, N)
 
 
 def collar(p, color, lift, width, v=1.02, wide=.115, edge=None, cross=.055, end=.955, flat=.30, order=1, stop=None):
     """The two bands around the neck. The left one lies over the right one, as the living wear it."""
     for s, over in ((-1, 0), (1, 1)):
         up = lift + over * .012 * order
-        k = [np.array([0, 1.322, -.128 - up]), np.array([s * .075, 1.330, -.098 - up]), np.array([s * (wide + .008), 1.322, -.028]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
+        # A wider band lies outside the narrow one all around the neck: they never cut each other.
+        far = max(0, wide - .102)
+        k = [np.array([-s * .035, 1.327 - far * .95, -.176 - up - far * .9]), np.array([s * (.082 + far * .9), 1.334 - far * .95, -.140 - up - far * .8]), np.array([s * (wide + .012 + far * .3), 1.324 - far * .95, -.045]), front(s * wide * .97, 1.255, up + .008), front(s * wide * .66, 1.155, up + .002),
              front(s * .010, v + .015, up)]
         if stop is None:
             k += [front(-s * cross, end, up)]
-        P = curve(k, 26)
+        P = curve(k, 32)
         d = unit(np.gradient(P, axis=0))
         o = P * [1, 0, 1] + [0, 0, .03]
         o[:, 1] = .45 * smooth(1.18, 1.32, P[:, 1])
         V, T = pipe(P, width, 10, flat, up=unit(o))
-        u = np.repeat(np.linspace(0, 1, 28), 10)
+        u = np.repeat(np.linspace(0, 1, 34), 10)
         p.add('cloth', V, T, color, trunk_skin, flow=np.stack([u, u, np.zeros(len(u)), np.ones(len(u))], 1))
         if edge is not None:
             side = np.cross(d, unit(o)) * (1 if s > 0 else 1)
@@ -519,17 +522,22 @@ def collar(p, color, lift, width, v=1.02, wide=.115, edge=None, cross=.055, end=
 
 def sleeve(p, color, length=.80, r=(.128, .112, .125, .150), back=.05, trim=None, pattern=PLAIN, lining='#efe3d0', bag=.55, seed=1.0, scale=1.0, inner=None):
     """From the shoulder to the wrist; wider and longer behind, where it hangs."""
-    n, m = 22, 30
+    n, m = 34, 44
     t = np.concatenate([[-.150, -.146, -.134, -.112, -.080, -.040], np.linspace(.01, length, n - 6)])
     a = np.linspace(0, 2 * np.pi, m, endpoint=False)
     S, A = np.meshgrid(t, a, indexing='ij')
-    ro, rf = lerp_table([(-.150, .004, .004), (-.146, .030, .032), (-.134, .055, .060), (-.112, .080, .086), (-.080, .100, .106), (-.04, .118, .122), (.12, r[0] * 1.06, r[0] * 1.06), (.45, r[1] * 1.14, r[1] * 1.20), (.70, r[2] * 1.02, r[2] * 1.22), (1.0, r[3] * .92, r[3] * 1.35)], S.ravel())
+    ro, rf = lerp_table([(-.150, .004, .004), (-.146, .030, .032), (-.134, .055, .060), (-.112, .074, .082), (-.080, .090, .102), (-.04, .102, .116), (.12, r[0] * .96, r[0] * 1.04), (.45, r[1] * 1.14, r[1] * 1.20), (.70, r[2] * 1.02, r[2] * 1.22), (1.0, r[3] * .92, r[3] * 1.35)], S.ravel())
     ro, rf = ro.reshape(S.shape), rf.reshape(S.shape)
     k = smooth(.25, length, S)
     c, s = np.cos(A), np.sin(A)
     fold = creases(S * 1.1, A, seed, .0075) * smooth(.05, .35, S)
     # At the elbow the cloth breaks into rings on the inside.
     fold += .0075 * np.sin(S * 62 + 1.5 * c) * np.exp(-((S - .50) / .12) ** 2) * (.6 - .4 * c)
+    # Rings where the arm bends, long folds where the sleeve hangs behind.
+    ring = folds(S * 34 + 1.9 * s + .9 * np.sin(A * 2 + seed)) * np.exp(-((S - .46) / .17) ** 2) * (.62 - .38 * c)
+    fall = folds(A * 7 + 5 * S + seed + .7 * np.sin(S * 9)) * smooth(.40, length, S) * smooth(.5, -.4, s)
+    top = folds(A * 5 + 7 * S + seed * 2) * smooth(-.05, .10, S) * smooth(.42, .22, S)
+    fold += .019 * ring + .020 * fall + .010 * top
     x = (ro + fold) * c - .012 * smooth(0, .3, S) - .035 * smooth(.02, -.14, S)
     z = (rf + fold) * s
     z = np.where(z < 0, z * (1 + back * 7 * k), z)
@@ -537,7 +545,7 @@ def sleeve(p, color, length=.80, r=(.128, .112, .125, .150), back=.05, trim=None
     L = S * ARM + np.where(s < 0, -s, 0) * back * 1.5 * k ** 2
     G = np.array(BONES['armR']) + L[..., None] * AXIS + x[..., None] * OUT + z[..., None] * FRONT
     rows = [G]
-    col = np.broadcast_to(rgb(color) if isinstance(color, str) else color, (n, m, 3)).copy()
+    col = np.broadcast_to(rgb(color) if isinstance(color, str) else color, (n, m, 3)) * lines(ring, .34) * lines(fall, .32) * lines(top, .20)
     axis = lambda V: np.array(BONES['armR']) + np.outer((V - np.array(BONES['armR'])) @ AXIS, AXIS)
     uv = np.stack([A * .13, S * ARM], -1)
     cloth(p, G, col, sleeve_skin(bag), pattern, uv, both=True, axis=axis, scale=scale)
@@ -646,15 +654,18 @@ def skirt(p, color, trim=None, low=.115, top=.87, flare=(.300, .235), pattern=PL
     """A robe wrapped around the legs, one side over the other."""
     n = 24
     ys = np.linspace(top, low, n)
-    a = np.sort(np.concatenate([np.linspace(edge, edge + 2 * np.pi, 66), [edge + .001]])) if False else np.linspace(edge, edge + 2 * np.pi, 66)
+    a = np.linspace(edge, edge + 2 * np.pi, 104)
     Y, A = np.meshgrid(ys, a, indexing='ij')
     k = (top - Y) / (top - low)
-    rx, rz = lerp_table([(0, .280, .218), (.18, .302, .238), (.5, .310 * slim, .242), (1, flare[0] + .018, flare[1] + .014)], k.ravel())
+    rx, rz = lerp_table([(0, .262, .206), (.18, .290, .230), (.5, .306 * slim, .240), (1, flare[0] + .018, flare[1] + .014)], k.ravel())
     rx, rz = rx.reshape(k.shape), rz.reshape(k.shape)
     # Folds are born at the belt and open towards the hem.
-    deep = .017 * k ** 1.2
-    fold = deep * (np.sin(A * 7 + seed + k * 1.2) * .7 + np.sin(A * 11 - k * 2.0 + seed * 2) * .4) + .005 * np.exp(-(k / .10) ** 2) * np.sin(A * 17 + seed)
     turn = (A - edge) / (2 * np.pi)
+    big_ = folds(A * 9 + 1.1 * np.sin(A * 2 + seed) + k * 1.4 + seed) * smooth(.04, .75, k)
+    # The cloth pulled across the front, towards the side where it is tied.
+    pull = folds((A - edge) * 9 - k * 13 + seed, 1.2) * smooth(.62, .80, turn) * smooth(.99, .93, turn) * smooth(.75, .30, k) * smooth(.0, .10, k)
+    small = folds(A * 19 + seed) * np.exp(-(k / .13) ** 2)
+    fold = .031 * big_ + .014 * pull + .009 * small + .006 * k * np.sin(A * 4 - k * 2 + seed * 2)
     # It starts below and ends above, one layer further out.
     wrap = .017 * smooth(.0, 1.0, turn) + .006 * smooth(.985, 1.0, turn)
     n_ = 2.2
@@ -664,7 +675,7 @@ def skirt(p, color, trim=None, low=.115, top=.87, flare=(.300, .235), pattern=PL
     # The corner in front lifts a little.
     G[..., 1] += .045 * k ** 3 * smooth(.88, 1.0, turn)
     uv = np.stack([turn * 1.7, -Y], -1)
-    cloth(p, G, rgb(color), skirt_skin(), pattern, uv, closed=False, scale=scale)
+    cloth(p, G, rgb(color) * lines(big_, .34) * lines(pull, .26) * lines(small, .28), skirt_skin(), pattern, uv, closed=False, scale=scale)
     end = G[-1]
     mid = np.array([0, low, 0])
     I = np.array([end, mid + (end - mid) * [.965, 1, .965] + [0, .004, 0], mid + (end - mid) * [.93, 1, .93] + [0, .09, 0], mid + (end - mid) * [.80, 1, .80] + [0, .28, 0]])
@@ -672,7 +683,7 @@ def skirt(p, color, trim=None, low=.115, top=.87, flare=(.300, .235), pattern=PL
     N = _vertex_normals(V, T)
     if (N * (V * [1, 0, 1])).sum() > 0:
         T, N = T[:, ::-1], -N
-    p.add('cloth', V, T, rgb(lining) * np.repeat([1, .95, .7, .35], 66)[:, None], skirt_skin(), N)
+    p.add('cloth', V, T, rgb(lining) * np.repeat([1, .95, .7, .35], 104)[:, None], skirt_skin(), N)
     if trim:
         o = unit(end * [1, 0, 1])
         V, T = pipe(end + [0, .010, 0] - o * .002, .0165, 8, .75, up=o)
@@ -684,7 +695,7 @@ def skirt(p, color, trim=None, low=.115, top=.87, flare=(.300, .235), pattern=PL
 
 def trousers(p, color, low=.20, r=(.128, .112, .088), pattern=PLAIN, cuff=None, seed=2.0):
     """Close ones, gathered at the shin."""
-    n, m = 22, 26
+    n, m = 34, 34
     ys = np.linspace(.86, low, n)
     a = np.linspace(0, 2 * np.pi, m, endpoint=False)
     Y, A = np.meshgrid(ys, a, indexing='ij')
@@ -692,9 +703,12 @@ def trousers(p, color, low=.20, r=(.128, .112, .088), pattern=PLAIN, cuff=None, 
     R, x0 = lerp_table([(0, .142, .110), (.2, r[0] * 1.04, .138), (.6, r[1] * 1.10, .153), (.93, r[2] * 1.16, .155), (1, r[2] * 1.10, .155)], k.ravel())
     R, x0 = R.reshape(k.shape), x0.reshape(k.shape)
     f = creases(k * .9, A, seed, .006) + .008 * np.sin(k * 60 + A) * smooth(.72, .95, k) + .006 * np.sin(k * 44 + 1.3 * np.cos(A)) * np.exp(-((k - .55) / .12) ** 2)
+    knee = folds(k * 62 + 1.5 * np.cos(A) + .8 * np.sin(A * 2)) * np.exp(-((k - .56) / .15) ** 2) * (.55 - .3 * np.cos(A))
+    low_ = folds(k * 88 + np.sin(A * 2 + seed)) * smooth(.74, .95, k)
+    f = f + .0095 * knee + .0085 * low_
     G = np.stack([x0 + np.sin(A) * (R + f), Y, np.cos(A) * (R * 1.12 + f) - .012 * k], -1)
     skin = lambda P: {'hips': 1 - smooth(.86, .70, P[:, 1]), 'legR': smooth(.86, .70, P[:, 1]) * smooth(.34, .50, P[:, 1]), 'shinR': 1 - smooth(.34, .50, P[:, 1])}
-    cloth(p, G, rgb(color), skin, pattern, np.stack([A * .11, -Y], -1), both=True, axis=lambda V: np.stack([np.full(len(V), .15), V[:, 1], np.zeros(len(V))], 1))
+    cloth(p, G, rgb(color) * lines(knee, .25) * lines(low_, .25), skin, pattern, np.stack([A * .11, -Y], -1), both=True, axis=lambda V: np.stack([np.full(len(V), .15), V[:, 1], np.zeros(len(V))], 1))
     V, T = blob((0, .80, 0), (.19, .115, .165), 8, 16)
     p.add('cloth', V, T, rgb(color) * .9, 'hips')
     if cuff:
@@ -747,19 +761,23 @@ def hakama(p, color, low=.115, seed=0.0):
 
 def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, lift=.040, flare=.055, lining='#efe3d0', width=.032, seed=0.4, edge=None, closed_at=None, hem=None, scale=1.0):
     """A jacket open in front, its collar running down both edges."""
-    n, m = 30, 66
+    n, m = 38, 92
     ys = np.concatenate([np.linspace(1.320, 1.16, 9), np.linspace(1.13, low, n - 9)])
     u = np.linspace(0, 1, m)
-    table = [*BODY[:-1], (.80, .286, .222, 0), (.60, .300, .236, 0), (low - .01, .300 + flare, .236 + flare, 0)]
+    table = [*BODY[:-1], (.80, .276, .216, 0), (.60, .300, .236, 0), (low - .01, .300 + flare, .236 + flare, 0)]
     # How far the edges stand from the middle: closed at the neck's V, open below.
     half = np.interp(ys, [low, .80, .95, 1.06, 1.20, 1.32], [gap * 1.10, gap, gap * .92, gap * .95, gap * 1.45, 1.35])
     if closed_at:
         half = np.interp(ys, [low, .80, closed_at, 1.06, 1.20, 1.32], [.10, .03, -.02, .22, .62, 1.35])
-    rows = []
+    rows, dark = [], []
     for y, g in zip(ys, half):
         a = g + (2 * np.pi - 2 * g) * u
         k = smooth(.95, low, y)
-        L = lift + creases(np.full(m, y * 1.1), a, seed, .005) * smooth(1.27, 1.1, y) + .015 * k * np.sin(a * 6 + seed) + .006 * k * np.sin(a * 11)
+        L = lift + creases(np.full(m, y * 1.1), a, seed, .005) * smooth(1.27, 1.1, y) + .004 * k * np.sin(a * 6 + seed)
+        fall = folds(a * 9 + 1.2 * np.sin(a * 2 + seed) + (1 - y) * 2.2) * smooth(1.0, low, y)
+        slant = folds(np.abs(np.sin(a)) * 13 - (1.22 - y) * 17 * np.sign(np.cos(a)) + seed + .8 * np.sin(y * 19), 1.2) * smooth(1.26, 1.10, y) * smooth(.62, .92, y) * smooth(.25, .7, np.abs(np.cos(a)))
+        L = L + .030 * fall + .0120 * slant
+        dark.append(lines(fall, .34) * lines(slant, .13))
         rows.append(body_at(np.full(m, y), a, L, table))
     G = np.array(rows)
     A = np.array([g + (2 * np.pi - 2 * g) * u for g in half])
@@ -770,10 +788,10 @@ def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, l
         side = smooth(-.13, .13, P[:, 0])
         return {**{b: x * (1 - k) for b, x in w.items()}, 'legR': k * side, 'legL': k * (1 - side)}
     uv = np.stack([A * .27, -np.tile(ys[:, None], (1, m))], -1)
-    col = np.broadcast_to(rgb(color), (n, m, 3)).copy()
-    cloth(p, G, col, skin, pattern, uv, closed=False, scale=scale)
+    cloth(p, G, rgb(color) * np.array(dark), skin, pattern, uv, closed=False, scale=scale)
     # Inside, seen where it opens and below the hem.
-    I = np.array([body_at(np.full(m, y), a, lift - .016, table) for y, a in zip(ys[8:], A[8:])])
+    few = [*range(8, n - 1, 2), n - 1]
+    I = np.array([body_at(np.full(m, ys[i]), A[i], lift - .016, table) for i in few])
     V, T = I.reshape(-1, 3), sheet(I, False)
     N = _vertex_normals(V, T)
     if (N * (V * [1, 0, 1])).sum() > 0:
@@ -788,17 +806,21 @@ def coat(p, color, low=.47, gap=.34, trim=None, band='#e9dcc0', pattern=PLAIN, l
         p.add('cloth', V, T, rgb(trim), skin)
     # One band goes all around the neck and down both edges.
     left, right = G[::-1, -1], G[:, 0]
-    neck = curve([left[-1], [-.080, 1.338, -.095 - lift * .6], [0, 1.332, -.135 - lift * .6], [.080, 1.338, -.095 - lift * .6], right[0]], 11)[1:-1]
+    neck = curve([left[-1], [-.088, 1.342, -.135 - lift * .6], [0, 1.338, -.182 - lift * .6], [.088, 1.342, -.135 - lift * .6], right[0]], 11)[1:-1]
     P = np.concatenate([left[::1], neck, right])
-    P = curve(P[::2] if len(P) % 2 else np.concatenate([P[:-1:2], P[-1:]]), 62)
+    # Points at an even pace, then rounded: the cloth has no corners where it climbs on the shoulder.
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    P = np.stack([np.interp(np.linspace(0, way[-1], 74), way, P[:, i]) for i in range(3)], 1)
+    for _ in range(9):
+        P[1:-1] = P[1:-1] * .5 + (P[:-2] + P[2:]) * .25
     o = unit(np.stack([P[:, 0] * .8, .55 * smooth(1.16, 1.33, P[:, 1]), P[:, 2] + .04], 1))
-    V, T = pipe(P + o * .006, width, 10, .30, up=o)
+    V, T = pipe(P + o * .012, width, 10, .30, up=o)
     p.add('cloth', V, T, rgb(band), skin)
     if edge:
         d = unit(np.gradient(P, axis=0))
         side = np.cross(d, o)
         for q in (-1, 1):
-            V, T = pipe(P + o * .011 + side * width * .86 * q, .0055, 6, up=o)
+            V, T = pipe(P + o * .019 + side * width * .86 * q, .0055, 6, up=o)
             p.add('cloth', V, T, rgb(edge), skin)
     return G
 
@@ -809,8 +831,8 @@ def crest(p, c, r, color, turn, bone):
 
 
 def outfit_haori():
-    p = Part('outfit-haori-4')
-    trunk(p, rgb('#efe2c8'), .012)
+    p = Part('outfit-haori-5')
+    trunk(p, rgb('#efe2c8'), .012, cols=60)
     collar(p, rgb('#fbf5e8'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#d9c49c'), .020, .031, wide=.112)
     obi(p, '#a65f3e', '#f0c878', trim='#e3b878', lift=.012)
@@ -830,8 +852,8 @@ def outfit_haori():
 
 
 def outfit_happi():
-    p = Part('outfit-happi-4')
-    trunk(p, rgb('#f6efe2'), .010, v=(1.04, .11))
+    p = Part('outfit-happi-5')
+    trunk(p, rgb('#f6efe2'), .010, v=(1.04, .11), cols=60)
     collar(p, rgb('#fbf5e8'), .012, .026, wide=.105)
     trousers(p, '#3b3440', cuff='#2b2630')
     coat(p, '#cf4a34', low=.50, closed_at=.92, trim='#fbeed6', band='#2c2733', edge='#fbeed6', lining='#8f2f28', pattern=WAVES, lift=.030, flare=.045, width=.036)
@@ -849,7 +871,7 @@ def outfit_happi():
 
 
 def outfit_hakama():
-    p = Part('outfit-hakama-4')
+    p = Part('outfit-hakama-5')
     trunk(p, rgb('#f0e6d2'), .014, low=.895)
     collar(p, rgb('#ffffff'), .010, .026, wide=.098, v=1.06, stop=1)
     collar(p, rgb('#e6d6b8'), .020, .032, edge=rgb('#b0825c'))
@@ -860,7 +882,7 @@ def outfit_hakama():
 
 
 def robe(name, color, trim, inner, belt, cord, pattern, bow, lining, seed=0.0, scale=1.0, beltpattern=HEMP, big=1.0):
-    p = Part('outfit-' + name + '-4')
+    p = Part('outfit-' + name + '-5')
     trunk(p, rgb(color), .014, pattern=pattern, seed=seed, scale=scale)
     collar(p, rgb('#fffaf0'), .008, .026, wide=.094, v=1.07, stop=1)
     collar(p, rgb(inner), .029, .032, wide=.102)
@@ -896,7 +918,7 @@ def outfit_starlight_robe():
     return robe('starlight_robe', '#43356f', '#b79be0', '#d9c8f2', '#e2b44e', '#fff1c4', STARS, '#ecc566', '#8f7cc4', 3.1, beltpattern=PLAIN)
 
 
-PARTS = {'base': base, **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
+PARTS = {'base': base, 'base-strong': lambda: base(1), **{k.replace('outfit_', 'outfit-', 1): f for k, f in list(globals().items()) if k.startswith('outfit_')}}
 
 if __name__ == '__main__':
     out = sys.argv[1]
@@ -904,6 +926,6 @@ if __name__ == '__main__':
     wanted = sys.argv[2:] or list(PARTS)
     ground = base()
     for w in wanted:
-        part = PARTS[w]() if w != 'base' else ground
+        part = PARTS[w]() if not w.startswith('base') else base(w == 'base-strong')
         # Hair darkens hair and head darkens hair; clothes are shaded by the head above them. The base is seen with everything.
-        part.save(out, [] if w == 'base' else [ground])
+        part.save(out, [] if w.startswith('base') else [ground])

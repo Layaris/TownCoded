@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mistTexture } from './voxel';
 import { RINGS, type RingTheme } from '@towncoded/shared';
-import { townLight } from './townLight';
+import { RELIEF, reliefTexture, rockTexture } from './groundRelief';
+import { noiseTexture, townLight } from './townLight';
+import { handGrain } from './handGrain';
+import { cutOut, LEAF_CUT, leafAside } from './leafAtlas';
 
 /** The clock, the dark and the snow, shared by everything drawn on the themed rings. */
 export const ringAir = { time: { value: 0 }, night: { value: 0 }, snow: { value: 0 } };
@@ -60,8 +63,11 @@ const LAND: Record<RingTheme, string> = {
   `,
   snow: `
     float blown = sin((p.x * .8 + p.y * .55) * 2.6 + wide * 9. + fine * 1.3) * .5 + .5;
-    land = mix(vec3(.66, .80, .96), vec3(.95, .975, 1.), smoothstep(.05, .7, wide * .75 + blown * .38));
-    land = mix(land, vec3(.90, .94, .985), lot * .55);
+    vec3 carve = carved(p);
+    lean = carve.xy * (1. - way * .6) * (1. - lot * .35) * 1.5;
+    land = mix(vec3(.52, .70, .92), vec3(.86, .90, .95), smoothstep(.0, .75, wide * .55 + blown * .2 + carve.z * .45));
+    land = mix(land, vec3(.80, .86, .93), lot * .4);
+    land *= .76 + .30 * carve.z;
     vec3 trodden = mix(vec3(.40, .47, .58), vec3(.60, .67, .77), fine);
     land = mix(land, trodden, way * .85);
     vec2 cell = floor(p * 9.), dot2 = fract(p * 9.) - .5;
@@ -83,6 +89,10 @@ const LAND: Record<RingTheme, string> = {
     float vein = 1. - smoothstep(.0, .022 + .034 * open, crack.x);
     float warm = 1. - smoothstep(.0, .30, crack.x);
     shine += (vec3(1.25, .24, .025) * vein * 1.5 + vec3(.8, .55, .12) * vein * vein * .5 + vec3(.42, .045, .008) * warm * warm * .55) * open * beat * (.95 + ringNight * .5);
+    /* The crust: small plates that lifted while they cooled, with ash in between. */
+    vec3 crust = texture2D(townRock, p * .22).rgb - .5, chips = texture2D(townRock, mat2(.8, .6, -.6, .8) * p * .61 + .3).rgb - .5;
+    lean = (crust.xy + chips.xy * .6) * 2.2 * (1. - way * .55);
+    land *= 1. + (crust.z * 1.1 + chips.z * .8) * (1. - way * .4);
     land *= 1. - vein * open;
     /* Lava runs down the cliff in thin threads that thicken and thin out. */
     float thread = turn * 26. + .22 * sin(vRingAt.y * 1.7 + turn * 40.) + .1 * sin(vRingAt.y * 4.3);
@@ -97,7 +107,10 @@ const LAND: Record<RingTheme, string> = {
   sea: `
     float ridge = sin(length(p) * 8.5 + wide * 8. + sin(turn * 26.) * 1.6 + fine * 1.4);
     land = mix(vec3(.70, .475, .235), vec3(.92, .71, .41), wide * .55 + fine * .45);
-    land *= .93 + .075 * smoothstep(-.4, .9, ridge) * (1. - lot * .7);
+    vec3 carve = carved(p);
+    lean = carve.xy * (1. - way * .7) * (1. - lot * .25) * 1.15;
+    land *= .82 + .30 * carve.z;
+    land *= .97 + .035 * smoothstep(-.4, .9, ridge) * (1. - lot * .7);
     land = mix(land, vec3(.90, .71, .45), lot * .5);
     land = mix(land, vec3(.93, .82, .70), ringFleck(p * 4.4, .17, .15) * .9);
     land = mix(land, vec3(.56, .30, .23), ringFleck(p * 3.6 + 17., .12, .08) * .7);
@@ -117,19 +130,22 @@ const TREES: Record<RingTheme, string> = {
   sea: 'mix(vec3(.06, .19, .10), vec3(.30, .48, .16), k)',
 };
 
-/** The land of a ring painted with its theme: same mesh, another skin. `ring` counts from 0. */
-export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStandardMaterial {
+/** The land of a ring painted with its theme: same mesh, another skin. `ring` counts from 0. If it is not the `last` its rim ends uneven on the next one. */
+export function ringLandMaterial(theme: RingTheme, ring: number, last = true): THREE.MeshStandardMaterial {
   const at = RINGS[ring]!;
   const material = new THREE.MeshStandardMaterial({ roughness: theme === 'snow' ? 0.8 : 0.93, metalness: 0 });
   const vec = (x: number, y: number) => `vec2(${x.toFixed(3)}, ${y.toFixed(3)})`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow });
+    if (theme === 'volcano') shader.uniforms.townRock = { value: rockTexture() };
+    else if (theme !== 'bamboo') shader.uniforms.townRelief = { value: reliefTexture(theme === 'snow' ? 'snow' : 'sand') };
     // `paint`: the colours of the model, as painted() leaves them.
     shader.vertexShader = 'attribute vec4 paint; varying vec3 vRingAt, vBaked; varying float vRingUp;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nvRingAt = transformed; vBaked = paint.rgb; vRingUp = normalize(objectNormal).y;',
     );
     shader.fragmentShader = `uniform float ringTime, ringNight, ringSnow; varying vec3 vRingAt, vBaked; varying float vRingUp;
-      const vec2 ringSize = ${vec(at.radius, at.outer)}; vec3 ringShine;
+      const vec2 ringSize = ${vec(at.radius, at.outer)}; vec3 ringShine; vec2 ringLean;
+      ${theme === 'volcano' ? 'uniform sampler2D townRock;' : theme === 'bamboo' ? '' : RELIEF}
       ${NOISE}\n` + shader.fragmentShader.replace('#include <color_fragment>', `
       vec3 baked = vBaked;
       vec2 p = vRingAt.xz;
@@ -141,6 +157,8 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       float way = 1. - smoothstep(.56, .80, abs(away - ${at.lane.toFixed(2)}) + (fine - .5) * .16);
       float flatTop = smoothstep(.62, .93, vRingUp);
       vec3 land, cliff, shine = vec3(0.), glowCliff = vec3(0.);
+      vec2 lean = vec2(0.);
+      ${last ? '' : `if (away > ${(at.outer - .95).toFixed(2)} + .85 * smoothstep(.25, .75, wide) + .22 * (fine - .5)) discard;`}
       ${LAND[theme]}
       vec3 snowfall = mix(vec3(.62, .73, .86), vec3(.88, .92, .96), wide);
       land = mix(land, snowfall, ringSnow * ${theme === 'volcano' ? '.16' : theme === 'snow' ? '.3' : '.72'} * (1. - way * .6));
@@ -152,11 +170,14 @@ export function ringLandMaterial(theme: RingTheme, ring: number): THREE.MeshStan
       else if (above > .02) skin = mix(baked * ${theme === 'volcano' ? '.55' : '1.'}, land, .25);
       if (above > .02) { shine = vec3(0.); glowCliff = vec3(0.); }
       diffuseColor.rgb = skin * (.86 + .28 * clamp(dot(baked, vec3(.33)) * 2.6, 0., 1.));
+      ringLean = above > .02 ? vec2(0.) : lean * flatTop * (1. - ringSnow * .5);
       ringShine = shine * flatTop + glowCliff * (1. - flatTop);
-    `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ringShine;');
+    `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ringShine;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal - (viewMatrix * vec4(ringLean.x, 0., ringLean.y, 0.)).xyz);`);
     townLight(shader, true);
   };
-  material.customProgramCacheKey = () => `ring-land:${theme}:${ring}`;
+  material.customProgramCacheKey = () => `ring-land:${theme}:${ring}:${last}`;
   return material;
 }
 
@@ -165,8 +186,9 @@ let clay: THREE.MeshStandardMaterial | null = null;
 export function ringClay(): THREE.MeshStandardMaterial {
   if (clay) return clay;
   clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: THREE.DoubleSide });
+  cutOut(clay);
   clay.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow });
+    Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night, ringSnow: ringAir.snow, leafAside });
     shader.vertexShader = 'attribute vec2 fx; uniform float ringTime; varying float vFx, vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vFx = fx.x; vUp = objectNormal.y;
@@ -175,14 +197,17 @@ export function ringClay(): THREE.MeshStandardMaterial {
       wind += .22 * vec2(sin(ringTime * 4.1 + position.y * 3. + position.x * 5.), cos(ringTime * 3.7 + position.y * 2.6 + position.z * 5.));
       transformed.xz += wind * fx.y;
     `);
-    shader.fragmentShader = 'uniform float ringNight, ringSnow; varying float vFx, vUp;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform float ringNight, ringSnow, leafAside; varying float vFx, vUp;\n' + shader.fragmentShader
+      // Leaves are cut out of their picture; everything else stands on its full square.
+      .replace('#include <alphamap_fragment>', LEAF_CUT)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .89, .94), ringSnow * .85 * smoothstep(.42, .85, vUp) * step(vFx, .3));
         float lamp = min(vFx, 1.) * smoothstep(.12, .8, ringNight), fire = max(0., vFx - 1.);
         diffuseColor.rgb *= 1. - .6 * max(lamp, fire);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Light that bounces under crowns and roofs.\ntotalEmissiveRadiance += diffuseColor.rgb * .17 * (1. - ringNight * .75) * (1.15 - vUp * .5);\ntotalEmissiveRadiance += vColor.rgb * (lamp * 1.25 + fire * (1.35 + ringNight * .5));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// Light that bounces under crowns and roofs.\ntotalEmissiveRadiance += diffuseColor.rgb * .17 * (1. - ringNight * .75) * (1.15 - vUp * .5);\n// What shines keeps its faces.\ntotalEmissiveRadiance += vColor.rgb * (lamp * (.72 + .55 * dot(normal, vec3(-.30, .78, .55))) + fire * (1.35 + ringNight * .5));')
       // Thin leaves are lit alike on both sides.
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+    handGrain(shader);
     townLight(shader);
   };
   clay.customProgramCacheKey = () => 'ring-clay';
@@ -193,7 +218,7 @@ let water: THREE.MeshStandardMaterial | null = null;
 /** Pools and surf. `wave.x`: 0 in the middle, 1 at the edge. `wave.y`: 0 sea, 1 ice, 2 hot spring, 3 stone bowl, 4 surf, 5 the sea that falls off the island. */
 export function ringWater(): THREE.MeshStandardMaterial {
   if (water) return water;
-  water = new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.02, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  water = new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.02, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   water.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night });
     shader.vertexShader = 'attribute vec2 wave; varying vec2 vWave; varying vec3 vPool;\n' + shader.vertexShader.replace(
@@ -283,13 +308,14 @@ let drift: THREE.ShaderMaterial | null = null;
 /** Everything that floats over a ring, in one mesh. `kind.x`: 0 leaf, 1 snow, 2 firefly, 3 ember, 4 steam or smoke, 5 glint on the water. */
 export function ringDrift(): THREE.ShaderMaterial {
   return (drift ??= new THREE.ShaderMaterial({
-    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time, mist: { value: mistTexture() } },
+    uniforms: { ringNight: ringAir.night, ringTime: ringAir.time, mist: { value: mistTexture() }, noise: { value: noiseTexture() } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `
       attribute vec3 origin, tone; attribute vec4 kind;
-      uniform float ringTime, ringNight; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
+      uniform float ringTime, ringNight; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind, vSeed;
       void main() {
+        vSeed = kind.z;
         float k = kind.x, size = kind.y, seed = kind.z, high = kind.w, t = ringTime * (.75 + seed * .5) + seed * 60.;
         vec3 c = origin; float roll = 0., wide = 1.; vAlpha = 1.; vAdd = 0.;
         if (k < .5) {
@@ -311,27 +337,49 @@ export function ringDrift(): THREE.ShaderMaterial {
           float life = fract(t * .075);
           c += vec3(life * life * .9 + sin(t * .4) * .12, life * high, cos(t * .33) * .16 + life * .25);
           size *= .45 + life * 1.5; roll = t * .12; vAlpha = smoothstep(0., .15, life) * pow(1. - life, 1.3) * mix(.72, .42, ringNight);
+        } else if (k > 5.5) {
+          // It lets see through when it is right in front of the eyes.
+          c.y += high * .5; vAlpha = smoothstep(1.2, 3., length((modelViewMatrix * vec4(c, 1.)).xyz));
         } else {
           vAlpha = pow(.5 + .5 * sin(t * 1.9), 14.); size *= .5 + vAlpha * .6; c.y += size * .42; vAdd = 1.;
         }
         vec4 at = modelViewMatrix * vec4(c, 1.);
-        vec2 q = position.xy * vec2(wide, 1.) * size;
+        if (k < 2.5) vAlpha *= smoothstep(1.1, 3.4, -at.z);
+        vec2 q = position.xy * (k > 5.5 ? vec2(size, high) : vec2(wide, 1.) * size);
         at.xy += mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * q;
         gl_Position = projectionMatrix * at;
         vAt = position.xy * 2.; vTone = tone * (vAdd > .5 ? 1. : mix(1., .42, ringNight)); vKind = k;
       }`,
     fragmentShader: `
-      uniform sampler2D mist; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind;
+      uniform sampler2D mist, noise; uniform float ringTime; varying vec2 vAt; varying vec3 vTone; varying float vAlpha, vAdd, vKind, vSeed;
       void main() {
+        if (vKind > 5.5) {
+          // Fire: a body that narrows as it climbs, bent and torn by two winds, white where it is born.
+          float y = vAt.y * .5 + .5, t = ringTime * (.9 + vSeed * .3);
+          vec2 slow = texture2D(noise, vec2(vAt.x * .10 + vSeed, y * .30 - t * .55)).rg, quick = texture2D(noise, vec2(vAt.x * .26 + vSeed * 3., y * .42 - t * 1.05)).gb;
+          float x = vAt.x + (slow.x - .5) * 1.5 * y + (quick.x - .5) * .5 * y;
+          float body = .56 * pow(max(0., 1. - y), .62) * smoothstep(-.12, .20, y) - abs(x) + (quick.y - .5) * .62 * (.25 + y) + (slow.y - .5) * .45 * y;
+          float skin = smoothstep(.0, .11, body) * smoothstep(1., .86, y), heart = smoothstep(.12, .46, body + .14 * (1. - y));
+          vec3 fire = mix(mix(vec3(.93, .20, .02), vec3(1., .55, .08), smoothstep(.02, .24, body)), vec3(1., .93, .62), heart * (1. - y * .75));
+          float a = skin * mix(.96, .72, y) * vAlpha;
+          if (a < .01) discard;
+          gl_FragColor = vec4(fire * a, a * .72);
+          return;
+        }
         float r = length(vAt), shape;
-        if (vKind < .5) shape = 1. - smoothstep(.75, .95, length(vec2(vAt.x * 3.4 / (1.2 - abs(vAt.y)), vAt.y)));
+        float shade = 1.;
+        if (vKind < .5) {
+          // A leaf of bamboo: long, one half in the light, a rib in the middle.
+          float bend = vAt.x - .10 * (1. - vAt.y * vAt.y), wide = .24 * (1. - vAt.y * vAt.y) * (1.15 - .45 * vAt.y);
+          shape = smoothstep(.0, .05, wide - abs(bend)); shade = (bend > 0. ? 1.06 : .84) + .22 * (1. - smoothstep(.0, .035, abs(bend)));
+        }
         else if (vKind < 1.5) shape = 1. - smoothstep(.35, .95, r);
         else if (vKind > 3.5 && vKind < 4.5) shape = texture2D(mist, vAt * .5 + .5).a;
         else if (vKind > 4.5) shape = max(0., 1. - r) * (exp(-abs(vAt.x) * 9.) + exp(-abs(vAt.y) * 9.));
         else shape = exp(-r * r * 6.) * .75 + 1. - smoothstep(.12, .3, r);
         float a = shape * vAlpha;
         if (a < .01) discard;
-        vec3 c = sRGBTransferOETF(vec4(vTone, 1.)).rgb;
+        vec3 c = sRGBTransferOETF(vec4(vTone * shade, 1.)).rgb;
         gl_FragColor = vec4(c * a, a * (1. - vAdd));
       }`,
   }));

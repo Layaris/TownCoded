@@ -224,6 +224,22 @@ export const leafClock = { value: 0 };
 /** On foot: how far from the camera leaves step aside in the middle of the view, so a crown never hides who one is looking at. */
 export const leafAside = { value: 0 };
 
+/** Cuts the leaves of a material whose thin things are seen from both sides (the rings of land); gives `leafHere`. */
+export const LEAF_CUT = `
+      vec3 spray = texture2D(alphaMap, vAlphaMapUv).rgb;
+      float leafHere = 1. - step(.755, vAlphaMapUv.x) * step(.51, vAlphaMapUv.y);
+      if (leafHere > .5) {
+        vec2 grainOf = fwidth(vAlphaMapUv) * vec2(1024., 512.);
+        diffuseColor.a *= min(1., spray.g * (1. + .22 * max(0., log2(max(grainOf.x, grainOf.y)))));
+        vec3 square = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        diffuseColor.a *= smoothstep(.10, .34, abs(dot(square, normalize(vViewPosition))));
+        if (leafAside > 0.) {
+          float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), aside = mix(min(leafAside, 2.4), leafAside, 1. - smoothstep(.24, .52, off));
+          diffuseColor.a *= smoothstep(aside * .72, aside, length(vViewPosition));
+        }
+        diffuseColor.rgb *= .34 + 1.02 * spray.r / max(spray.g, .25);
+      }`;
+
 /**
  * Leaves of a material that reads the picture through `alphaMap`: the wind bends them, the spray gives light and shade.
  * `cloud`: about the size of a spray, in tiles. Leaves look for the shadows that far out of the crown, so the crown is
@@ -233,15 +249,24 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
   shader.uniforms.leafClock = leafClock;
   shader.uniforms.leafCloud = { value: cloud };
   shader.uniforms.leafAside = leafAside;
-  shader.vertexShader = 'uniform float leafClock, leafCloud;\n' + shader.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex
+  shader.vertexShader = 'uniform float leafClock, leafCloud;\nvarying vec3 vAxis;\n' + shader.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex
     .replaceAll('directionalLightShadow.shadowNormalBias', `( directionalLightShadow.shadowNormalBias + leafCloud * ${IS_LEAF} )`)).replace('#include <begin_vertex>', `#include <begin_vertex>
     {
+      #ifdef USE_INSTANCING
+        mat4 stands = modelMatrix * instanceMatrix;
+      #else
+        mat4 stands = modelMatrix;
+      #endif
+      // A small crown goes away all together, from the distance of its trunk: a piece at a time, its far side was left in the air.
+      vec3 grown = (stands * vec4(position, 1.)).xyz, trunk = vec3(stands[3].x, grown.y, stands[3].z);
+      vec3 seen = (viewMatrix * vec4(trunk, 1.)).xyz;
+      vAxis = vec3(length(seen), length(seen.xy) / max(-seen.z, .01), 1. - smoothstep(1.3, 2.2, length(grown - trunk)));
       vec3 at = (modelMatrix * vec4(position, 1.)).xyz;
       float gust = sin(leafClock * .9 - at.x * .33 - at.z * .21) * .5 + .5;
       float shiver = sin(leafClock * 3.1 + at.x * 5.3 + at.y * 4.1) + sin(leafClock * 2.3 + at.z * 6.1);
       transformed += ${IS_LEAF} * (vec3(.030, -.010, .018) * gust * gust + vec3(.006, .009, .006) * shiver);
     }`);
-  shader.fragmentShader = 'uniform float leafAside;\n' + shader.fragmentShader
+  shader.fragmentShader = 'uniform float leafAside;\nvarying vec3 vAxis;\n' + shader.fragmentShader
     .replace('#include <alphamap_fragment>', `
       vec3 spray = texture2D(alphaMap, vAlphaMapUv).rgb;
       // Far away the gaps close instead of the leaves going thin.
@@ -256,13 +281,17 @@ export function wearLeaves(shader: THREE.WebGLProgramParametersWithUniforms, clo
       // Leaves right in front of the eyes go thin and vanish: further away only in the middle of the view.
       // Boughs and the dark heart of a crown go a little before them: a crown without its leaves is a big ball in front of the eyes.
       if (leafAside > 0.) {
-        float off = length(vViewPosition.xy) / max(vViewPosition.z, .01), middle = 1. - smoothstep(.24, .52, off), away = length(vViewPosition);
+        float off = mix(length(vViewPosition.xy) / max(vViewPosition.z, .01), vAxis.y, vAxis.z), middle = 1. - smoothstep(.24, .52, off), away = mix(length(vViewPosition), vAxis.x, vAxis.z);
         float aside = mix(min(leafAside, 2.4), leafAside, middle);
         diffuseColor.a *= mix(1., smoothstep(aside * .72, aside, away), leafHere);
         float bough = aside + .6;
         if (leafHere < .5 && smoothstep(bough * .78, bough, away) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
       }
       spray.rb /= max(spray.g, .25);
+      // The dark hearts of the flowers are for who stands near: from afar they would be polka dots on the crown.
+      float afar = smoothstep(1.4, 4.2, max(grainOf.x, grainOf.y)) * leafHere;
+      spray.b *= 1. - .85 * afar;
+      spray.r = mix(spray.r, .80, .42 * afar);
       diffuseColor.rgb *= .34 + 1.02 * spray.r;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.92, .30, .46), min(1., spray.b));`)
     // A leaf takes the light of the cloud it belongs to, whichever side it shows.

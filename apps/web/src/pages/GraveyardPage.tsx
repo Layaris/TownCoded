@@ -1,3 +1,4 @@
+import { whyNot } from '../why';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { familiarFor, familiarStage, type GraveyardView, type TombView } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -5,6 +6,7 @@ import { useLang, type Lang } from '../i18n';
 import { useQuery } from '../router';
 import { modelName } from '../modelName';
 import { useCompact } from '../useCompact';
+import { Guard } from '../components/Guard';
 
 const GraveyardStage = lazy(() => import('../three/GraveyardStage').then((m) => ({ default: m.GraveyardStage })));
 
@@ -43,7 +45,7 @@ export default function GraveyardPage() {
     api
       .get<GraveyardView>(`/graveyard${spirit ? `?spirit=${encodeURIComponent(spirit)}` : ''}`)
       .then(setData)
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : whyNot(e, t)));
   }, [spirit, t]);
 
   const name = (tomb: TombView) => tomb.label ?? modelName(tomb.model);
@@ -69,9 +71,9 @@ export default function GraveyardPage() {
       {data && (
         <>
           <div className="graveyard-stage">
-            <Suspense fallback={null}>
+            <Guard><Suspense fallback={null}>
               <GraveyardStage tombs={data.tombs} selected={selected} onSelect={setSelected} labels={name} cols={compact ? 3 : 6} />
-            </Suspense>
+            </Suspense></Guard>
           </div>
           {data.tombs.length > 0 && (
             <p className="faint" style={{ fontSize: 13, margin: '6px 0 12px' }}>

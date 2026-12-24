@@ -6,8 +6,8 @@ import { onFight, seats } from './fights';
 import type { Special } from './fightStyles';
 import { OwnMoveFx } from './OwnMoveFx';
 import { GO, HIT, moment, type Hit } from './specialTime';
-import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, emberPaint, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, useOwn, type Vec } from './fightShapes';
-import { trailDragon } from './SpiritTrailDesigns';
+import { NOISE, TAU, beam, bladeMaterial, bolt, crescent, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, useOwn, type Vec } from './fightShapes';
+import { GREAT, greatDragon } from './SpiritTrailDesigns';
 import { glowTexture } from './voxel';
 
 const pose = new THREE.Object3D();
@@ -127,8 +127,9 @@ const petal = once(() => {
   s.bezierCurveTo(-0.13, 0.13, -0.17, -0.06, 0, -0.17);
   return new THREE.ShapeGeometry(s, 5);
 });
-const flame = once(() => new THREE.LatheGeometry(new THREE.SplineCurve([[0, -0.3], [0.17, -0.22], [0.25, -0.05], [0.2, 0.14], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(13).map((v) => v.setX(Math.max(0, v.x))), 14));
+const flame = once(() => new THREE.LatheGeometry(new THREE.SplineCurve([[0, -0.3], [0.13, -0.2], [0.2, -0.02], [0.18, 0.16], [0.1, 0.36], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(13).map((v) => v.setX(Math.max(0, v.x))), 14));
 const paper = once(() => new THREE.PlaneGeometry(0.34, 0.68));
+const drop = once(() => new THREE.SphereGeometry(0.05, 8, 6));
 const bead = once(() => new THREE.SphereGeometry(0.5, 14, 10));
 const ball = once(() => new THREE.SphereGeometry(1, 40, 28));
 
@@ -141,29 +142,31 @@ function flight(a: Vec, b: Vec, k: number, i: number, wide: number, out: THREE.V
   return out.set(lerp(a.x, b.x, k) + Math.cos(yaw) * side, lerp(a.y + 1.3, b.y + 1, k) + high, lerp(a.z, b.z, k) - Math.sin(yaw) * side);
 }
 
-/** Many pieces with a bright heart and coloured edges: `fire` burns out towards the tip, otherwise it is a scaly back with a pale belly. */
-const bodyMaterial = (color: string, light: string, dark: string, fire: boolean) =>
+/** Tongues of fire with a bright heart and coloured edges, that burn out towards the tip. */
+const fireMaterial = (color: string, light: string, dark: string) =>
   new THREE.ShaderMaterial({
     uniforms: { a: { value: 1 }, t: { value: 0 }, color: { value: new THREE.Color(color) }, light: { value: new THREE.Color(light) }, dark: { value: new THREE.Color(dark) } },
-    vertexShader: `uniform float t; varying vec3 n, e, w; varying float h; varying vec2 q;
+    vertexShader: `uniform float t; varying vec3 n, e; varying float h; varying vec2 q;
       void main(){ h=position.y; vec3 o=position; float own=instanceMatrix[3].x*3.+instanceMatrix[3].z*5.;
-        ${fire ? 'float up=max(0.,h+.1); o.x+=sin(h*9.-t*17.+own)*up*.2; o.z+=cos(h*7.-t*14.+own)*up*.2; o.y*=1.+up*.35;' : ''}
-        q=vec2(atan(position.x,position.z), own); vec4 p=modelViewMatrix*instanceMatrix*vec4(o,1.); w=normalize(mat3(instanceMatrix)*normal);
-        n=normalize(normalMatrix*w); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
-    fragmentShader: `uniform float a, t; uniform vec3 color, light, dark; varying vec3 n, e, w; varying float h; varying vec2 q; ${NOISE}
+        float up=max(0.,h+.12); o.xz*=1.-.25*smoothstep(-.05,.3,h); o.x+=(sin(h*8.-t*17.+own)*.30+sin(h*15.-t*26.+own*2.)*.10)*up; o.z+=cos(h*7.-t*14.+own)*up*.28; o.y*=1.+up*.75;
+        q=vec2(atan(position.x,position.z), own); vec4 p=modelViewMatrix*instanceMatrix*vec4(o,1.);
+        n=normalize(normalMatrix*mat3(instanceMatrix)*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
+    fragmentShader: `uniform float a, t; uniform vec3 color, light, dark; varying vec3 n, e; varying float h; varying vec2 q; ${NOISE}
       void main(){
         float face = abs(dot(normalize(n), normalize(e)));
-        ${fire
-          ? 'float heart = pow(face,2.2)*(1.-smoothstep(-.05,.42,h)); vec3 c = mix(mix(dark,color,smoothstep(.0,.4,face)), light, heart); float lick = n2(vec2(q.x*1.6+q.y, h*6.-t*9.)); float k = smoothstep(0.,.35,face)*(1.-smoothstep(.0,.22,h*1.15-.12-lick*.62))*(1.-.3*smoothstep(.2,.64,h));'
-          : 'vec3 c = mix(light, color, smoothstep(-.55,.05,w.y)); c = mix(c, dark, smoothstep(.35,1.,w.y)*.75); c = mix(c, light, pow(1.-face,2.5)*.9); float k = 1.;'}
+        // Torn by the air from the edges and from the tip: never the outline of a drop.
+        float way = clamp((h+.3)/.96, 0., 1.), lick = n2(vec2(q.x*1.9+q.y, h*7.-t*9.))*.62 + n2(vec2(q.x*4.3-q.y, h*15.-t*16.))*.38;
+        float body = face*(1.05-.35*way) + (lick-.5)*(.75+.7*way) - way*way*.42;
+        float k = smoothstep(.10,.24,body), heart = smoothstep(.62,1.02,body);
+        vec3 c = mix(mix(dark, color, smoothstep(.08,.34,body)), light, heart); k *= mix(.72, 1., heart);
         gl_FragColor = vec4(c, a*k);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: !fire, toneMapped: false,
+    transparent: true, depthWrite: false, toneMapped: false,
   });
 const PINKS = ['#ff86b3', '#ffc2d9', '#ffeaf2', '#f55f98', '#ffa6c8'].map((c) => new THREE.Color(c));
 
-const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 86, will: 34, abyss: 40, ray: 40, orb: 44, wave: 26, rain: 40 };
+const COUNT: Record<Special['kind'], number> = { ofuda: 56, petals: 150, fireflies: 90, foxfire: 72, sun: 46, thunder: 34, rift: 56, dragon: 64, will: 34, abyss: 40, ray: 40, orb: 44, wave: 26, rain: 40 };
 
 export function SpecialFx({ born, lands, from, to, style, calm }: { born: number; /** Seconds before it lands. */ lands: number; from: string; to: string; style: Special; calm: boolean }) {
   const { kind } = style;
@@ -196,11 +199,11 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
     ring: paint(style.light, 0),
     ring2: paint(style.color, 0),
     crack: paint(kind === 'rift' ? '#ff5a2c' : style.color, 0, crackTexture()),
-    flock: kind === 'ofuda' ? paint('#ffffff', 1, paperTexture()) : kind === 'fireflies' ? paint('#d9ff5e', 1, glowTexture()) : kind === 'dragon' || kind === 'foxfire' ? bodyMaterial(style.color, style.light, style.dark, kind === 'foxfire') : paint(kind === 'petals' ? '#ffffff' : kind === 'will' ? '#2a0a33' : style.color),
-    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : kind === 'foxfire' ? emberPaint(style.light, 1) : paint(style.light, 1),
+    flock: kind === 'ofuda' ? paint('#ffffff', 1, paperTexture()) : kind === 'fireflies' ? paint('#d9ff5e', 1, glowTexture()) : kind === 'foxfire' ? fireMaterial(style.color, style.light, style.dark) : kind === 'dragon' ? paint(style.light, 0.9) : paint(kind === 'petals' ? '#ffffff' : kind === 'will' ? '#2a0a33' : style.color),
+    core: kind === 'fireflies' ? paint('#ffffff', 1, glowTexture()) : paint(style.light, 1),
   }));
   const count = calm ? Math.ceil(COUNT[kind] / 3) : COUNT[kind];
-  const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? bead() : shard;
+  const shape = kind === 'ofuda' ? paper() : kind === 'petals' ? petal() : kind === 'fireflies' ? square : kind === 'foxfire' ? flame() : kind === 'dragon' ? drop() : shard;
 
   useFrame(({ camera }) => {
     const t = moment(born, lands);
@@ -258,8 +261,7 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
     }
     f.instanceMatrix.needsUpdate = true;
     if (cores.current) cores.current.instanceMatrix.needsUpdate = true;
-    if (kind !== 'dragon') m.flock.opacity = clamp01(2.6 - after * 2);
-    else m.flock.opacity = clamp01(3 - after * 2.4);
+    m.flock.opacity = clamp01(2.6 - after * 2);
     if (m.flock instanceof THREE.ShaderMaterial) Object.assign(m.flock.uniforms.a!, { value: m.flock.opacity }) && (m.flock.uniforms.t!.value = t);
     m.core.opacity = clamp01(2.2 - after * 2);
     if (kind === 'petals' && !f.instanceColor) for (let i = 0; i < count; i++) f.setColorAt(i, PINKS[i % PINKS.length]!);
@@ -277,12 +279,12 @@ export function SpecialFx({ born, lands, from, to, style, calm }: { born: number
         <mesh geometry={square} material={m.flash} position-y={1} renderOrder={13} raycast={() => null} />
       </group>
       <instancedMesh ref={flock} args={[shape, m.flock, count]} frustumCulled={false} visible={false} raycast={() => null} />
-      {(kind === 'foxfire' || kind === 'fireflies') && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
+      {kind === 'fireflies' && <instancedMesh ref={cores} args={[shape, m.core, count]} renderOrder={1} frustumCulled={false} raycast={() => null} />}
       {HEAVY.has(kind) && <Blast born={born} lands={lands} hit={hit} style={style} calm={calm} />}
       {kind === 'sun' && <Sun born={born} lands={lands} hit={hit} style={style} />}
       {kind === 'thunder' && <Bolts born={born} lands={lands} from={from} hit={hit} style={style} count={calm ? 1 : 4} />}
       {kind === 'rift' && <Rift born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
-      {kind === 'dragon' && <Head born={born} lands={lands} from={from} to={to} hit={hit} />}
+      {kind === 'dragon' && <Dragon born={born} lands={lands} from={from} to={to} hit={hit} style={style} />}
       {kind === 'abyss' && <Pagoda born={born} lands={lands} to={to} hit={hit} style={style} />}
       {(kind === 'ray' || kind === 'orb' || kind === 'wave' || kind === 'rain') && <OwnMoveFx born={born} lands={lands} from={from} to={to} hit={hit} style={style} calm={calm} />}
       {kind === 'will' && <Will born={born} lands={lands} from={from} hit={hit} style={style} calm={calm} />}
@@ -298,7 +300,7 @@ function Blast({ born, lands, hit, style, calm }: { born: number; lands: number;
   const root = useRef<THREE.Group>(null);
   const m = useOwn(() => ({
     dust: puffPaint(`#${new THREE.Color('#f0e2c8').lerp(new THREE.Color(style.color), 0.22).getHexString()}`, 0),
-    rock: new THREE.MeshLambertMaterial({ color: '#8a7462', emissive: style.color, emissiveIntensity: 0.1, flatShading: true }),
+    rock: stoneMaterial('#9a8470', style.color, 0.8),
   }));
   useFrame(() => {
     const t = moment(born, lands) - HIT, p = t / 1.1;
@@ -395,16 +397,6 @@ function place(kind: Special['kind'], i: number, count: number, t: number, after
     pose.scale.y *= 1.12 + Math.sin(t * 31 + i) * 0.16;
     return;
   }
-  if (kind === 'dragon') {
-    // The body: beads along the way the head has gone.
-    const at = t - 0.02 - i * 0.0084;
-    dragonPath(at, a, b, pose.position);
-    dragonPath(at + 0.01, a, b, va);
-    if (va.distanceToSquared(pose.position) > 1e-6) pose.lookAt(va);
-    const thick = 0.62 * Math.sin(Math.PI * Math.min(1, 0.16 + u * 0.84)) ** 0.75;
-    pose.scale.set(thick, thick * (i % 4 ? 1 : 1.3), 0.34).multiplyScalar(at > 0 ? 1 : 0.001);
-    return;
-  }
   // Splinters: they rise around the caster, then burst from where the blow landed.
   if (after < 0) {
     const turn = u * TAU * 3 + t * 4;
@@ -465,14 +457,24 @@ function Sun({ born, lands, hit, style }: { born: number; lands: number; hit: Hi
   );
 }
 
-const LINKS = 15;
+const LINKS = 26;
+/** How far a bolt has strayed at link `k`: a wide bend, crooks on it, splinters on those. From -1 to 1, the ends hold still. */
+function stray(seed: number, k: number): number {
+  let sum = 0;
+  for (const [every, much] of [[9, 0.62], [3.5, 0.34], [1, 0.16]] as const) {
+    const at = k / every, first = Math.floor(at), f = at - first;
+    sum += (rnd(seed + first, every) * (1 - f) + rnd(seed + first + 1, every) * f - 0.5) * 2 * much;
+  }
+  return sum;
+}
 /** Lightning: jagged chains drawn again many times a second. `flat` ones crawl around a ball instead of falling. */
 function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: number; lands: number; from: string; hit: Hit; style: Special; count: number; flat?: boolean }) {
   const outer = useRef<THREE.InstancedMesh>(null);
   const inner = useRef<THREE.InstancedMesh>(null);
   const cloud = useRef<THREE.Group>(null);
   const last = useRef(-1);
-  const total = (count + 2) * LINKS;
+  // Two around the hands, those that fall, and two branches for each of them.
+  const total = (2 + count * (flat ? 1 : 3)) * LINKS;
   const m = useOwn(() => ({ outer: paint(style.color, 0.75), inner: paint('#ffffff', 1), cloud: paint(style.dark, 0.9, glowTexture()) }));
   useFrame(({ camera }) => {
     const t = moment(born, lands), after = t - HIT;
@@ -495,8 +497,9 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
     for (let i = 0; i < total; i++) {
       const n = Math.floor(i / LINKS), j = i % LINKS;
       // The first two crackle around the caster's hands, the others fall.
-      const mine = n < 2;
-      const on = mine ? t < HIT : after >= 0 && after < 1.05 && (after < 0.16 || rnd(beat, n) > 0.45);
+      const mine = n < 2, branch = !flat && n >= 2 + count, trunk = branch ? 2 + ((n - 2) % count) : n;
+      const leaves = branch ? 5 + Math.floor(rnd(beat, n + 60) * 11) : 0, reach = branch ? 7 + Math.floor(rnd(beat, n + 70) * 8) : LINKS;
+      const on = j < reach && (mine ? t < HIT : after >= 0 && after < 1.05 && (after < 0.16 || rnd(beat, trunk) > 0.45));
       if (!on || (!mine && !hit.current)) {
         pose.scale.setScalar(0);
         pose.updateMatrix();
@@ -504,29 +507,37 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
         inner.current.setMatrixAt(i, pose.matrix);
         continue;
       }
+      const seed = beat * 31 + trunk * 57;
+      const fall = (k: number, out: THREE.Vector3) => {
+        const h = 1 - k / LINKS, wide = trunk === 2 ? 0.55 : 1.5, free = 1.15 * Math.min(1, h * 4);
+        return out.set(hit.current!.x + stray(seed, k) * free + Math.cos(trunk * 2.1) * wide * h * 1.6, h * 8.6, hit.current!.z + stray(seed + 400, k) * free + Math.sin(trunk * 2.1) * wide * h * 1.6);
+      };
       const point = (k: number, out: THREE.Vector3) => {
-        const s = beat * 31 + n * 7 + k;
         if (mine || flat) {
-          const at = mine ? a : hit.current!;
-          const size = mine ? 0.8 : 2.15;
-          const turn = rnd(beat, n + 20) * TAU + (k / LINKS) * (mine ? 3 : 2.4), tilt = rnd(beat, n + 40) * 2 - 1;
-          return out.set(at.x + Math.cos(turn) * size * (1 + (rnd(s) - 0.5) * 0.35), at.y + (mine ? 2.1 : 1.3) + Math.sin(turn * 1.3) * size * 0.75 * tilt + (rnd(s, 1) - 0.5) * 0.35, at.z + Math.sin(turn) * size * (1 + (rnd(s, 2) - 0.5) * 0.35));
+          const at = mine ? a : hit.current!, size = mine ? 0.8 : 2.15, own = beat * 31 + n * 57;
+          const turn = rnd(beat, n + 20) * TAU + (k / LINKS) * (mine ? 3 : 2.4), tilt = rnd(beat, n + 40) * 2 - 1, far = size * (1 + stray(own, k) * 0.2);
+          return out.set(at.x + Math.cos(turn) * far, at.y + (mine ? 2.1 : 1.3) + Math.sin(turn * 1.3) * size * 0.75 * tilt + stray(own + 400, k) * 0.24, at.z + Math.sin(turn) * far);
         }
-        const h = 1 - k / LINKS;
-        const wide = n === 2 ? 0.55 : 1.5;
-        return out.set(hit.current!.x + (rnd(s) - 0.5) * 1.3 * Math.min(1, h * 4) + Math.cos(n * 2.1) * wide * h * 1.6, h * 8.6, hit.current!.z + (rnd(s, 2) - 0.5) * 1.3 * Math.min(1, h * 4) + Math.sin(n * 2.1) * wide * h * 1.6);
+        if (!branch) return fall(k, out);
+        const way = rnd(beat, n + 80) * TAU, own = beat * 31 + n * 57;
+        fall(leaves, out);
+        out.x += Math.cos(way) * k * 0.17 + (stray(own, k) - stray(own, 0)) * 0.5;
+        out.y -= k * 0.20;
+        out.z += Math.sin(way) * k * 0.17 + (stray(own + 400, k) - stray(own + 400, 0)) * 0.5;
+        return out;
       };
       point(j, va);
       point(j + 1, vb);
       pose.position.copy(va);
       pose.up.copy(UP);
       pose.lookAt(vb);
-      const thick = (mine ? 0.05 : flat ? 0.1 : n === 2 ? 0.26 : 0.13) * (0.7 + rnd(beat, i) * 0.6);
-      const long = va.distanceTo(vb) * 1.06;
-      pose.scale.set(thick * 3.8, thick * 3.8, long);
+      const ends = mine || flat ? Math.sin(Math.PI * Math.min(1, (j + 0.6) / LINKS)) : branch ? 1 - j / reach : 1;
+      const thick = (mine ? 0.042 : flat ? 0.08 : branch ? 0.075 : n === 2 ? 0.17 : 0.10) * (0.35 + 0.65 * ends) * (0.85 + rnd(beat, i) * 0.3);
+      const long = va.distanceTo(vb) * 1.05;
+      pose.scale.set(thick * 5.6, thick * 5.6, long);
       pose.updateMatrix();
       outer.current.setMatrixAt(i, pose.matrix);
-      pose.scale.set(thick * 1.7, thick * 1.7, long);
+      pose.scale.set(thick * 1.5, thick * 1.5, long);
       pose.updateMatrix();
       inner.current.setMatrixAt(i, pose.matrix);
     }
@@ -541,35 +552,83 @@ function Bolts({ born, lands, from, hit, style, count, flat = false }: { born: n
   );
 }
 
-/** Three great cuts through the air, one after the other. */
+/** A tear left hanging in the air by a cut: night inside, a burning lip all around, sparks of the same colour bleeding out of it. */
+const tearMaterial = (style: Special) =>
+  new THREE.ShaderMaterial({
+    uniforms: { p: { value: 0 }, t: { value: 0 }, color: { value: new THREE.Color(style.color) }, light: { value: new THREE.Color(style.light) }, dark: { value: new THREE.Color(style.dark) } },
+    vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform float p, t; uniform vec3 color, light, dark; varying vec2 v; ${NOISE}
+      void main(){
+        // It is drawn from one end to the other, opens, then closes on itself.
+        float drawn = smoothstep(0., .16, p), shut = smoothstep(.55, 1., p);
+        float along = (v.x+1.)*.5;
+        if (along > drawn) discard;
+        float wide = pow(max(0., 1.-v.x*v.x), .8) * mix(.16, .30, smoothstep(.1,.35,p)) * (1.-shut);
+        float y = v.y + v.x*v.x*.22 - .10 + (n2(vec2(v.x*7., 3.))-.5)*.07;
+        float d = abs(y) - wide*(.75+.5*n2(vec2(v.x*11.+9., sign(y)*4.)));
+        float inside = smoothstep(.012, -.012, d);
+        float lip = exp(-abs(d)*42.), glow = exp(-max(0.,d)*9.)*(1.-smoothstep(.55,1.,abs(v.x)))*(1.-smoothstep(.6,1.,abs(v.y)));
+        float smoke = n2(vec2(v.x*5.-t*2., v.y*9.+t*3.))*.6 + n2(vec2(v.x*13.+t*3., v.y*21.))*.4;
+        vec3 deep = mix(dark*.35, color, smoothstep(.55,.95,smoke)*.8);
+        vec3 c = mix(color, deep, inside);
+        c = mix(c, mix(light, vec3(1.), .5), clamp(lip,0.,1.));
+        float a = max(inside*.96, max(lip, glow*.55)) * (1.-shut*shut) * smoothstep(1.,.93,abs(v.x));
+        if (a < .01) discard;
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  });
+/** Three great cuts through the air, one after the other, and the tears they leave in it. */
+const SLANT = [0.62, -0.7, 1.5] as const;
 function Rift({ born, lands, from, to, hit, style }: { born: number; lands: number; from: string; to: string; hit: Hit; style: Special }) {
-  const cuts = useRef<(THREE.Group | null)[]>([]);
+  const cuts = useRef<(THREE.Group | null)[]>([]), tears = useRef<(THREE.Mesh | null)[]>([]);
   const blades = useMemo(() => [0, 1, 2].map(() => bladeMaterial(style.color, style.light)), [style]);
-  const m = useOwn(() => ({ a: blades[0]!, b: blades[1]!, c: blades[2]! }));
-  useFrame(() => {
+  const torn = useMemo(() => [0, 1, 2].map(() => tearMaterial(style)), [style]);
+  useOwn(() => ({ a: blades[0]!, b: blades[1]!, c: blades[2]!, d: torn[0]!, e: torn[1]!, f: torn[2]! }));
+  useFrame(({ camera }) => {
     const t = moment(born, lands);
     const a = seats.get(from), b = hit.current ?? seats.get(to);
     if (!a || !b) return;
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-    [m.a, m.b, m.c].forEach((blade, i) => {
-      const g = cuts.current[i];
-      if (!g) return;
+    blades.forEach((blade, i) => {
+      const g = cuts.current[i], tear = tears.current[i];
+      if (!g || !tear) return;
       const at = t - 0.44 - i * 0.1;
       g.visible = at > 0;
       const k = Math.min(1.25, at / 0.27);
-      g.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, Math.min(1, k)) + 1.1, lerp(a.z, b.z, k));
+      g.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, Math.min(1, k)) + 1.2, lerp(a.z, b.z, k));
       g.rotation.set(0, yaw, 0);
-      g.scale.setScalar(1.7 + k * 0.9);
+      g.scale.setScalar(2.1 + k * 1.1);
       blade.uniforms.p!.value = clamp01(0.3 + at * 1.25);
+      // The tear opens where the cut has gone through, turned to who looks.
+      const open = (at - 0.2) / (0.95 - i * 0.08);
+      tear.visible = open > 0 && open < 1;
+      tear.position.set(b.x, b.y + 1.25, b.z);
+      tear.quaternion.copy(camera.quaternion);
+      tear.rotateZ(SLANT[i]!);
+      tear.scale.set(5.6, 2.4, 1);
+      torn[i]!.uniforms.p!.value = clamp01(open);
+      torn[i]!.uniforms.t!.value = t;
     });
   });
-  return <>{[0, 1, 2].map((i) => <group key={i} ref={(g) => void (cuts.current[i] = g)} visible={false}><mesh geometry={crescent} material={blades[i]} rotation={[0, 0, [0.7, -0.75, 1.5][i]!]} raycast={() => null} /></group>)}</>;
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <group key={i}>
+          <group ref={(g) => void (cuts.current[i] = g)} visible={false}><mesh geometry={crescent} material={blades[i]} rotation={[0, 0, [0.7, -0.75, 1.5][i]!]} raycast={() => null} /></group>
+          <mesh ref={(m) => void (tears.current[i] = m)} geometry={square} material={torn[i]} visible={false} renderOrder={3} raycast={() => null} />
+        </group>
+      ))}
+    </>
+  );
 }
 
 /** Up around the caster, over, down on the other one, and away into the sky. */
 function dragonPath(t: number, a: Vec, b: Vec, out: THREE.Vector3) {
+  // Before the start it is still under the ground: it comes out of the circle.
   if (t < 0.4) {
-    const k = clamp01(t / 0.4), turn = k * TAU * 1.2;
+    const k = t / 0.4, turn = k * TAU * 1.2;
     return out.set(a.x + Math.cos(turn) * 1.35, a.y - 0.6 + k * 3.6, a.z + Math.sin(turn) * 1.35);
   }
   const fromX = a.x + Math.cos(TAU * 1.2) * 1.35, fromZ = a.z + Math.sin(TAU * 1.2) * 1.35;
@@ -581,19 +640,113 @@ function dragonPath(t: number, a: Vec, b: Vec, out: THREE.Vector3) {
   const wide = Math.min(1, k * 5) * (1.5 + k * 0.9);
   return out.set(b.x + Math.cos(turn) * wide, b.y + 0.7 + k * k * 5.2, b.z + Math.sin(turn) * wide);
 }
-function Head({ born, lands, from, to, hit }: { born: number; lands: number; from: string; to: string; hit: Hit }) {
+const BONES = 44, BIG = 4;
+/** Bends what was built straight along -z on the line of `spine`, with `ups` for its back. */
+const bent = (shader: { vertexShader: string; uniforms: Record<string, unknown> }, spine: Record<string, unknown>, normal: boolean) => {
+  Object.assign(shader.uniforms, spine);
+  shader.vertexShader = `uniform vec3 spine[${BONES}], ups[${BONES}]; uniform float thick;
+    void bones(float z, out vec3 at, out mat3 way) {
+      float k = clamp(-z / ${GREAT.toFixed(2)}, 0., .9999) * ${(BONES - 1).toFixed(1)}; int i = min(int(k), ${BONES - 2}); float f = k - float(i);
+      vec3 a = spine[max(i - 1, 0)], b = spine[i], c = spine[i + 1], d = spine[min(i + 2, ${BONES - 1})];
+      at = .5 * (2. * b + (c - a) * f + (2. * a - 5. * b + 4. * c - d) * f * f + (3. * b - a - 3. * c + d) * f * f * f);
+      vec3 ahead = -normalize(.5 * ((c - a) + (2. * a - 5. * b + 4. * c - d) * 2. * f + (3. * b - a - 3. * c + d) * 3. * f * f) + vec3(1e-5));
+      vec3 aside = normalize(cross(mix(ups[i], ups[i + 1], f), ahead));
+      way = mat3(aside, cross(ahead, aside), ahead);
+    }
+    ` + shader.vertexShader.replace(normal ? '#include <beginnormal_vertex>' : '//bend', `vec3 bone; mat3 way; bones(position.z, bone, way);\n${normal ? '#include <beginnormal_vertex>\nobjectNormal = way * objectNormal;' : ''}`)
+    .replace(normal ? '#include <begin_vertex>' : '//move', `${normal ? 'vec3 transformed' : 'vec3 o'} = bone + way * vec3(position.xy * thick, 0.);`);
+};
+/** The dragon of the abyss: it comes out of the circle, winds around who called it and dives on the other one, with water running around its scales. */
+function Dragon({ born, lands, from, to, hit, style }: { born: number; lands: number; from: string; to: string; hit: Hit; style: Special }) {
   const g = useRef<THREE.Group>(null);
-  const m = useOwn(() => ({ skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: '#1f8fe0', emissiveIntensity: 0.35, side: THREE.DoubleSide }) }));
+  const line = useMemo(() => ({
+    spine: { value: Array.from({ length: BONES }, () => new THREE.Vector3()) }, ups: { value: Array.from({ length: BONES }, () => new THREE.Vector3(0, 1, 0)) }, thick: { value: 0 },
+  }), []);
+  const m = useOwn(() => {
+    const look = { vertexColors: true, roughness: 0.34, metalness: 0.12, emissive: '#1f8fe0', emissiveIntensity: 0.30, side: THREE.DoubleSide } as const;
+    const skin = new THREE.MeshStandardMaterial(look), body = new THREE.MeshStandardMaterial(look);
+    body.onBeforeCompile = (shader) => {
+      bent(shader, line, true);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMade;').replace('#include <project_vertex>', 'vMade = position;\n#include <project_vertex>');
+      // Rows of scales, each over the next: dark where it goes under, bright on its edge.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMade;').replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          float blue = smoothstep(.24, .50, vColor.b - vColor.r);
+          vec2 q = vec2(atan(vMade.x, vMade.y) * 3.0, vMade.z * -26.);
+          float row = floor(q.y), f = fract(q.y); vec2 c = vec2(fract(q.x + .5 * mod(row, 2.)) - .5, f);
+          float d = length(vec2(c.x, (c.y - .15) * .82));
+          float tile = smoothstep(.62, .50, d), edge = tile * smoothstep(.34, .52, d);
+          float fine = 1. - smoothstep(.25, .8, fwidth(q.y));
+          diffuseColor.rgb *= mix(1., mix(.45, .80 + .45 * f, tile) + edge * .55, blue * fine);
+        }`);
+    };
+    body.customProgramCacheKey = () => 'great-dragon';
+    const water = new THREE.ShaderMaterial({
+      uniforms: { t: { value: 0 }, a: { value: 1 }, color: { value: new THREE.Color(style.color) }, light: { value: new THREE.Color(style.light) } },
+      vertexShader: `varying vec3 n, e; varying vec2 q; varying float s;
+        void main(){ //bend
+          //move
+          s = -position.z; q = vec2(atan(position.x, position.y), s); vec4 p = modelViewMatrix * vec4(o, 1.);
+          n = normalize(normalMatrix * way * vec3(normalize(position.xy), 0.)); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `uniform float t, a; uniform vec3 color, light; varying vec3 n, e; varying vec2 q; varying float s; ${NOISE}
+        void main(){
+          float rim = pow(1. - abs(dot(normalize(n), normalize(e))), 1.6);
+          // Streams that wind around the body, always from the head to the tail.
+          float turn = q.x + s * 5. - t * 9.;
+          float stream = n2(vec2(cos(turn) * 1.6 + 7., s * 2.2 - t * 7.)) * .6 + n2(vec2(sin(turn) * 3.1 + 3., s * 6. - t * 12.)) * .4;
+          float foam = smoothstep(.56, .74, stream), veil = smoothstep(.36, .62, stream);
+          float ends = smoothstep(.0, .25, s) * (1. - smoothstep(${(GREAT * 0.8).toFixed(2)}, ${GREAT.toFixed(2)}, s));
+          gl_FragColor = vec4(mix(color, light, clamp(foam + rim * .5, 0., 1.)), a * ends * clamp(veil * .30 + foam * .50 + rim * .30, 0., .92));
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, toneMapped: false,
+    });
+    bent(water, line, false);
+    return { skin, body, water };
+  });
   useFrame(() => {
     const t = moment(born, lands);
     const a = seats.get(from), b = hit.current ?? seats.get(to);
     if (!g.current || !a || !b) return;
-    dragonPath(t, a, b, g.current.position);
-    dragonPath(t + 0.015, a, b, va);
-    if (va.distanceToSquared(g.current.position) > 1e-6) g.current.lookAt(va);
-    g.current.scale.setScalar(4.2 * ease(t / 0.15) * clamp01(2.6 - (t - HIT) * 2));
+    const [head, body, water] = g.current.children as THREE.Mesh[], { spine: { value: spine }, ups: { value: ups } } = line;
+    const big = BIG * ease((t + 0.02) / 0.12) * clamp01(2.6 - (t - HIT) * 2);
+    // Back along the way the head has gone, a bone every so many tiles.
+    const apart = (GREAT * BIG) / (BONES - 1);
+    let back = t, n = 1;
+    dragonPath(back, a, b, spine[0]!);
+    va.copy(spine[0]!);
+    for (let i = 0; i < 700 && n < BONES; i++) {
+      back -= 0.0035;
+      dragonPath(back, a, b, vb);
+      if (vb.distanceToSquared(spine[n - 1]!) >= apart * apart || i === 699) spine[n++]!.copy(vb);
+    }
+    for (; n < BONES; n++) spine[n]!.copy(spine[n - 1]!).y -= apart;
+    // Its back looks up, and where it climbs or falls it keeps the side it had.
+    dragonPath(t + 0.01, a, b, va);
+    for (let i = 0; i < BONES; i++) {
+      const up = ups[i]!, along = vb.subVectors(i ? spine[i - 1]! : va, spine[i]!).normalize();
+      up.copy(i ? ups[i - 1]! : UP).lerp(UP, i ? 0.10 : 0);
+      up.addScaledVector(along, -up.dot(along));
+      if (up.lengthSq() < 1e-4) up.set(1, 0, 0);
+      up.normalize();
+    }
+    head!.position.copy(spine[0]!);
+    head!.up.copy(ups[0]!);
+    if (va.distanceToSquared(head!.position) > 1e-6) head!.lookAt(va);
+    head!.scale.setScalar(Math.max(0.001, big * 1.12));
+    line.thick.value = big;
+    m.water.uniforms.t!.value = t;
+    m.water.uniforms.a!.value = clamp01(2.2 - (t - HIT) * 2);
+    body!.visible = water!.visible = big > 0.01;
   });
-  return <group ref={g}><mesh geometry={trailDragon().head} material={m.skin} raycast={() => null} /></group>;
+  const { head, body, water } = greatDragon();
+  return (
+    <group ref={g}>
+      <mesh geometry={head} material={m.skin} raycast={() => null} dispose={null} />
+      <mesh geometry={body} material={m.body} frustumCulled={false} raycast={() => null} dispose={null} />
+      <mesh geometry={water} material={m.water} frustumCulled={false} renderOrder={2} raycast={() => null} dispose={null} />
+    </group>
+  );
 }
 
 /** Five roofs one over the other, their corners turned to the sky, that end in a point: the pagoda as it stands in the abyss. */

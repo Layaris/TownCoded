@@ -29,7 +29,7 @@ export const landmarkModels = {
   ferry_pier: 'ferry-pier-v5',
   wish_lantern: 'wish-lantern-v4',
   night_market: 'night-market-v4',
-  traveler: 'traveler-v4',
+  traveler: 'traveler-v5',
   market_courtyard: 'market-courtyard-v6',
   resting_courtyard: 'resting-courtyard-v5',
   shrine_courtyard: 'shrine-courtyard-v6',

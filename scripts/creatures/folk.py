@@ -12,7 +12,7 @@ from paws import Pointed, along_tail, blossom, blush, face, flame, jewel, leaf_c
 HEAD = np.array([0, 1.02, .10])
 
 
-def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.90, .47, .135), belly=.33, cheeks=2, fluff=1.0, feet=1.0, more_bones=None, ruff=True, arms=((.245, .64, .07), (.30, .50, .17), (.235, .42, .285))):
+def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.90, .47, .135), belly=.33, cheeks=2, fluff=1.0, feet=1.0, more_bones=None, ruff=True, glum=False, armed=True, arms=((.245, .64, .07), (.30, .50, .17), (.235, .42, .285))):
     c = Beast(name, build, size)
     head = c.head = HEAD.copy()
     c.up = 0
@@ -27,26 +27,23 @@ def upright(name, build, ears, tail, size=.5, skull=(.43, .365, .37), muzzle=(.9
     c.cone((0, my + .035, head[2] + .14), (0, my, mz), mw * 1.25, mw * .80, 'head', .10, 'muzzle', squash=((0, 1, 0), .84), hair=.5)
     c.ball((.055, my - .012, mz + .015), (mw * .62, mw * .52, .085), 'head', .035, 'muzzle', mirror=True, hair=.4)
     c.cone((0, my - .075, head[2] + .14), (0, my - .075, mz - .03), .09, .058, 'head', .04, 'jaw', hair=.3)
-    ny, nz = my + .055, mz + .085
-    c.nose = np.array([0, ny, nz])
-    c.mouth = [(0, ny - .03, nz + .02), (.004, ny - .082, nz + .008), (.045, ny - .104, nz - .015), (.108, ny - .066, nz - .065)]
-    for a, b in zip(c.mouth, c.mouth[1:]):
-        c.cone(a, b, .009, .009, 'head', .012, op=CUT, mirror=True)
+    c.smile(my, mz, mw, glum)
     for a, b, r in (((.26, -.10, .02), (.55, -.17, -.10), .12), ((.24, -.20, .03), (.47, -.34, -.05), .11), ((.17, -.27, .04), (.28, -.42, .02), .10))[:cheeks]:
         c.cone(head + a, head + np.array(a) + (np.array(b) - a) * fluff, r, .006, 'head', .07, 'cheek', mirror=True)
     ears(c, head)
     a = np.array(arms, float)
-    c.chain(a, [.098, .090, .078], ['frontL', 'frontL', 'frontL'], .05, 'arm', mirror=True)
-    c.ball(a[-1] + [-.004, -.004, .02], (.076, .072, .080), 'frontL', .03, 'hand', mirror=True, hair=.4)
-    for dx in (-.026, .026):
-        c.cone(a[-1] + [dx, -.05, .09], a[-1] + [dx, .02, .10], .007, .005, 'frontL', .012, op=CUT, mirror=True)
+    if armed:
+        c.chain(a, [.098, .090, .078], ['frontL', 'frontL', 'frontL'], .05, 'arm', mirror=True)
+        c.ball(a[-1] + [-.004, -.004, .02], (.076, .072, .080), 'frontL', .03, 'hand', mirror=True, hair=.4)
+        for dx in (-.026, .026):
+            c.cone(a[-1] + [dx, -.05, .09], a[-1] + [dx, .02, .10], .007, .005, 'frontL', .012, op=CUT, mirror=True)
     c.ball((.20, .21, .05), (.145, .17, .19), ('body', 'body'), .09, 'thigh', mirror=True)
     f = feet
     c.ball((.175, .075, .14), (.112, .075, .20 * f), 'backL', .05, 'foot', turn=(0, 10, 0), mirror=True, flow=(0, 0, 1), hair=.4)
     for dx in (-.036, .036):
         c.cone((.19 + dx + (f - 1) * .03, .05, .14 + .21 * f), (.19 + dx + (f - 1) * .03, .13, .14 + .14 * f), .008, .006, 'backL', .014, op=CUT, mirror=True)
     # Tufts at the elbows and hips.
-    if ruff:
+    if ruff and armed:
         c.cone(a[1] + [.02, .02, -.02], a[1] + [.07, -.10, -.09], .05, .005, 'frontL', .04, 'arm', mirror=True)
     c.tail = tail_shape(c, name, line, tail[1], locks=tail[2])
     c.tails = [c.tail]

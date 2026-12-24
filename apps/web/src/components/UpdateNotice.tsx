@@ -125,8 +125,8 @@ export function UpdateNotice() {
           <div className="stack" style={{ gap: 14 }}>
             {show.map((r) => (
               <div key={r.id}>
-                <b>{r[lang].title}</b>
-                <span className="faint" style={{ fontSize: 12 }}> · {new Date(`${r.date}T12:00:00`).toLocaleDateString(lang)}</span>
+                <b style={{ marginRight: 8 }}>{r[lang].title}</b>
+                <span className="faint" style={{ fontSize: 12, display: 'inline-block' }}>{new Date(`${r.date}T12:00:00`).toLocaleDateString(lang)}</span>
                 <ul className="whatsnew-list">
                   {r[lang].items.map((i) => (
                     <li key={i}>{i}</li>

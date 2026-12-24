@@ -162,6 +162,7 @@ export function StatsPanel({ handle, show, weekTarget }: { handle: string; show:
 
 /** Single series: one hue, thin bars, 2px gaps, native tooltip per bar. */
 function DayBars({ days }: { days: Stats['days'] }) {
+  const { t } = useLang();
   const byDay = new Map(days.map((d) => [d.day, d]));
   const list: { day: string; minutes: number }[] = [];
   // 84 calendar days ending today in Rome (the server's day keys). Stepping on the calendar, not by 24 hours,
@@ -176,7 +177,7 @@ function DayBars({ days }: { days: Stats['days'] }) {
   const H = 90;
   const bw = W / list.length;
   return (
-    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Minutes per day">
+    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={t.stats.perDay}>
       <line x1={0} x2={W} y1={H} y2={H} className="axis" />
       {list.map((d, i) => {
         const h = (d.minutes / max) * (H - 4);
@@ -197,12 +198,13 @@ function DayBars({ days }: { days: Stats['days'] }) {
 }
 
 function HourBars({ hours }: { hours: number[] }) {
+  const { t } = useLang();
   const max = Math.max(1, ...hours);
   const W = 504;
   const H = 60;
   const bw = W / 24;
   return (
-    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Tasks by hour of day">
+    <svg className="mini-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={t.stats.perHour}>
       <line x1={0} x2={W} y1={H} y2={H} className="axis" />
       {hours.map((n, h) => {
         const hh = (n / max) * (H - 4);

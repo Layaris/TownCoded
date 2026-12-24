@@ -20,7 +20,23 @@ export type AbyssCurse = (typeof ABYSS_CURSES)[number];
 export const OFUDA = ['echo', 'trail', 'frost', 'glass', 'tea', 'leech', 'heavy', 'spark', 'shell', 'wind'] as const;
 export type Ofuda = (typeof OFUDA)[number];
 
-export type FoeKind = keyof typeof RULES.abyss.foes | 'red' | 'blue' | AbyssBoss;
+/** Monsters of the dungeons to come: whoever lives there, and its lords. */
+export type NextFoe = keyof typeof RULES.abyss.next.foes;
+export type NextLord = keyof typeof RULES.abyss.next.lords;
+/** Everybody who is not a lord nor a twin. */
+export type SmallFoe = keyof typeof RULES.abyss.foes | NextFoe;
+export type FoeKind = SmallFoe | 'red' | 'blue' | AbyssBoss | NextLord;
+const SMALL_FOES = { ...RULES.abyss.foes, ...RULES.abyss.next.foes };
+export const isSmallFoe = (k: FoeKind): k is SmallFoe => k in SMALL_FOES;
+export const smallFoe = (k: SmallFoe) => SMALL_FOES[k];
+/** Whoever lives in these places: commons first, then the champion that guards the way, and the lord last. */
+export const NEXT_DUNGEONS = {
+  deep: ['jelly', 'drowned', 'shark', 'shell', 'fugu', 'octopus', 'heike'],
+  bone: ['bones', 'weasel', 'cloth', 'tree', 'well', 'rider', 'gasha'],
+  peak: ['wheel', 'statue', 'thunder', 'rat', 'drum', 'fujin', 'orochi'],
+} as const satisfies Record<string, readonly FoeKind[]>;
+/** Stronger than the others and alone in what they do, but not lords: no phases, no name on the screen. */
+export const CHAMPIONS: readonly FoeKind[] = ['octopus', 'rider', 'fujin'];
 /** What a foe is doing, for whoever draws it. */
 export const FOE_POSES = ['idle', 'walk', 'wind', 'hit', 'wind2', 'hit2', 'wind3', 'hit3', 'stun', 'hurt', 'rise', 'hide', 'down'] as const;
 export type FoePose = (typeof FOE_POSES)[number];
@@ -264,9 +280,10 @@ export type AbyssMessage =
   | { type: 'abyss'; me: number; v: AbyssView; /** Said once for each floor and to whoever comes back: who is standing. */ foes?: Extract<AbyssEvent, { k: 'foe' }>[] }
   | { type: 'abyss_fx'; e: AbyssEvent[] }
   /** Players: place, x, z, height, yaw, move. */
-  | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][] }
+  | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][]; /** Energy of each player: blows given and taken change it all the time. */ k?: number[] }
   | { type: 'abyss_prize'; prize: AbyssPrize }
-  | { type: 'abyss_off' }
+  /** `lost`: said to a walk that begins, which may come back from a descent that is over. */
+  | { type: 'abyss_off'; lost?: true }
   /** The gate says no: the code of the reason. */
   | { type: 'abyss_no'; code: string };
 /** To everybody on the island: somebody waits at the gate. `who` empty: not any more. */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { RULES, SHAPES, hideProps, type GameView, type Shape, type TossMessage } from '@towncoded/shared';
 import { isleSound } from '../sfx';

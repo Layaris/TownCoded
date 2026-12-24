@@ -208,15 +208,19 @@ export function fightClick(button: number, down: boolean) {
   else if (button === 1) (down ? shoot.down : shoot.up)();
   else if (button === 2) shield(down);
 }
-/** The keys of a duel. True when the key was one of them. */
+/**
+ * The keys of a duel. True when the key was one of them. What costs energy is on 1, 2, 3 and 4: the two abilities, the shot
+ * (held: the great sphere) and the special. The letters they had before still work, and the controller speaks with those.
+ */
 export function fightKey(code: string, down: boolean, repeat: boolean): boolean {
-  if (!/^Key[JKLQEFUIR]$/.test(code)) return false;
+  if (!/^(Key[JKLQEFUIR]|Digit[1-4])$/.test(code)) return false;
   if (repeat) return true;
   if (code === 'KeyJ') (down ? attack.down : attack.up)();
   else if (code === 'KeyK') shield(down);
   else if (code === 'KeyE' || code === 'KeyU') glow(down);
-  else if (code === 'KeyF' || code === 'KeyI') (down ? shoot.down : shoot.up)();
+  else if (code === 'KeyF' || code === 'KeyI' || code === 'Digit3') (down ? shoot.down : shoot.up)();
   else if (code === 'KeyR') (down ? cast.down : cast.up)();
+  else if (code === 'Digit1' || code === 'Digit2') down && press(code === 'Digit1' ? 'skill' : 'art');
   else if (down) press('special');
   return true;
 }
@@ -255,8 +259,8 @@ export function FightHud({ help, onHelp, onAgain }: { help: boolean; onHelp: (op
     if (!opening) return;
     let seen = false;
     try {
-      seen = !!localStorage.getItem('tc_fight_keys3');
-      localStorage.setItem('tc_fight_keys3', '1');
+      seen = !!localStorage.getItem('tc_fight_keys4');
+      localStorage.setItem('tc_fight_keys4', '1');
     } catch {
       // private window: shown every time
     }
@@ -323,6 +327,8 @@ const PAD = ['X', 'X', 'LB', 'B', 'Y', 'RT', 'RB', 'RB', 'LT', 'LT'];
 export function FightHands({ ki, aura, move, help, ranged }: { ki: number; aura: string | null; move?: string; help: boolean; ranged?: boolean }) {
   const { t, lang } = useLang();
   const w = t.fight;
+  // A button that goes away under the finger never says it was let go: the aura would stay lit in the next round.
+  useEffect(() => () => attack.drop(), []);
   const mine = specialOf(aura), special = specialFor({ aura, move });
   const ready = ki >= RULES.fight.ki;
   const cls = ranged ? myClass() : null, k = w.classes;

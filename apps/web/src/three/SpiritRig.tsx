@@ -12,11 +12,12 @@ import { onStage } from './onStage';
 import { Charm, Shoe } from './StrollGear';
 import { GRIP, close } from './handShapes';
 import { gripOf } from './heldShapes';
+import { ownShadow } from './shadowInk';
 import { useReducedMotion } from './useReducedMotion';
 import { Weapon } from './Weapons';
 import { SpiritMind, type Soul } from './spiritMotion';
 import { faceState, spiritMaterial } from './spiritPaint';
-import { BONES, BONE_NAMES, spiritFiles, spiritShape, type BoneName, type SpiritShape } from './spiritParts';
+import { BONES, BONE_NAMES, fineFace, spiritFiles, spiritShape, type BoneName, type SpiritShape } from './spiritParts';
 
 type Joint = RefObject<THREE.Group | null>;
 /** The size at which the spirits have always been drawn. */
@@ -48,7 +49,7 @@ function body(shape: Shared, agent: AgentView) {
   const face = faceState(agent.look.eyes, '#000000', agent.look.skin);
   face.brow.value.set(agent.look.hairColor).multiplyScalar(0.55).lerp(new THREE.Color('#2a1a18'), 0.25);
   face.flush.value.y = agent.look.hair === 'bald' ? 0 : 1;
-  face.flush.value.z = agent.look.beard === 'none' && ['bob', 'long', 'twintails', 'bun', 'curly_long'].includes(agent.look.hair) ? 1 : 0;
+  face.flush.value.z = fineFace(agent) ? 1 : 0;
   const material = spiritMaterial(face);
   const mesh = new THREE.SkinnedMesh(shape.geometry, material);
   const skeleton = new THREE.Skeleton(BONE_NAMES.map((n) => bones[n]), inverses.map((m) => m.clone()));
@@ -56,6 +57,7 @@ function body(shape: Shared, agent: AgentView) {
   mesh.boundingSphere = shape.geometry.boundingSphere!;
   mesh.computeBoundingSphere = () => {};
   mesh.receiveShadow = true;
+  ownShadow(mesh);
   mesh.raycast = () => {};
   // The shadow is a shadow: the lightest triangles, on the same vertices, are enough at any distance.
   const light = shape.lighter[1].index;

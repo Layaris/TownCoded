@@ -1,13 +1,15 @@
+import { hearClock } from './townClock';
+import { lineBack, watchLine } from './line';
 import { useEffect, useRef, useState } from 'react';
-import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetCalls, hearCall } from './three/abyss';
 import { previewRings } from './previewRings';
-import { forgetFights, hearFight } from './three/fights';
-import { forgetGame, hearGame, hearGhost, hearSplat, hearToss } from './three/playground';
+import { forgetFights, hearFight, keepFights } from './three/fights';
+import { forgetGame, hearGame, hearGhost, hearSplat, hearToss, keepGame } from './three/playground';
 import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
-import { forgetShore, hearDig, hearLine } from './three/shore';
-import { forgetTogether, hearTogether, setPose } from './three/together';
+import { forgetShore, hearDig, hearLine, keepLines } from './three/shore';
+import { forgetTogether, hearTogether, keepRides, setPose } from './three/together';
 import { forgetWalkers } from './three/walkers';
 
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
@@ -27,11 +29,11 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let ws: WebSocket | null = null;
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let ping: ReturnType<typeof setInterval> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let gotSnapshot = false;
     let polling = false;
     let polls = 0;
+    let down = false;
     let lastNow = 0;
     let loops = 0;
 
@@ -43,6 +45,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       gotSnapshot = true;
       setWorld(previewRings(snap));
       setClockOffset(snap.now - Date.now());
+      hearClock(snap.now);
     };
 
     const startPolling = () => {
@@ -50,6 +53,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       // One polling loop at most (a failed retry of the socket calls this again).
       if (polling) return;
       polling = true;
+      down = true;
       const gen = ++loops;
       // A loop stops for good when the socket comes back; a later fallback starts a new one.
       const stale = () => closed || !polling || gen !== loops;
@@ -64,8 +68,12 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
             // The socket may have come back (or the island changed) while this request was out.
             if (stale()) return;
             accept(snap);
+            // The town answers again after it did not: the line is worth a try at once.
+            if (down) connect();
+            down = false;
           } catch {
             if (stale()) return;
+            down = true;
             setStatus('offline');
           }
         }
@@ -77,17 +85,24 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
 
     const connect = () => {
       if (closed) return;
+      clearTimeout(retry);
+      // A line left for a new one (the network came back) has nothing more to say.
+      if (ws) ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      ws?.close();
       setStatus('connecting');
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/api/v1/live?island=${island}`);
       ws.onopen = () => {
+        // Whoever walks here speaks on a line of its own, which waits longer and longer between two tries.
+        if (failures.current) lineBack();
         failures.current = 0;
         polling = false;
         clearTimeout(poll);
         setStatus('live');
-        ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 50_000);
+        line.heard();
       };
       ws.onmessage = (e) => {
+        line.heard();
         if (closed || e.data === 'pong') return;
         try {
           const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number; handle?: string; at?: [number, number, number, number] | null };
@@ -109,13 +124,18 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
           else if (msg.type === 'line') hearLine(msg as unknown as LineMessage);
           else if (msg.type === 'dig') hearDig(msg as unknown as DigMessage);
           else if (msg.type === 'abyss_call') hearCall(msg as unknown as AbyssCall);
-          else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
+          else if (msg.type === 'now') {
+            const on = msg as unknown as StillOn;
+            keepFights(on.fights);
+            keepGame(on.game);
+            keepRides(on.riders);
+            keepLines(on.lines);
+          } else if (msg.type === 'presence' && typeof msg.online === 'number') setOnline(msg.online);
         } catch {
           // ignore malformed frames
         }
       };
       ws.onclose = () => {
-        clearInterval(ping);
         if (closed) return;
         failures.current += 1;
         if (failures.current >= 4) {
@@ -128,6 +148,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onerror = () => ws?.close();
     };
 
+    const line = watchLine(() => ws, connect);
     // The WebSocket sends a snapshot as soon as it opens. Only if it is slow
     // do we fetch one over HTTP, so a normal visit costs a single request.
     const slow = setTimeout(() => {
@@ -155,7 +176,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearTimeout(retry);
       clearTimeout(poll);
       clearTimeout(slow);
-      clearInterval(ping);
+      line.stop();
       clearInterval(sweep);
       forgetWalkers();
       forgetIndoors();

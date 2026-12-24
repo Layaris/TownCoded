@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RULES, crowdPrize, type FightPurse, type Side } from '@towncoded/shared';
-import { ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { liveFights, useFights } from '../three/fights';
 import { fightAct } from './FightStyles';
@@ -62,7 +62,7 @@ export function CrowdBets({ me }: { me: string }) {
       await fightAct(me, { step: 'bet', fight: id, side, stake });
       setError('');
     } catch (e) {
-      setError(e instanceof ApiError ? t.fight.errors[e.code] ?? t.common.error : t.common.error);
+      setError(whyNot(e, t, t.fight.errors));
     } finally {
       setBusy(false);
     }

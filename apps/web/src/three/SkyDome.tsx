@@ -15,7 +15,7 @@ const vertexShader = `
 `;
 const fragmentShader = `
   uniform vec3 zenith, high, horizon, low, glow, moonAt, sunAt;
-  uniform float lean, moon, glowPower, cover, drift, dark, dusk, north; uniform sampler2D grain;
+  uniform float lean, moon, glowPower, cover, drift, dark, dusk, north, moonSize; uniform sampler2D grain;
   uniform vec3 bolt, shotAt, shotFrom; uniform float shot;
   varying vec3 direction;
   float jag(float y) { return texture2D(grain, vec2(y * .55, bolt.y)).r * .42 + texture2D(grain, vec2(y * 1.15, bolt.y + .3)).g * .085 + texture2D(grain, vec2(y * 5.1, bolt.y + .6)).b * .025; }
@@ -23,12 +23,14 @@ const fragmentShader = `
     vec3 d = normalize(direction);
     // Looking down on the island the whole view is under the horizon: the sky leans with the eye.
     float up = asin(clamp(d.y, -1., 1.)) + lean;
+    // How far from the top of the sky: what is drawn on its ceiling has no knot there.
+    float fromTop = acos(clamp(d.y, -1., 1.));
     vec3 color = mix(low, horizon, smoothstep(-.42, -.04, up));
     color = mix(color, high, smoothstep(-.03, .34, up));
     color = mix(color, zenith, smoothstep(.22, 1.05, up));
     if (cover > .01) {
       // A ceiling of clouds, closer together towards the edge of the sky; it moves slowly.
-      vec2 q = normalize(d.xz + 1e-4) / (max(up, 0.) * 1.15 + .30);
+      vec2 q = normalize(d.xz + 1e-4) * min(1., fromTop * .8) / (max(up, 0.) * 1.15 + .30);
       float heavy = texture2D(grain, q * .13 + vec2(drift, drift * .4)).r * .62 + texture2D(grain, q * .36 - vec2(drift * .7, 0.)).r * .26 + texture2D(grain, q * .8).g * .12;
       float veil = cover * smoothstep(-.02, .22, up);
       color *= 1. + veil * mix(-.34, .46, smoothstep(.34, .64, heavy));
@@ -50,16 +52,24 @@ const fragmentShader = `
     color += glow * dusk * .20 * exp(-abs(up - .06) * 5.) * near * near;
     float sun = distance(d, sunAt);
     color += dusk * glow * .34 * exp(-sun * 8.);
-    color = mix(color, max(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun))), min(1., dusk * 2.4) * (1. - smoothstep(.037, .041, sun)));
+    // By day it is too bright to have a colour: white, with a soft rim and a wide halo. Going down it turns to gold and its edge is seen.
+    float gold = smoothstep(.12, .62, dusk), shining = glowPower > .01 ? 1. - min(1., cover * 1.6) : 0.;
+    color += shining * (1. - dark) * (1. - gold) * vec3(1., .95, .84) * (.62 * exp(-max(0., sun - .03) * 26.) + .16 * exp(-sun * 6.));
+    color = mix(color, mix(vec3(1., 1., .97), max(color, mix(vec3(1., .74, .40), vec3(1., .93, .70), smoothstep(.045, .0, sun))), gold), shining * (1. - dark) * (1. - smoothstep(mix(.026, .037, gold), .041, sun)));
     float clear = 1. - min(1., cover * 2.2);
     if (clear * (1. - dark) > .01) {
       // Veils of ice very high up, combed by the wind: long along one way, torn across it.
-      vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * (1.45 - clamp(up, 0., 1.4)));
-      q += (texture2D(grain, q * .10 + 3.1).rg - .5) * vec2(.10, .22);
-      float hair = texture2D(grain, vec2(q.x * .22 + drift * .6, q.y * 1.30)).g * .5 + texture2D(grain, vec2(q.x * .55 + drift, q.y * 4.1 + .3)).g * .3 + texture2D(grain, vec2(q.x * 1.6 + drift, q.y * 9. + .6)).b * .2;
-      float patches = smoothstep(.44, .74, texture2D(grain, q * .27 + vec2(drift * .5, .7)).r * .7 + texture2D(grain, q * .9 + drift).r * .3);
-      float ice = patches * (.30 + .9 * smoothstep(.34, .72, hair)) * smoothstep(.16, .58, up) * clear * (1. - dark);
-      color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .40);
+      vec2 q = mat2(.88, .47, -.47, .88) * (normalize(d.xz + 1e-4) * fromTop * 1.15 / (clamp(up, 0., 1.6) + .50));
+      q += (texture2D(grain, q * .11 + 3.1).rg - .5) * vec2(.08, .12);
+      // Hairs dragged by the wind: noise pulled long, finer and finer, each layer bent a little by the one before.
+      float soft = texture2D(grain, vec2(q.x * .19 + drift, q.y * .62)).r;
+      vec2 comb = q + vec2(0., (soft - .5) * .10);
+      float hair = soft * .34 + texture2D(grain, vec2(comb.x * .16 + drift + .37, comb.y * 1.25 + .2)).g * .30;
+      comb.y += (hair - .32) * .045;
+      hair += texture2D(grain, vec2(comb.x * .27 + drift + .71, comb.y * 2.4)).b * .23 + texture2D(grain, vec2(comb.x * .62 + drift, comb.y * 4.4 + .5)).g * .12;
+      float patches = smoothstep(.44, .70, texture2D(grain, q * .17 + vec2(drift * .5, .7)).r * .68 + texture2D(grain, q * .52 + drift).r * .32);
+      float ice = patches * smoothstep(.40, .74, hair + (patches - .5) * .14) * smoothstep(.16, .58, up) * clear * (1. - dark) * 1.5;
+      color = mix(color, mix(vec3(1.), glow, .30 + .45 * dusk) * mix(1., .96, dusk), ice * .36);
     }
     if (clear > .01 && up > -.03 && up < .36) {
       // Far away, great clouds of fair weather stand on the edge of the sky: flat at the foot, heads lit by the sun.
@@ -80,11 +90,16 @@ const fragmentShader = `
       vec3 pole = normalize(vec3(.52, .60, -.61));
       float off = dot(d, pole);
       vec3 along = normalize(cross(pole, vec3(0., 0., 1.)));
-      vec2 q = vec2(atan(dot(d, along), dot(d, cross(pole, along))), off);
-      float dust = texture2D(grain, q * vec2(.62, .8) + .2).r * .5 + texture2D(grain, q * vec2(1.7, 1.9)).r * .3 + texture2D(grain, q * vec2(2.9, 3.1) + .4).g * .2;
-      float river = exp(-off * off * 46.) * (.25 + 1.2 * smoothstep(.36, .66, dust));
-      river *= 1. - .62 * exp(-pow(off + (dust - .5) * .20, 2.) * 420.);
-      color += dark * clear * river * mix(vec3(.07, .10, .26), vec3(.26, .20, .30), smoothstep(.42, .68, dust)) * .62;
+      // Around the sky as around a ring, so it has no seam.
+      vec2 ringed = normalize(vec2(dot(d, along), dot(d, cross(pole, along))) + 1e-4);
+      vec2 q = ringed * .36 * exp(off);
+      float dust = texture2D(grain, q * 1.1 + .2).r * .42 + texture2D(grain, q * 3.1).r * .27 + texture2D(grain, q * 6.7 + .4).g * .19 + texture2D(grain, q * 14. + .1).g * .12;
+      float bed = exp(-off * off * 38.), river = bed * (.22 + 1.25 * smoothstep(.36, .68, dust));
+      // Clouds of dust run along the middle and fork.
+      float lane = off + (texture2D(grain, q * 2.3 + .6).r - .5) * .26;
+      river *= 1. - .72 * exp(-lane * lane * 330.) * smoothstep(.30, .56, texture2D(grain, q * 1.7 + .8).g);
+      vec3 cloudy = mix(mix(vec3(.05, .09, .26), vec3(.20, .20, .42), smoothstep(.34, .54, dust)), vec3(.46, .36, .40), smoothstep(.54, .74, dust));
+      color += dark * clear * river * cloudy * .60;
       // Its smallest stars, too many to be counted.
       vec3 cell = d * 190.; vec3 home = floor(cell);
       float luck = fract(sin(dot(home, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -110,11 +125,17 @@ const fragmentShader = `
       color += shot * vec3(.80, .88, 1.) * (exp(-off * 900.) * along * along + exp(-distance(d, shotAt) * 300.) * .9);
     }
     if (moon > .01) {
-      float away = distance(d, moonAt);
-      float disc = 1. - smoothstep(.037, .0388, away);
-      vec3 q = (d - moonAt) * 27.;
-      float seas = .5 + .5 * sin(q.x * 3.1 + 1.3 * sin(q.y * 2.7 + 1.)) * sin(q.y * 3.7 + q.z * 2.3 + .6);
-      vec3 face = mix(vec3(.80, .85, .97), vec3(1., .965, .86), smoothstep(-.8, .9, q.x + q.y)) * (1. - .13 * smoothstep(.45, .85, seas));
+      float away = distance(d, moonAt) / moonSize;
+      float disc = 1. - smoothstep(.0372, .0390, away);
+      // The face it always shows: grey seas with torn shores, bright craters with their rays, a rim a little darker.
+      vec3 east = normalize(cross(vec3(0., 1., 0.), moonAt)); vec3 tall = cross(moonAt, east);
+      vec2 q = vec2(dot(d, east), dot(d, tall)) / (.038 * moonSize), bent = q * (1. + .22 * dot(q, q));
+      vec3 broad = texture2D(grain, bent * .085 + .31).rgb, fine = texture2D(grain, bent * .27 + .7).rgb;
+      float seas = smoothstep(.43, .55, broad.r * .64 + fine.r * .36 + .10 * dot(q, vec2(-.5, .45)));
+      float pits = (texture2D(grain, bent * .62).g - .5) * .30 + (fine.b - .5) * .10;
+      float tycho = distance(q, vec2(.10, -.62)), rays = exp(-tycho * 9.) * .5 + smoothstep(.55, .75, texture2D(grain, vec2(atan(q.x - .10, q.y + .62) * .55, .3)).g) * exp(-tycho * 1.8) * .16;
+      vec3 face = mix(vec3(.98, .945, .85), vec3(.56, .59, .69), seas * .80) * (1. + pits) + rays * .22;
+      face *= mix(.70, 1.02, sqrt(max(0., 1. - dot(q, q) * .94)));
       color += moon * vec3(.50, .58, .88) * (.42 * exp(-away * 13.) + .20 * exp(-away * 4.));
       color = mix(color, face, disc * moon);
     }
@@ -137,14 +158,16 @@ export function strike(camera: THREE.Camera) {
 const NEXT_STAR = 11;
 
 /** The whole sky in one mesh: gradient, glow of the sun, moon. `night`: 0 day, 1 night. */
-export function SkyDome({ light, night, still, moonless = false, winter = false }: { light: SkyLight; night: number; still: boolean; moonless?: boolean; winter?: boolean }) {
+export function SkyDome({ light, night, still, moonless = false, winter = false, moonTurn = MOON_TURN, moonSize = 1 }: {
+  light: SkyLight; night: number; still: boolean; moonless?: boolean; winter?: boolean; /** Where the moon stands and how large, on a stage that looks elsewhere. */ moonTurn?: number; moonSize?: number;
+}) {
   const star = useRef({ wait: 4, life: 0, turn: 0, up: 0, way: 1 });
   const material = useMemo(() => new THREE.ShaderMaterial({
     vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, depthTest: false,
     uniforms: {
       zenith: { value: light.zenith.clone() }, high: { value: light.high.clone() }, horizon: { value: light.horizon.clone() }, low: { value: light.low.clone() },
       glow: { value: light.key.clone() }, glowPower: { value: 0 }, sunAt: { value: new THREE.Vector3(0, 1, 0) },
-      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
+      moonAt: { value: new THREE.Vector3(0, 1, 0) }, moon: { value: 0 }, moonSize: { value: moonSize }, cover: { value: light.cover }, drift: { value: 0 }, dark: { value: night }, dusk: { value: 0 }, grain: { value: noiseTexture() }, lean: { value: 0 },
       north: { value: 0 }, bolt: { value: skyBolt }, shot: { value: 0 }, shotAt: { value: new THREE.Vector3(0, 1, 0) }, shotFrom: { value: new THREE.Vector3(0, 1, .1) },
     },
     // The first frame starts from the right colours; later ones are blended below.
@@ -182,7 +205,7 @@ export function SkyDome({ light, night, still, moonless = false, winter = false 
     }
     // From above, sun and moon come down with the view so they still show over the island.
     place(u.sunAt!.value as THREE.Vector3, Math.atan2(light.keyAt.x, light.keyAt.z), Math.asin(light.keyAt.y / light.keyAt.length()), down, camera);
-    place(u.moonAt!.value as THREE.Vector3, MOON_TURN, .42, down, camera);
+    place(u.moonAt!.value as THREE.Vector3, moonTurn, .42, down, camera);
     u.moon!.value = moonless ? 0 : THREE.MathUtils.smoothstep(night, .72, .95) * (1 - Math.min(1, light.cover * 1.5));
   });
   return <mesh name="Cielo" renderOrder={-100} frustumCulled={false} raycast={() => {}} material={material}>
@@ -261,7 +284,7 @@ function cloudAtlas(): THREE.DataTexture {
       }
       height[py * W + px] = h;
     }
-    const soft = blurred(height, 4), round = blurred(height, 3);
+    const near = blurred(height, 4), far = blurred(height, 13), soft = near.map((v, i) => v * .42 + far[i]! * .58), round = blurred(height, 3);
     const at = (x: number, y: number) => round[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
     const ox = (variant % 2) * W, oy = (variant >> 1) * H;
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
@@ -318,7 +341,9 @@ const cloudFragment = `
     vec4 form = mix(texture2D(shapes, at), texture2D(shapes, (i + f * f * (3. - 2. * f) - .5) / size), .5);
     vec2 q = at * vec2(3.4, 2.) + vCloud.xz * .013;
     float wisp = texture2D(grain, q * .8 + clock * .0011).r * .5 + texture2D(grain, q * 1.9 - clock * .0017).g * .32 + texture2D(grain, q * 5.3).g * .18;
-    float body = smoothstep(.09, .50, form.a + (wisp - .5) * .66 * (1. - form.a) * smoothstep(0., .16, form.a));
+    // The heads stay full, the border comes apart in threads: finer and finer the thinner it gets.
+    float thread = texture2D(grain, q * 4.1 + wisp * .35).r * .6 + texture2D(grain, q * 11.7).g * .4;
+    float body = smoothstep(.10, .66, form.a + ((wisp - .5) * .74 + (thread - .5) * .52) * (1. - form.a) * smoothstep(0., .14, form.a));
     if (body < .004) discard;
     float across = side * vMirror;
     float light = mix(form.r, form.g, across * .5 + .5);

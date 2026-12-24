@@ -331,6 +331,24 @@ describe('The playground of an island', () => {
     expect(() => g.join(people[1]!, 1)).toThrow();
   });
 
+  it('when the only one who gathers closes the page, the island is soon free for another game', () => {
+    const { g, people, walk, pass } = ground();
+    walk(1, 0, 8);
+    g.start(people[0]!, 'tag');
+    g.away(1);
+    pass(5000);
+    // A page read again in time finds its game.
+    expect(g.waiting(people[1]!)).toHaveLength(1);
+    walk(1, 0, 8);
+    pass(RULES.isle.graceMs + 1000);
+    expect(g.waiting(people[1]!)).toHaveLength(1);
+    g.away(1);
+    pass(RULES.isle.graceMs + 1000);
+    expect(g.waiting(people[1]!)).toHaveLength(0);
+    walk(2, 1, 8);
+    expect(g.start(people[1]!, 'bomb').kind).toBe('bomb');
+  });
+
   it('something thrown flies to whoever is in front, hits if they stay, misses if they move', () => {
     const p = ground();
     p.walk(1, 0, 8);
@@ -378,7 +396,11 @@ function setup(start = Date.UTC(2026, 11, 22, 11, 0, 0)) {
   const a = spirit('Player One'), b = spirit('Player Two');
   t = start;
   engine.tick();
-  const sql = (q: string, ...v: (string | number | null)[]) => storage.sql.exec(q, ...v);
+  const sql = (q: string, ...v: (string | number | null)[]) => {
+    // Behind the back of the engine: what it remembers of the tables is forgotten.
+    (engine as unknown as { undone(): void }).undone();
+    return storage.sql.exec(q, ...v);
+  };
   return { engine, sql, a, b, now: () => t, set: (v: number) => (t = v), advance: (ms: number) => (t += ms) };
 }
 const code = (f: () => unknown) => {
@@ -455,7 +477,8 @@ describe('Island tokens', () => {
     w.engine.tick();
     expect(crowned()).toEqual([w.b.handle]);
     expect(w.engine.isleView(w.a.agent())).toMatchObject({ champion: { handle: w.b.handle }, board: [] });
-    expect(w.engine.notices(w.b.ownerId).notices.map((n) => n.type)).toContain('isle_champion');
+    // With the name: without it the inbox said "undefined is the champion".
+    expect(w.engine.notices(w.b.ownerId).notices.find((n) => n.type === 'isle_champion')?.data).toMatchObject({ name: expect.any(String) });
     w.advance(7 * DAY);
     w.engine.tick();
     expect(crowned()).toEqual([]);
@@ -475,7 +498,7 @@ describe('Island tokens', () => {
     w.advance(32 * DAY);
     w.engine.tick();
     expect(statue()).toMatchObject({ lead: null, champion: { handle: w.b.handle, month, points: 8, head: 'isle_frog' } });
-    expect(w.engine.notices(w.b.ownerId).notices.map((n) => n.type)).toContain('isle_statue');
+    expect(w.engine.notices(w.b.ownerId).notices.find((n) => n.type === 'isle_statue')?.data).toMatchObject({ name: expect.any(String) });
     // Stone does not change clothes, and stays for as long as nobody else plays.
     w.sql(`UPDATE agents SET head = NULL WHERE id = ?`, w.b.agent().id);
     w.advance(32 * DAY);

@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -76,7 +77,7 @@ function FloatingLantern({ id, at, night, onPick }: { id: number; at: number; ni
     const g = ref.current;
     if (!g) return;
     const t = reducedMotion ? 0 : state.clock.elapsedTime;
-    const ageH = Math.max(0, (Date.now() - at) / 3_600_000);
+    const ageH = Math.max(0, (townNow() - at) / 3_600_000);
     // Rises from just above the roofs to high over the island in its first hours, then drifts.
     const y = 5 + Math.min(ageH, 6) * 1.6 + Math.sin(t * 0.6 + seed.phase) * 0.4;
     const a = seed.a + t * seed.speed * 0.2;
@@ -157,7 +158,7 @@ export function SkyFerry({ night, reach, snowy }: { night: number; reach: number
   useFrame(({ clock }) => {
     const boat = ref.current;
     if (!boat) return;
-    const phase = (Date.now() / 1000) % FERRY_CYCLE;
+    const phase = (townNow() / 1000) % FERRY_CYCLE;
     boat.visible = phase < 100 && (!reducedMotion || (phase >= 35 && phase < 65));
     if (!boat.visible) return;
     let heading = moored;

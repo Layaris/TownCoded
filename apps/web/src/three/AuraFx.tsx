@@ -8,7 +8,7 @@ import { PaperSpirit } from './ClassFx';
 import { inAnySmoke } from './skills';
 import { change, forget } from './changed';
 import { crackTexture } from './SpecialFx';
-import { NOISE, TAU, beam, bolt, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, thinRing, useOwn, type Vec } from './fightShapes';
+import { NOISE, TAU, beam, bolt, dot, ease, flatRing, haloPaint, paint, pillarMaterial, puffPaint, rock, shard, square, stoneMaterial, thinRing, useOwn, type Vec } from './fightShapes';
 import { auraVoice, energySound, type AuraVoice } from '../auraSfx';
 import { aside, hearing } from './walkers';
 
@@ -93,21 +93,24 @@ const ball = new THREE.SphereGeometry(1, 20, 14);
 const tail = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2(Math.max(0.001, 0.92 * (1 - (i / 8) ** 1.4)), i / 8)), 14).rotateX(-Math.PI / 2);
 
 /** Small lightning: jagged lines that jump somewhere else many times a second. */
-const JAGS = 6;
+const JAGS = 11;
 function lightning(mesh: THREE.InstancedMesh, arcs: number, r: number, low: number, high: number, seed: number, thick = 1) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < arcs; i++) {
     const turn = rnd(i, seed) * TAU, y = lerp(low, high, rnd(i, seed + 3)), bow = 1.1 + rnd(i, seed + 5);
     const at = (j: number, to: THREE.Vector3) => {
-      const w = turn + (j / JAGS - 0.5) * bow, far = r * (0.85 + rnd(i * 9 + j, seed) * 0.4);
-      return to.set(Math.cos(w) * far, y + (rnd(i * 7 + j, seed + 1) - 0.5) * r * 0.6, Math.sin(w) * far);
+      // A wide bend with crooks on it: a jag at every link would be a saw.
+      const k = j / 3, first = Math.floor(k), f = k - first, bend = (n: number) => lerp(rnd(i * 9 + first, seed + n), rnd(i * 9 + first + 1, seed + n), f) * 0.72 + rnd(i * 23 + j, seed + n) * 0.28;
+      const w = turn + (j / JAGS - 0.5) * bow, far = r * (0.85 + bend(0) * 0.4);
+      return to.set(Math.cos(w) * far, y + (bend(1) - 0.5) * r * 0.7, Math.sin(w) * far);
     };
     for (let j = 0; j < JAGS; j++) {
       at(j, a);
       at(j + 1, b);
       pose.position.copy(a);
       b.sub(a);
-      pose.scale.set(thick * 0.09, thick * 0.09, b.length() * 1.05);
+      const slim = thick * (0.035 + 0.075 * Math.sin((Math.PI * (j + 0.5)) / JAGS));
+      pose.scale.set(slim, slim, b.length() * 1.05);
       pose.quaternion.setFromUnitVectors(up, b.normalize());
       pose.updateMatrix();
       mesh.setMatrixAt(i * JAGS + j, pose.matrix);
@@ -136,7 +139,7 @@ export function Aura({ handle, style, calm }: { handle: string; style: Special; 
   const s = useRef({ k: 0, since: 0, on: false, full: false, voice: null as AuraVoice | null });
   const m = useOwn(() => ({
     back: flameMaterial(style.color, style.light, 0), face: flameMaterial(style.color, style.light, 1), halo: haloPaint(style.color, 0),
-    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: new THREE.MeshLambertMaterial({ color: '#a98f6d', flatShading: true }), bolts: paint(style.light),
+    ring: paint(style.light, 0), wide: paint(style.color, 0), bits: paint(style.light), stones: stoneMaterial('#a9957b', style.color, 0.35), bolts: paint(style.light),
     orb: orbMaterial(style.color, style.light), glow: haloPaint(style.color, 0.9), pull: paint(style.light, 0.8),
     crack: paint('#241a16', 0, crackTexture()), heat: paint(style.color, 0, crackTexture()), burst: paint(style.light, 0), rise: pillarMaterial(style.color, style.light), dust: puffPaint('#efe0c4', 0),
   }));

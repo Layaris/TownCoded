@@ -3,7 +3,7 @@ import {
   FOE_POSES, FOE_SLOTS, HEROES, RULES, abyssFloor, sayAbyss,
   type AbyssBoss, type AbyssCall, type AbyssEvent, type AbyssMessage, type AbyssPrize, type AbyssView, type FighterInfo, type FloorPlan, type FoeKind, type FoePose, type HeroView, type ZoneLook, type ZoneShape,
 } from '@towncoded/shared';
-import { acts, clock, freshHands, gesture, hearBlow, inPit, sayWord, seats, setPit, steered, type Bout } from './fights';
+import { acts, clock, freshHands, gesture, hearBlow, inPit, kiLeft, sayWord, seats, setPit, steered, type Bout } from './fights';
 import { clearZones, freshSkills } from './skills';
 import { dropWalker, hearWalker } from './walkers';
 
@@ -116,9 +116,9 @@ export const onPit = (f: (e: AbyssEvent, p: Descent) => void) => (hearers.add(f)
 
 const NOBODY: FighterInfo = { handle: '', name: '', aura: null, style: 'fists' };
 /** What colour flies out of their hands. */
-const SHOTS: Partial<Record<FoeKind, string>> = { crow: 'aura_thunder', kappa: 'aura_azure', bakeneko: 'aura_kitsunebi', tengu: 'aura_fireflies', umibozu: 'aura_azure' };
+const SHOTS: Partial<Record<FoeKind, string>> = { crow: 'aura_thunder', kappa: 'aura_azure', bakeneko: 'aura_kitsunebi', tengu: 'aura_fireflies', umibozu: 'aura_azure', heike: 'aura_azure', thunder: 'aura_thunder', well: 'aura_azure' };
 /** Wider than this it is one of the big ones. */
-export const isSmall = (k: FoeKind): k is keyof typeof RULES.abyss.foes => k in RULES.abyss.foes;
+export { isSmallFoe as isSmall } from '@towncoded/shared';
 export const mine = () => (pit ? pit.v.who[pit.me] ?? null : null);
 
 /** Whether our blows count now. */
@@ -158,7 +158,7 @@ function enter(m: Extract<AbyssMessage, { type: 'abyss' }>) {
   Object.assign(p, { v, me, until: now + v.left, lamp: v.lamp });
   v.who.forEach((h, i) => {
     (p.bout.who as FighterInfo[])[i] = h;
-    p.bout.ki[i] = h.ki;
+    p.bout.ki[i] = i === me ? kiLeft(h.ki) : h.ki;
     if (h.state === 'down') {
       if (!p.down.has(i)) p.down.set(i, now);
     } else p.down.delete(i);
@@ -212,7 +212,8 @@ function hear(p: Descent, e: AbyssEvent) {
       if (b.who < HEROES) health(p, b.who, -b.damage);
       const f = p.foes.get(b.who);
       if (f && b.how === 'hit') f.hurt = now;
-    } else if (b.k === 'mend') health(p, b.who, b.n);
+    } else if (b.k === 'warp' && b.who === p.me) freshHands();
+    else if (b.k === 'mend') health(p, b.who, b.n);
     hearBlow(p.bout, b);
     return;
   }
@@ -292,6 +293,8 @@ function hear(p: Descent, e: AbyssEvent) {
       p.fires.set(e.n, now);
       break;
     case 'lamp':
+      // Both hands hold it: whatever they were doing is over.
+      if (e.by === p.me) freshHands();
       p.lamp = e.by == null && p.fires.size >= (p.plan.fires?.length ?? 0) ? null : { x: e.x, z: e.z, by: e.by };
       break;
   }
@@ -304,6 +307,7 @@ export function hearAbyss(m: AbyssMessage) {
   const now = performance.now();
   if (m.type === 'abyss_at') {
     if (!pit) return;
+    m.k?.forEach((n, i) => void (pit!.bout.ki[i] = i === pit!.me ? kiLeft(n) : n));
     for (const [slot, x, z, y, yaw, pose] of m.f) {
       const f = pit.foes.get(slot);
       if (!f) continue;
@@ -336,6 +340,8 @@ export function hearAbyss(m: AbyssMessage) {
     if (!p) return;
     for (const e of m.e) hear(p, e);
   } else if (m.type === 'abyss_off') {
+    if (!pit && !party) return;
+    if (m.lost && pit && pit.v.phase !== 'over') window.dispatchEvent(new Event('tc-cut'));
     party = null;
     end();
   } else if (m.type === 'abyss_prize') {

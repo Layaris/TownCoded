@@ -6,6 +6,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { MountRig, stillRide } from './mountMotion';
+import { ownShadow } from './shadowInk';
 
 export interface KonHandle {
   step(dt: number, speed: number, yaw: number, y: number, eye: THREE.Vector3, calm: boolean): void;
@@ -32,6 +33,7 @@ export function Kon({ handle }: { handle: Ref<KonHandle | null> }) {
       m.raycast = () => {};
       m.boundingSphere = sphere;
       m.computeBoundingSphere = () => {};
+      ownShadow(m);
       m.castShadow = m.name === 'body' || m.name === 'paper';
       m.visible = m.name !== 'body_far';
     });

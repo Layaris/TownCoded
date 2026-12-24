@@ -63,15 +63,18 @@ def beak(c, base, tip, w, h, color, dark=None, hook=0., bone='head', gape=.16):
     n, m = 9, 12
     a = np.linspace(0, 2 * np.pi, m + 1)[:-1]
     for low in (0, 1):
-        rows, cols = [], []
+        rows, cols, mids = [], [], []
         for t in np.linspace(0, 1, n):
             k = (1 - t) ** .62 if not low else (1 - t) ** .8
             mid = base + d * (t if not low else t * .90) - np.array([0, hook * t ** 2.2 * (1 if not low else .5) + (low * h * gape * 2.2), 0])
+            mids.append(mid)
             rows.append(mid + np.stack([np.cos(a) * w * max(k, .06), np.sin(a) * h * max(k, .06) * (1 if not low else .55), a * 0], 1))
             cols.append(np.tile(mix(rgb(color), rgb(dark or color), smooth(.25, 1, t) * (1 if dark else 0)) * (.86 if low else 1), (m, 1)))
         rows.insert(0, np.tile(base + [0, -low * h * .3, 0], (m, 1))); cols.insert(0, cols[0])
         V, T = grid(np.array(rows), True)
-        T = facing(V, T, lambda q: q - (base + np.clip(((q - base) @ d) / (d @ d), 0, .97)[:, None] * d - [0, low * h * .4, 0]))
+        # Away from the line in its middle, which bends down with the hook: a straight one leaves the tip inside out.
+        fine = curve(np.array(mids), 60)
+        T = facing(V, T, lambda q: q - fine[np.argmin(np.linalg.norm(q[:, None] - fine[None], axis=2), 1)])
         c.plain(V, T, np.concatenate(cols), bone, rough=.38)
 
 

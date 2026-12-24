@@ -44,8 +44,9 @@ const FRAGMENT: Record<Flavour, string> = {
   air: 'diffuseColor.a *= (1.-vSoft.x)*smoothstep(0., .5, vHigh); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), vSoft.y*vSoft.y);',
   ember: 'float pf = abs(dot(normalize(vN), normalize(vE))); diffuseColor.a *= smoothstep(0., .85, pf); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), pow(pf, 7.)*.7);',
 };
+// `forceSinglePass`: without it three draws both faces one after the other and looks for the program twice, for every shape in every frame.
 const flavoured = (kind: Flavour, color: string, opacity: number, map: THREE.Texture | null) => {
-  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, side: kind === 'puff' || kind === 'ember' ? THREE.FrontSide : THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, forceSinglePass: true, side: kind === 'puff' || kind === 'ember' ? THREE.FrontSide : THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = `${kind === 'soft' || kind === 'air' ? 'attribute vec2 soft; ' : ''}${VARY[kind]}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX[kind]}`);
     shader.fragmentShader = `${VARY[kind]}\n${kind === 'puff' ? NOISE : ''}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT[kind]}`);
@@ -147,17 +148,60 @@ export const shard = (() => {
   return softShape(at, soft);
 })();
 export const dot = new THREE.IcosahedronGeometry(0.5, 2);
-/** A stone, not a die: corners pushed in and out. */
+/** A stone torn from the ground: a lump cut by a dozen flat breaks, the edges between them worn. */
 export const rock = (() => {
-  const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.getAttribute('position');
+  const whole = new THREE.IcosahedronGeometry(1, 3), p = whole.getAttribute('position'), v = new THREE.Vector3();
+  const wild = (i: number) => { const n = Math.sin(i * 127.1 + 4.7) * 43758.5453; return n - Math.floor(n); };
+  const breaks = Array.from({ length: 13 }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / 13, a = i * 2.4 + wild(i) * 0.7, r = Math.sqrt(1 - y * y);
+    return [new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), 0.33 + wild(i + 40) * 0.17] as const;
+  });
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin(Math.round(x * 90) * 12.9 + Math.round(y * 90) * 78.2 + Math.round(z * 90) * 37.7) * 43758.5;
-    const k = 0.78 + (n - Math.floor(n)) * 0.42;
-    p.setXYZ(i, x * k * 1.1, y * k * 0.85, z * k);
+    v.fromBufferAttribute(p, i).normalize();
+    let far = 9, next = 9;
+    for (const [n, d] of breaks) {
+      const lean = v.dot(n);
+      if (lean < 0.05) continue;
+      const at = d / lean;
+      if (at < far) { next = far; far = at; } else if (at < next) next = at;
+    }
+    // Close to an edge the two faces melt a little into each other.
+    far -= Math.max(0, 0.05 - (next - far)) * 0.35;
+    v.multiplyScalar(Math.min(0.62, far));
+    p.setXYZ(i, v.x * 1.12, v.y * 0.86, v.z);
   }
-  g.computeVertexNormals();
-  return g;
+  whole.computeVertexNormals();
+  return whole;
 })();
+/** Stone of the effects: grain and chips made on the spot, and fire in its cracks as much as `heat` says. */
+export function stoneMaterial(color: string, fire = '#ff7a2e', heat = 0) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92, flatShading: true });
+  const uniforms = { heat: { value: heat }, fire: { value: new THREE.Color(fire) } };
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStone;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vStone = position * 3.;
+      #ifdef USE_INSTANCING
+        vStone += vec3(float(gl_InstanceID) * 7.3);
+      #endif`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vStone; uniform float heat; uniform vec3 fire;
+      float hs3(vec3 p){ return fract(sin(dot(p, vec3(41.3,289.1,97.7)))*4375.85); }
+      float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(mix(hs3(i),hs3(i+vec3(1,0,0)),f.x),mix(hs3(i+vec3(0,1,0)),hs3(i+vec3(1,1,0)),f.x),f.y),
+          mix(mix(hs3(i+vec3(0,0,1)),hs3(i+vec3(1,0,1)),f.x),mix(hs3(i+vec3(0,1,1)),hs3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float big = n3(vStone*1.7), mid = n3(vStone*5.3), fine = n3(vStone*17.);
+        diffuseColor.rgb *= .56 + big*.42 + (mid-.5)*.42 + (fine-.5)*.34;
+        // Where two noises meet runs a crack.
+        float crack = (1. - smoothstep(.0, .06, abs(n3(vStone*1.15 + mid*.22) - .5))) * smoothstep(.34, .60, n3(vStone*.8 + 9.));
+        diffuseColor.rgb *= 1. - crack*.62;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += (fire*2.4*crack + vec3(1.,.8,.45)*pow(crack, 6.)*1.6 + fire*.22*big) * heat;`);
+  };
+  m.customProgramCacheKey = () => 'effect-stone';
+  return Object.assign(m, { heat: uniforms.heat });
+}
 /** A link of lightning along z, one long: two crossed ribbons, soft at the sides. */
 export const bolt = (() => {
   const at: number[] = [], soft: number[] = [], index: number[] = [];

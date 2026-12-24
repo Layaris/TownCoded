@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Monsters at work (development only)</title>
+    <style>html,body,#root{margin:0;width:100%;height:100%;background:#000}.abyss-stage{position:fixed;inset:0}[class*=label],[class*=bubble]{visibility:hidden}</style>
+    <script>
+      // `clock=stop`: time moves only when window.draw(seconds) says so, and a film can be taken without a graphics card.
+      if (new URLSearchParams(location.search).get('clock') === 'stop') {
+        let now = 0, next = 0, queue = new Map();
+        performance.now = () => now;
+        const start = Date.now();
+        Date.now = () => start + now;
+        window.requestAnimationFrame = (f) => (queue.set(++next, f), next);
+        window.cancelAnimationFrame = (id) => queue.delete(id);
+        window.draw = (seconds) => {
+          now = seconds * 1000;
+          window.live?.(now);
+          const list = [...queue.values()];
+          queue = new Map();
+          for (const f of list) f(now);
+        };
+      }
+    </script>
+  </head>
+  <body><div id="root"></div><script type="module" src="/src/thumbs/foesPlay.tsx"></script></body>
+</html>

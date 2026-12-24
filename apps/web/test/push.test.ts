@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { en } from '../src/words/en';
+import { it as it_ } from '../src/words/it';
 
 const post = vi.fn(async () => ({}));
 vi.mock('../src/api', () => ({ api: { post, get: async () => ({ vapidPublicKey: 'AQID' }) } }));
@@ -62,5 +65,41 @@ describe('notifications that stay on', () => {
     permit('denied');
     expect(await healPush('it')).toBe(false);
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('the words on the phone', () => {
+  /** The service worker as the browser runs it, with one notice waiting. */
+  const shown = async (lang: string, notice: object, more: object = {}) => {
+    const heard: Record<string, (e: unknown) => void> = {};
+    const seen: [string, { body: string }][] = [];
+    const self = {
+      location: { href: `https://towncoded.test/sw.js?lang=${lang}`, origin: 'https://towncoded.test' },
+      addEventListener: (name: string, f: (e: unknown) => void) => (heard[name] = f),
+      registration: { showNotification: async (title: string, o: { body: string }) => void seen.push([title, o]) },
+    };
+    const fetch = async () => ({ ok: true, json: async () => ({ notices: [notice], ...more }) });
+    new Function('self', 'fetch', readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'))(self, fetch);
+    let done: unknown;
+    heard.push!({ waitUntil: (p: unknown) => (done = p) });
+    await done;
+    return seen;
+  };
+  const data = {
+    name: 'Kumo', from: 'Aki', to: 'Aki', with: 'Aki', rival: 'Aki', host: 'Aki', builder: 'Aki', winner: 'Aki', apprentice: 'Aki', tag: 'MK', vs: 'AB', ki: 5, price: 5, stake: 5, reward: 5, goal: 5, given: 5,
+    minutes: 5, quiet: 5, left: 5, days: 5, done: 5, weeks: 5, votes: 5, level: 2, place: 1, charges: 3, model: 'claude', result: 'won',
+  };
+
+  it('tells every notice of the game in both languages, never by the name of its code', async () => {
+    for (const [lang, words] of [['it', it_], ['en', en]] as const)
+      for (const type of Object.keys(words.inbox.types)) {
+        const [[title, { body }]] = (await shown(lang, { id: 1, type, read: false, data })) as [[string, { body: string }]];
+        expect(title, `${lang} ${type}`).not.toBe('TownCoded');
+        expect(`${title} ${body}`, `${lang} ${type}`).not.toMatch(/undefined|\bnull\b|NaN|_/);
+      }
+  });
+
+  it('says something general about a notice it does not know', async () => {
+    expect(await shown('it', { id: 1, type: 'brand_new', read: false, data })).toEqual([['TownCoded', expect.objectContaining({ body: 'È successo qualcosa sulle isole.' })]]);
   });
 });

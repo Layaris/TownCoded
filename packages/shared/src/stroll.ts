@@ -46,7 +46,8 @@ export function strollGear(worn: { shoes?: string | null; charm?: string | null;
     speed: 1 + (of(riding ? worn.mount : worn.shoes).speed ?? 0),
     // The height of a jump grows with the square of the take-off.
     jump: Math.sqrt(1 + (of(worn.charm).jump ?? 0) + (riding ? RULES.mounts.skill[worn.mount ?? '']?.leap ?? 0 : 0)),
-    air: riding ? 0 : Math.sqrt(gadget.air ?? 0),
+    // In the saddle only the blue lion jumps again, on a cloud of its own.
+    air: Math.sqrt((riding ? RULES.mounts.skill[worn.mount ?? '']?.again : gadget.air) ?? 0),
     glide: riding ? 0 : gadget.glide ?? 0,
   };
 }
@@ -131,17 +132,28 @@ export const STROLL_MOVE = { crouch: 1, slide: 2, cloud: 3, glide: 4, flap: 5, w
 const LAST_MOVE = 9;
 export type StrollStep = [number, number, number, number, number?];
 
+/** The way a body faces, in hundredths of a radian between half a turn and half a turn. */
+export const around = (yaw: number): number => Math.round(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 100) || 0;
+
 /** One position sent by a walking page. Null when it is not one. */
 export function readStep(message: unknown): StrollStep | null {
   if (typeof message !== 'string' || message.length > 40) return null;
   try {
     const p = JSON.parse(message) as unknown;
-    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && (p[4] < 1 || p[4] > LAST_MOVE)) || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= 6000)) return null;
+    if (!Array.isArray(p) || p.length < 4 || p.length > 5 || (p.length === 5 && (p[4] < 1 || p[4] > LAST_MOVE)) || !p.every((n, i) => Number.isInteger(n) && Math.abs(n) <= (i === 3 ? 1e6 : 6000))) return null;
+    // A spirit that goes round and round adds up its turns: after ten its steps were no longer listened to, and it stood still for the others.
+    p[3] = around(p[3] / 100);
     return p as StrollStep;
   } catch {
     return null;
   }
 }
+
+/**
+ * Said to who walks: nobody else has this island open, or somebody has just come. Alone, a spirit tells where it is once a second instead of six
+ * times: every message counts towards the requests of the day.
+ */
+export type AloneNews = { type: 'alone'; alone: boolean };
 
 /** How fast a spirit falls, in tiles a second each second. */
 export const GRAVITY = 17;

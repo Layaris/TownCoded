@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from '../components/WalkSign';
 import { newSky, type SkyMode } from '../three/skyPlay';
 import { newSteering, type Door } from '../three/walkGround';
@@ -7,13 +8,16 @@ import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type RingTheme, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
+import { Guard } from '../components/Guard';
 import { setPlaying } from '../playing';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
 import { useWorld } from '../useWorld';
-import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
+import { api, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { ChatDock } from '../components/ChatDock';
+import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
 import { detailedGraphics } from '../three/graphics';
 import type { IslandView } from '../three/WorldScene';
@@ -93,6 +97,12 @@ export default function WorldPage({ island }: { island: number }) {
   const [stableOpen, setStableOpen] = useState(false);
   const [door, setDoor] = useState<Door | null>(null);
   const [finished, setFinished] = useState<{ ms: number; trace: number[] } | null>(null);
+  /** Out of a home on foot. `failed`: its rooms could not be shown. */
+  const comeOut = (failed?: boolean) => {
+    setIndoors(null);
+    setOutings((n) => n + 1);
+    if (failed) setToast(t.walk.homeError);
+  };
   const startWalking = (tour = false) => {
     setTouring(tour);
     steering.current = newSteering();
@@ -406,7 +416,10 @@ export default function WorldPage({ island }: { island: number }) {
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
-          {onFoot && <Suspense fallback={null}>
+          {onFoot && <Guard onBroken={() => {
+            setWalking(false);
+            setToast(t.crash.part);
+          }}><Suspense fallback={null}>
             <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} friends={friends} covered={covered} indoors={!!indoors} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
@@ -418,21 +431,17 @@ export default function WorldPage({ island }: { island: number }) {
                 else navigate('/games');
               }}
               onExit={() => (indoors ? leaveHome.current?.() : setWalking(false))} />
-          </Suspense>}
+          </Suspense></Guard>}
           {onFoot && indoors && <i className="home-back" />}
-          {onFoot && indoors && <Suspense fallback={null}>
-            <HomeWalkHud key={indoors} home={indoors} me={myHandle!} world={world} steering={steering} mine={mine.some((m) => m.handle === indoors)} covered={covered} leave={leaveHome}
-              onLeave={(failed) => {
-                setIndoors(null);
-                setOutings((n) => n + 1);
-                if (failed) setToast(t.walk.homeError);
-              }}
+          {onFoot && indoors && <Guard key={indoors} onBroken={() => comeOut(true)}><Suspense fallback={null}>
+            <HomeWalkHud home={indoors} me={myHandle!} world={world} steering={steering} mine={mine.some((m) => m.handle === indoors)} covered={covered} leave={leaveHome}
+              onLeave={comeOut}
               onArrange={() => setInside(indoors)} />
-          </Suspense>}
+          </Suspense></Guard>}
           {onFoot && pit && <i className="home-back" data-pit="true" />}
-          {onFoot && pit && <Suspense fallback={null}>
+          {onFoot && pit && <Guard onBroken={() => setToast(t.crash.part)}><Suspense fallback={null}>
             <AbyssStage me={myHandle!} world={world} steering={steering} covered={covered} />
-          </Suspense>}
+          </Suspense></Guard>}
           {!quiet && !game && !covered && <AbyssCalls me={canWalk || onFoot ? myHandle : null} onGo={() => toFight.current()} />}
           {onFoot && !indoors && !pit && outings > 0 && <i key={outings} className="home-dusk" />}
           {!quiet && !game && !covered && !(onFoot && (indoors || pit)) && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
@@ -957,9 +966,12 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
   const b = t.board;
   const [data, setData] = useState<Leaderboard | null>(null);
   const [tab, setTab] = useState<'weekly' | 'allTime' | 'ki' | 'prestige'>('weekly');
-  useEffect(() => {
-    api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ weekly: [], allTime: [], byTasks: [], byKi: [], weekEndsAt: 0 }));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    void api.get<Leaderboard>('/leaderboard').then(setData, () => setFailed(true));
+  };
+  useEffect(load, []);
   const hours = (m: number) => `${fmt(Math.floor(m / 60), lang)} h ${String(m % 60).padStart(2, '0')}`;
   const rows = data ? (tab === 'ki' || tab === 'prestige' ? null : data[tab]) : null;
   const money = tab === 'prestige' ? (data?.byPrestige ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.prestige })) : (data?.byKi ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.ki }));
@@ -973,9 +985,9 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <p className="faint" style={{ margin: '0 0 8px', fontSize: 12 }}>
-        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
+        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - townNow(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
       </p>
-      {!data && <p className="dim">{t.common.loading}</p>}
+      {!data && (failed ? <Failed onRetry={load} /> : <p className="dim">{t.common.loading}</p>)}
       {rows && rows.length === 0 && <p className="faint">{b.empty}</p>}
       {rows && rows.length > 0 && (
         <div className="tbl-wrap">
@@ -1047,24 +1059,32 @@ function IslesModal({ world, onClose, onPick }: { world: WorldSnapshot; onClose:
   const { t, lang } = useLang();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<{ handle: string; name: string; island: number | null; working: boolean }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
   useEffect(() => {
+    setFailed(false);
     if (q.trim().length < 2) {
       setResults(null);
       return;
     }
+    // What was typed before may answer after.
+    let current = true;
     const id = setTimeout(() => {
       api
         .get<{ results: { handle: string; name: string; island: number | null; working: boolean }[] }>(`/search?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => setResults(r.results))
-        .catch(() => setResults([]));
+        .then((r) => current && setResults(r.results), () => current && setFailed(true));
     }, 300);
-    return () => clearTimeout(id);
-  }, [q]);
+    return () => {
+      current = false;
+      clearTimeout(id);
+    };
+  }, [q, turn]);
   const islandName = (id: number | null) => world.islands.find((i) => i.id === id)?.name ?? '';
   return (
     <Modal title={t.world.islandsBtn(world.islands.length)} onClose={onClose}>
       <input className="input" autoFocus placeholder={t.world.search} value={q} onChange={(e) => setQ(e.target.value)} />
-      {results && (
+      {failed && <Failed onRetry={() => setTurn((n) => n + 1)} />}
+      {results && !failed && (
         <div className="stack" style={{ marginTop: 10, gap: 6 }}>
           {results.length === 0 && <p className="dim">{t.world.noResults}</p>}
           {results.map((r) => (
@@ -1105,12 +1125,15 @@ function OnlineModal({ onClose, onPick }: { onClose: () => void; onPick: (handle
     online: { handle: string; name: string; island: number | null; working: boolean }[];
     recent: { handle: string; name: string; island: number | null; lastSeen: number }[];
   } | null>(null);
-  useEffect(() => {
-    api.get<typeof data>('/online').then(setData).catch(() => setData({ count: 0, online: [], recent: [] }));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    void api.get<typeof data>('/online').then(setData, () => setFailed(true));
+  };
+  useEffect(load, []);
   return (
     <Modal title={t.online.title} onClose={onClose}>
-      {!data && <p className="faint">{t.common.loading}</p>}
+      {!data && (failed ? <Failed onRetry={load} /> : <p className="faint">{t.common.loading}</p>)}
       {data && (
         <div className="stack" style={{ gap: 10 }}>
           <div>
@@ -1174,7 +1197,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
     try {
       setMsg(ok(await api.post<Record<string, unknown>>('/session/act', { handle: me, ...body })));
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const left = isl.work ? isl.work.cost - isl.work.funded : 0;
@@ -1230,7 +1253,7 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
       const r = await api.post<{ ki?: number; item?: string }>('/session/act', { handle: spirit, action: 'event', event_id: event.id });
       setMsg(r.ki ? e.gotKi(r.ki) : e.gotItem(ITEM_BY_ID.get(r.item ?? '')?.name[lang] ?? r.item ?? ''));
     } catch (err) {
-      setMsg(err instanceof ApiError ? err.message : t.common.error);
+      setMsg(whyNot(err, t));
     } finally {
       setBusy(false);
     }
@@ -1238,7 +1261,7 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
   return (
     <Modal title={`${e.icons[event.kind]} ${e.names[event.kind]}`} onClose={onClose}>
       <p style={{ marginTop: 0 }}>{e.about[event.kind]?.(event.price ?? 0, ITEM_BY_ID.get(event.item ?? '')?.name[lang] ?? '')}</p>
-      <p className="faint">{e.ends(duration(event.endsAt - Date.now(), lang))}</p>
+      <p className="faint">{e.ends(duration(event.endsAt - townNow(), lang))}</p>
       {event.kind !== 'night_market' &&
         (spirit ? (
           <button className="btn primary" disabled={busy || !!msg} onClick={join}>

@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 
 /** The bones every animal has and how it is made. The animals are sculpted in scripts/creatures, creature.ts loads them, petMotion.ts moves them. */
 
-export type Build = 'paws' | 'sitter' | 'hopper' | 'bird' | 'dragon' | 'koi' | 'wisp';
+/** `keeper`: who stands behind a counter and never leaves it. `guest`: who stands with something in its hands, so it only looks around. */
+export type Build = 'paws' | 'sitter' | 'keeper' | 'guest' | 'hopper' | 'bird' | 'dragon' | 'koi' | 'wisp';
 
 /** Left is -x: the left of the animal as it looks at you. */
 export const BONES = ['root', 'body', 'head', 'tail', 'tip', 'frontL', 'frontR', 'backL', 'backR', 'earL', 'earR', 'wingL', 'wingR', 'eyes'] as const;

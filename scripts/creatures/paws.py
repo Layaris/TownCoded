@@ -61,12 +61,7 @@ def quadruped(name, ears, tail, size=.47, muzzle=(.90, .74, .135, .10), cheeks=2
     c.cone((0, my + .035, head[2] + .14), (0, my, mz), mw * 1.25, mw * .80, 'head', .10, 'muzzle', squash=((0, 1, 0), .84), hair=.5)
     c.ball((.055, my - .012, mz + .015), (mw * .62, mw * .52, .085), 'head', .035, 'muzzle', mirror=True, hair=.4)
     c.cone((0, my - .075, head[2] + .14), (0, my - .075, mz - .03), .09, .058, 'head', .04, 'jaw', hair=.3)
-    # The line of the mouth: down from the nose, then a smile on each side.
-    ny, nz = my + .055, mz + .085
-    c.nose = np.array([0, ny, nz])
-    c.mouth = [(0, ny - .03, nz + .02), (.004, ny - .082, nz + .008), (.045, ny - .104, nz - .015), (.108, ny - .066, nz - .065)]
-    for a, b in zip(c.mouth, c.mouth[1:]):
-        c.cone(a, b, .009, .009, 'head', .012, op=CUT, mirror=True)
+    c.smile(my, mz, mw)
     # Cheeks: locks that point out and down.
     for i, (a, b, r) in enumerate((((.26, -.10, .02), (.53, -.17, -.10), .12), ((.24, -.20, .03), (.45, -.34, -.05), .11), ((.17, -.27, .04), (.28, -.45, .02), .10))[:cheeks]):
         c.cone(head + a, head + np.array(a) + (np.array(b) - a) * fluff, r, .006, 'head', .07, 'cheek', mirror=True)

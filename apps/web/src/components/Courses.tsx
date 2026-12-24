@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { RULES, islandReach, packCourse, readCourse, type CourseCard, type CourseList, type CourseResult, type CourseView, type PieceKind, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { skySound } from '../sfx';
 import { build, course, draft, keepDraft, leaveCourse, pick, place, runAgain, setCourses, startRun, takeAway, tryDraft, useCourse, useCourses, type CoursePlay } from '../three/courses';
 import { landUnder, solidsOf, type Steering } from '../three/walkGround';
@@ -18,7 +19,7 @@ const act = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('
 
 function useWhy() {
   const { t } = useLang();
-  return (e: unknown) => (e instanceof ApiError ? t.course.errors[e.code] ?? t.common.error : t.common.error);
+  return (e: unknown) => whyNot(e, t, t.course.errors);
 }
 /** The starts of the island, asked once when the walk begins. */
 export async function loadCourses(handle: string): Promise<CourseCard[]> {
@@ -208,15 +209,20 @@ function Runner({ play, handle, world, steering, onFocus }: { play: CoursePlay; 
   }, [run.phase, run]);
   useEffect(() => {
     if (run.phase !== 'done' || !card) return;
-    act<CourseResult>(handle, { step: 'finish', course: card.handle, version: card.version, ms: run.ms, trace: run.trace })
+    // On a weak line the answer may come when the next try has begun.
+    let shown = true;
+    api.finish<CourseResult>({ action: 'course', handle, course: card.handle, version: card.version, ms: run.ms, trace: run.trace })
       .then((r) => {
         if (!alive.current) return;
-        setResult(r);
+        if (shown) setResult(r);
         // The next try chases the new record.
         play.card = r.card;
         setCourses(course.list.map((c) => (c.handle === r.card.handle ? r.card : c)));
       })
-      .catch((e: unknown) => alive.current && setError(why(e)));
+      .catch((e: unknown) => alive.current && shown && setError(why(e)));
+    return () => {
+      shown = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.phase, run]);
   const again = () => {

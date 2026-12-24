@@ -47,7 +47,7 @@ def behind(c, P):
     """How far in front of the edge of the gill plate, and how much of the edge is there (none on back and belly)."""
     s = side(c, P)
     a = np.arcsin(np.clip(s, -1, 1))
-    return P[:, 2] - c.gill + .050 * np.cos(a), smooth(.92, .70, np.abs(s))
+    return P[:, 2] - c.gill - .035 + .115 * np.maximum(0, np.cos(a * 1.15)) ** 1.4, smooth(.86, .52, np.abs(s))
 
 
 def mouth(c, y, z, w=.075, up=.02, r=.010):
@@ -82,7 +82,7 @@ def skin(back, flank, belly, scale=.055, deep=.20, extra=None, line=None, blush=
         col = mix(col, rgb(blush), np.exp(-d - ((P[:, 2] - cheek[2] - .02) / .075) ** 2) * .75 * (N[:, 2] > -.6))
         if hasattr(c, 'gill'):
             d, on = behind(c, P)
-            col = col * (1 - on * (.42 * np.exp(-((d + .004) / .0075) ** 2) + .16 * smooth(-.05, -.004, d) * (d < 0)))[:, None]
+            col = col * (1 - on * (.34 * np.exp(-((d + .005) / .0085) ** 2) + .20 * smooth(-.06, -.004, d) * (d < 0)))[:, None]
         if hasattr(c, 'mouth'):
             col = lips(k, col, c, '#5a2a2c')
         c.memo_tones = np.zeros(len(P)), light
@@ -95,7 +95,7 @@ def finish(c, paint, scale=.055, deep=.010, triangles=4000, rough=.32, fuzz=.4, 
         h = overlap(P, N, F, scale, 1.05) * deep * smooth(bare, bare - .07, P[:, 2]) if scale else np.zeros(len(P))
         if hasattr(c, 'gill'):
             d, on = behind(c, P)
-            h = h + on * .012 * smooth(-.006, .006, d) * smooth(.09, .0, d)
+            h = h * smooth(.012, -.030, d) + on * .012 * smooth(-.006, .006, d) * smooth(.09, .0, d)
         return h + (relief(c, P, N, F) if relief else 0)
     c.dress(paint, r, lambda c, P, N, F: c.memo_tones, triangles=triangles, clump=clump, quality=80)
     c.gloss = dict(rough=rough, fuzz=fuzz)

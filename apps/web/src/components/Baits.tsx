@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BAITS, BAIT_NAMES, RULES, SKY_FISH, type AnglingView, type Bait } from '@towncoded/shared';
-import { ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { isleAct } from './IsleCall';
 import './isle.css';
@@ -31,7 +31,7 @@ export function Basket({ handle, view, onView, bait, onBait, onCast }: {
       play('mission');
       setNote(w.bought(n, BAIT_NAMES[b][lang]));
     } catch (e) {
-      setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
+      setNote(whyNot(e, t, w.errors));
     } finally {
       setBusy(false);
     }

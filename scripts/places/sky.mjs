@@ -3,11 +3,51 @@
 import * as THREE from 'three';
 import { C, TAU, V, beam, box, clamp, crease, gable, grain, lerp, mossy, noise, rgb, rock, shimenawa, smoothstep, streamer, toro } from './parts.mjs';
 import * as kit from './kit.mjs';
-import { SNOW, ball, canopy, cylinder, ice, land, lathe, leaves, mix, rise, rope, sculpt, snowy, stone, tube, tuft } from './rings.mjs';
+import { SNOW, ball, cylinder, ice, land, lathe, leaves, mix, rise, rope, sculpt, snowy, stone, tube, tuft } from './rings.mjs';
 import { torii } from './landmarks.mjs';
 
-const k2 = rgb('#fff'), still = { mat: 'still' };
+const { geometry } = kit;
+const k1 = rgb('#fff'), k2 = rgb('#fff'), still = { mat: 'still' };
 const near = (m, fn) => { if (!m.afar) fn(); };
+
+/** Branches and crowns covered with petals: pads [x, y, z, r], pairs of colours. All in one paint without a picture of leaves. */
+function canopy(m, pads, shades, k, bark, { wood = '#7d5a4c', from = 1.1, blossom = false } = {}) {
+  for (const [i, [x, y, z, r]] of pads.entries()) {
+    const [low, high] = shades[i % 3], X = x * k, Y = y * k, Z = z * k, q = r * k;
+    m.put(kit.tube([[0, from * k, 0], [X * 0.45, (y + from) / 2 * k - 0.06, Z * 0.45], [X, Y, Z]], (t) => lerp(0.05, 0.02, t), { n: m.afar ? 2 : 7, sides: m.afar ? 4 : 7 }), wood, { paint: bark });
+    const g = new THREE.IcosahedronGeometry(1, m.afar ? 1 : 2), p = g.attributes.position, d = V(), s = i * 7;
+    const lump = (v) => 0.8 + 0.4 * noise(v.x * 2 + s, v.y * 2, v.z * 2);
+    for (let j = 0; j < p.count; j++) { d.fromBufferAttribute(p, j); const l = lump(d) * q * (m.afar ? 0.98 : 0.84); p.setXYZ(j, X + d.x * l, Y + d.y * l * 0.6, Z + d.z * l); }
+    m.put(crease(g, 3), low, { mat: 'sway-7', dirt: 0, ao: 0.7, vary: 0.05, glow: (v) => 0.12 - 0.08 * clamp((v.y - Y) / q + 0.5, 0, 1), paint: (v, _n, c) => c.lerp(k2.set(high), smoothstep(v.y, Y - q * 0.3, Y + q * 0.7) * 0.75).multiplyScalar(m.afar ? 1 : 0.72) });
+    // Leaves with five points, lying on the crown like scales.
+    if (m.afar) {
+      const list = [];
+      for (let j = 0; j < 15; j++) { const h = 1 - (1.7 * (j + 0.5)) / 15, a = j * 2.4, e = Math.sqrt(1 - h * h * 0.9) * q; list.push({ from: [X + Math.cos(a) * e * 0.85, Y + h * q * 0.58, Z + Math.sin(a) * e * 0.85], to: [X + Math.cos(a) * e * 1.2, Y + h * q * 0.62, Z + Math.sin(a) * e * 1.2], wide: 0.26 }); }
+      leaves(m, list, low, high, { mat: 'sway-8', glow: 0.06 });
+      continue;
+    }
+    const at = [], normal = [], paint = [], index = [], many = Math.round(150 * (r / 0.55) ** 1.6), t1 = V(), t2 = V(), n = V();
+    for (let j = 0; j < many; j++) {
+      const h = 1 - (1.78 * (j + 0.5)) / many, a = j * 2.399963 + m.random() * 0.6, e = Math.sqrt(1 - h * h);
+      d.set(Math.cos(a) * e, h, Math.sin(a) * e);
+      const l = lump(d) * q * (0.88 + m.random() * 0.2), size = 0.076 + m.random() * 0.04;
+      n.set(d.x + (m.random() - 0.5) * 0.7, d.y * 1.2 + 0.55, d.z + (m.random() - 0.5) * 0.7).normalize();
+      t1.crossVectors(n, V(0.3, 0.2, 0.9)).normalize(); t2.crossVectors(n, t1);
+      const o = at.length / 3, turn = m.random() * TAU, cx = X + d.x * l, cy = Y + d.y * l * 0.6, cz = Z + d.z * l, tone = clamp((h + 1) / 2 + (m.random() - 0.5) * 0.7, 0, 1), dark = 0.86 + m.random() * 0.26;
+      for (let c = 0; c < 10; c++) {
+        const b = turn + (c / 10) * TAU, R = size * (blossom ? (c % 2 ? 0.6 : 1) : c % 2 ? 0.42 : c === 0 ? 1.35 : 1.05), dip = c % 2 ? 0 : -size * 0.35;
+        at.push(cx + (t1.x * Math.cos(b) + t2.x * Math.sin(b)) * R + n.x * dip, cy + (t1.y * Math.cos(b) + t2.y * Math.sin(b)) * R + n.y * dip, cz + (t1.z * Math.cos(b) + t2.z * Math.sin(b)) * R + n.z * dip);
+        normal.push(d.x * 0.6 + n.x * 0.4, d.y * 0.6 + n.y * 0.4 + 0.25, d.z * 0.6 + n.z * 0.4);
+        k1.set(low).lerp(k2.set(high), tone).multiplyScalar(dark * (c % 2 ? 0.85 : 1.08)); paint.push(k1.r, k1.g, k1.b);
+      }
+      // Five thin points and the heart.
+      for (const [A, B, D] of [[9, 0, 1], [1, 2, 3], [3, 4, 5], [5, 6, 7], [7, 8, 9], [1, 3, 5], [1, 5, 7], [1, 7, 9]]) index.push(o + A, o + B, o + D);
+    }
+    const leaf = geometry(at, null, index, paint);
+    leaf.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    m.put(leaf, '#ffffff', { mat: 'sway-8', vary: 0.05, dirt: 0, ao: 0.6, glow: 0.07 });
+  }
+}
 
 /** The colours of a boulder: brown under the lawn, greyer below, damp and moss where the grass drips, snow where it can lie. */
 const rocky = (deep, snow) => (p, n, c) => {

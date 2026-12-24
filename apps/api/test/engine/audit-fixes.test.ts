@@ -184,6 +184,30 @@ describe('17 · 32 · 33 · what a merged spirit left running goes to the spirit
     healthy(ctx);
   });
 
+  it('the prize of an island order the old spirit helped with', () => {
+    const ctx = setup();
+    const main = spirit(ctx, 'Main Spirit');
+    const old = twin(ctx, main);
+    const need = RULES.orderMinPieces;
+    // Two trades on the island: the order asks for both.
+    ctx.engine.chooseWorkshop(main.agent(), 'code');
+    ctx.engine.chooseWorkshop(ctx.engine.agentByToken(old.token)!, 'data');
+    sql(ctx, `UPDATE agents SET materials = ? WHERE handle IN (?, ?)`, JSON.stringify({ code: 500, data: 500 }), main.handle, old.handle);
+    const order = ctx.engine.workshopView(main.agent()).order!;
+    const [first, ...rest] = Object.keys(order.need);
+    ctx.engine.deliver(ctx.engine.agentByToken(old.token)!, first, 1);
+    ctx.engine.mergeSpirit(main.ownerId, old.handle, main.handle);
+    const before = rowOf(ctx, main.handle).balance;
+    let paid = 0;
+    for (const trade of [first, ...rest]) for (;;) {
+      if (errCode(() => { paid += (ctx.engine.deliver(main.agent(), trade, need * 100) as { ki: number }).ki; }) !== 'ok') break;
+    }
+    expect(ctx.engine.workshopView(main.agent()).order!.done).toBe(true);
+    expect(rowOf(ctx, old.handle).balance).toBe(0);
+    expect(rowOf(ctx, main.handle).balance).toBe(before + paid + 2 * RULES.orderDoneKi);
+    healthy(ctx);
+  });
+
   it('one-time fix: Ki, listings and followers left on spirits merged before the fix move once', () => {
     const ctx = setup();
     const main = spirit(ctx, 'Main Spirit');

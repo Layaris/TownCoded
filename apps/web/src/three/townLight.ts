@@ -177,7 +177,8 @@ const BODY = `
       vec3 lamp = texture2D(townLamps, vec2(townSpot.x, 1. - townSpot.y)).rgb;
       // What is upright catches less than the ground: it is lit from one side only.
       #ifdef TOWN_GROUND
-        lamp *= townDusk * .43 * (1. - .35 * smoothstep(.1, .6, townAt.y));
+        // Snow already gives back all the light it gets: a lamp must not burn it to a white hole.
+        lamp *= townDusk * .43 * (1. - .35 * smoothstep(.1, .6, townAt.y)) * (1. - .42 * townWhite);
       #else
         lamp *= townDusk * .43 * exp(-max(0., townAt.y - .7) * .6) * step(-.4, townAt.y);
       #endif

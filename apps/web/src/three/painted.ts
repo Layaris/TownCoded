@@ -5,6 +5,7 @@ import { GRAIN_FRAGMENT, GRAIN_VERTEX, matter, wantMatter } from './matter';
 import { pairDetail } from './FarDetail';
 import { IS_LEAF, SOLID, cutOut, wearLeaves } from './leafAtlas';
 import { applyRoofSnow } from './RoofSnow';
+import { handGrain } from './handGrain';
 import { townLight } from './townLight';
 
 /**
@@ -161,8 +162,8 @@ export interface PaintLook {
   dusk?: { value: number };
   /** Owner's color over most of the paint. */
   accent?: THREE.Color;
-  /** `thin`: only its colour, for models whose edges would open if the snow had a thickness; `foot`: the same, only near the ground. */
-  snow?: boolean | 'thin' | 'foot';
+  /** `thin`: only its colour, for models whose edges would open if the snow had a thickness; `foot`: the same, only near the ground; `frost`: hanging grass turns white too. */
+  snow?: boolean | 'thin' | 'foot' | 'frost';
   /** The geometry has `grain`: wood, straw, plaster... from the shared picture. */
   grain?: boolean;
   /** The geometry has `uv`: sprays of leaves cut out of the shared picture. */
@@ -276,6 +277,7 @@ export function makePaint({ side = THREE.FrontSide, shine, dusk, accent, snow, g
       .replace('#include <normal_fragment_maps>', grain ? '#include <normal_fragment_maps>\nnormal = leanMatter(-vViewPosition, normal, (matterHere.gb - .5) * 2.);' : bark ? '#include <normal_fragment_maps>\nif (barkIs > .01) normal = barkLean(-vViewPosition, normal, barkDeep * barkIs * .045);' : '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emission}`);
     if (leafy) wearLeaves(shader, cloud);
+    if (!grain) handGrain(shader, leafy);
     townLight(shader);
   };
   const variant = `painted:${shine ? 's' : ''}${dusk ? 'd' : ''}${accent ? 'a' : ''}${snow ? (snow === true ? 'w' : snow) : ''}${grain ? 'g' : ''}${leafy ? 'l' : ''}${dye ? 'y' : ''}${bark ? `b${bark}` : ''}`;

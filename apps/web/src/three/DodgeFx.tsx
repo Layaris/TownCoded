@@ -202,12 +202,15 @@ export function Skid({ born, handle, calm }: { born: number; handle: string; cal
   const s = useRef({ puffs: [] as { x: number; z: number; at: number }[], last: null as Vec | null, gone: 0 });
   useFrame(() => {
     const seat = seats.get(handle), o = s.current, t = clock.t - born;
-    if (!seat || !mesh.current) return;
-    if (o.last) o.gone += Math.hypot(seat.x - o.last.x, seat.z - o.last.z);
-    o.last = { x: seat.x, y: seat.y, z: seat.z };
-    if (o.gone > (calm ? 0.8 : 0.34) && Math.abs(seat.y) < 0.35 && o.puffs.length < PUFFS && t < 0.8) {
-      o.gone = 0;
-      o.puffs.push({ x: seat.x, z: seat.z, at: t });
+    if (!mesh.current) return;
+    // Whoever fell to this very blow has no place any more: the dust already raised still settles, and none is left standing in the middle of the room.
+    if (seat) {
+      if (o.last) o.gone += Math.hypot(seat.x - o.last.x, seat.z - o.last.z);
+      o.last = { x: seat.x, y: seat.y, z: seat.z };
+      if (o.gone > (calm ? 0.8 : 0.34) && Math.abs(seat.y) < 0.35 && o.puffs.length < PUFFS && t < 0.8) {
+        o.gone = 0;
+        o.puffs.push({ x: seat.x, z: seat.z, at: t });
+      }
     }
     for (let i = 0; i < PUFFS; i++) {
       const f = o.puffs[i], p = f ? (t - f.at) / 0.55 : 1;

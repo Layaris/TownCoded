@@ -2,7 +2,7 @@ import { Noren } from './Embroidery';
 import { onStage } from './onStage';
 import { PAINTS } from '@towncoded/shared';
 import { ZenGarden } from './ZenGarden';
-import { memo, useContext, useState } from 'react';
+import { Suspense, memo, useContext, useState } from 'react';
 import { nextCall, petVoice } from '../petVoice';
 import { useWalkers, walkers, hearing } from './walkers';
 import { HomeSpirits, PetCoat, YoungPet, PetCharmMesh, PawTrail } from './PetDetails';
@@ -11,7 +11,8 @@ import { useLayoutEffect } from 'react';
 import { treeGrowth } from './treeGrowth';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, Sparkles } from '@react-three/drei';
+import { Sparkles } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import {
   COLLECTION_BY_ID, ITEM_BY_ID, RULES, WORK_BY_ID, familiarFor, familiarStage, type FamiliarGuest, type IslandEvent, type PlotView,
@@ -29,6 +30,8 @@ import {
 import { Terrain } from './Terrain';
 import { DioramaLand, DioramaModel } from './Diorama';
 import { detailedGraphics } from './graphics';
+import { Creature } from './Creature';
+import { creatureFor } from './creature';
 import { LanternPool } from './MachiyaLight';
 import { Ascension } from './Ascension';
 import { ContactShadow } from './ContactShadow';
@@ -174,6 +177,7 @@ function EventScene({ event, night, snowy }: { event: IslandEvent; night: number
     <group position={[at.x, 0, at.z]} rotation={[0, at.ry, 0]}>
       <Landmark id={kind} night={night} snowy={snowy}
         fallback={<Vox original model={`event:${kind}`} parts={() => eventParts(kind)} />} />
+      {detailedGraphics && kind === 'traveler' && <Suspense fallback={null}><Creature look={creatureFor('host:traveler')!} pet={false} castShadow receiveShadow /></Suspense>}
       {detailedGraphics && <LanternPool at={[0, .028, .81]} night={night} width={kind === 'night_market' ? 2.5 : 1.6} />}
       {!reducedMotion && <Sparkles count={kind === 'night_market' ? 12 : 8} scale={[2.4, 2, 2.05]}
         position={[0, 1.5, 0]} size={3.25} speed={.38} color={kind === 'night_market' ? '#ffd58c' : '#cbbbdc'} />}
@@ -460,7 +464,7 @@ function HomeSite({ at, ry, build, showLabel, night, snowy }: {
           />
         } />
       </group>
-      <ConstructionMarker y={(h + 2) * V + (showLabel ? .62 : .34)} ratio={pct} />
+      <ConstructionMarker y={(h + 2) * V + (showLabel ? .98 : .72)} ratio={pct} />
       {showLabel && (
         <Html position={[0, (h + 2) * V, 0]} zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
           <div className="label3d">
@@ -615,7 +619,7 @@ function SetOrbs({ at, colors }: { at: THREE.Vector3; colors: string[] }) {
 
 /** Last week's most beautiful home: a soft beam of light from the sky. */
 function Spotlight({ at }: { at: THREE.Vector3 }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame(() => {
     mat.opacity = 0.12 + Math.sin(performance.now() / 900) * 0.04;

@@ -108,6 +108,16 @@ export function hearTogether(m: TogetherMessage) {
   }
   if (m.type !== 'use' || m.handle !== me) hearers.forEach((f) => f(m));
 }
+/** The page has its line back: who is not told again got off meanwhile. */
+export function keepRides(riders: readonly string[]) {
+  const over = [...rides].filter(([who]) => !riders.includes(who));
+  if (!over.length) return;
+  for (const [who, by] of over) {
+    rides.delete(who);
+    if (!carriedBy(by)) drawn.delete(by);
+  }
+  changed();
+}
 export function forgetTogether() {
   poses.clear();
   resting.clear();

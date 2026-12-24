@@ -34,17 +34,21 @@ const vertexShader = `
       origin.z + cos(turn * 0.54 + variation.x) * (0.48 + wind * 0.023)
     );
     vec4 point = modelViewMatrix * vec4(center, 1.);
+    // Those that pass right in front of the eyes let see through: big and close, they are only flat ovals.
+    float close = smoothstep(1.1, 3.4, -point.z);
     vec2 plane = position.xy;
     // Leaves and petals turn over as they fall.
     float face = cos(turn * 1.35 + variation.x);
     plane.x *= glow > 0.5 ? 0.89 : flips > 0.5 ? sign(face) * (0.16 + 0.84 * abs(face)) : 0.67 + abs(cos(turn * 0.75)) * 0.33;
     float roll = glow > 0.5 ? 0. : sin(turn * 0.53) * 1.21;
     plane = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * plane;
+    // As big as from afar they would be as wide as a hand: near ones are as small as real ones.
+    if (flips > 0.5) plane *= mix(0.42, 1., smoothstep(3., 13., -point.z));
     point.xy += plane * (0.52 + variation.z * 1.03) * (glow > 0.5 ? 1. + breathing * 0.18 : 1.);
     gl_Position = projectionMatrix * point;
     disc = uv * 2. - 1.;
     tint = (flips > 0.5 ? 0.16 * face : 0.) + clamp(variation.z * 0.68 + breathing * 0.08, 0., 1.);
-    intensity = smoothstep(-0.68, 0.35, rise) * (glow > 0.5 ? 0.45 + 0.55 * pow(0.5 + breathing * 0.5, 2.) : 1.);
+    intensity = smoothstep(-0.68, 0.35, rise) * (glow > 0.5 ? 0.45 + 0.55 * pow(0.5 + breathing * 0.5, 2.) : 1.) * close;
   }
 `;
 

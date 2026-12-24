@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ITEM_BY_ID, RULES } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { askConfirm } from './ConfirmHost';
 import { RARITY } from './feed';
 
@@ -48,7 +49,7 @@ export function ForgePanel({ handle, onChange }: { handle: string; onChange: () 
       await load();
       onChange();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     } finally {
       setBusy(false);
     }

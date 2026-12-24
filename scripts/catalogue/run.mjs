@@ -12,5 +12,5 @@ const run = (command, ...rest) => spawnSync(command, rest, { stdio: 'inherit' })
 const step = (name, ...rest) => run(process.execPath, '--no-warnings', join(here, name), ...rest);
 if (run('npm', 'run', 'build', '--prefix', join(here, '..', '..'))) process.exit(1);
 // A picture that fails does not stop the others: the PDF says what is missing.
-const failed = [step('shoot.mjs', folder), step('pages.mjs', folder), step('scenes.mjs', scenes), step('pdf.mjs', folder, scenes, ...flags)];
+const failed = [step('shoot.mjs', folder), step('pages.mjs', folder), step('scenes.mjs', scenes), step('effects.mjs', scenes), step('pdf.mjs', folder, scenes, ...flags)];
 process.exit(failed.some(Boolean) ? 1 : 0);

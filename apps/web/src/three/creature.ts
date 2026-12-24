@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { graphicsAssets } from './graphics';
+import { ownShadow } from './shadowInk';
 import { townLight } from './townLight';
 import { BONES, type Anatomy, type BoneName, type Build, type PetFrame } from './petRig';
 
@@ -21,14 +22,24 @@ const FILES: Record<string, string> = {
   'yokai:nurikabe': 'yokai-nurikabe', 'yokai:jorogumo': 'yokai-jorogumo', 'yokai:umibozu': 'yokai-umibozu', 'isle:ghost': 'ghost',
   'foe:lantern': 'pit-lantern', 'foe:umbrella': 'pit-umbrella', 'foe:wisp': 'pit-wisp', 'foe:armour': 'pit-armour', 'foe:crow': 'pit-crow',
   'foe:spider': 'pit-spider', 'foe:oni_red': 'pit-oni-red', 'foe:oni_blue': 'pit-oni-blue',
+  // For dungeons still to come: no floor of today's pagoda calls them.
+  'foe:jelly': 'deep-jelly', 'foe:drowned': 'deep-drowned', 'foe:shark': 'deep-shark', 'foe:shell': 'deep-shell', 'foe:heike': 'deep-heike',
+  'foe:bones': 'bone-bones', 'foe:weasel': 'bone-weasel', 'foe:cloth': 'bone-cloth', 'foe:tree': 'bone-tree', 'foe:gasha': 'bone-gasha',
+  'foe:wheel': 'peak-wheel', 'foe:statue': 'peak-statue', 'foe:thunder': 'peak-thunder', 'foe:rat': 'peak-rat', 'foe:orochi': 'peak-orochi',
+  'foe:fugu': 'deep-fugu', 'foe:octopus': 'deep-octopus', 'foe:well': 'bone-well', 'foe:rider': 'bone-rider', 'foe:drum': 'peak-drum', 'foe:fujin': 'peak-fujin',
+  'host:suzu': 'host-suzu', 'host:ren': 'host-ren', 'host:nami': 'host-nami', 'host:kumo': 'host-kumo', 'host:traveler': 'traveler',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };
 for (const fish of ['medaka', 'carp', 'namazu', 'yamame', 'koi', 'dragon_koi', 'wakasagi', 'ayu', 'kajika', 'iwana', 'amago', 'sakura_masu', 'sawagani', 'kame', 'ebi', 'hotaru_ika',
   'awa', 'kirisame', 'takeuo', 'chochin', 'raigyo', 'hanabira', 'tsukiei', 'yukidama', 'kumojira', 'ryugu']) FILES[`fish:${fish}`] = `fish-${fish}`;
 const VERSION: Record<string, number> = Object.fromEntries([
-  'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-umbrella', 'pit-lantern', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
-  'baby_dragon', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
+  'pit-oni-blue', 'pit-oni-red', 'pit-armour', 'pit-crow', 'pit-wisp', 'pit-spider', 'yokai-jorogumo', 'yokai-tengu', 'crane', 'crane-legend', 'crow', 'crow-legend',
+  'neko', 'kitsune', 'shiba', 'tanuki', 'red_panda', 'moon_rabbit', 'ltd_snow_fox', 'ltd_silver_tanuki', 'ltd_sakura_rabbit', 'fox', 'fox-legend', 'cat', 'cat-legend', 'deer', 'deer-legend', 'tanuki-ai', 'tanuki-legend', 'rabbit', 'rabbit-legend',
+  'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'yokai-nurikabe', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
 ].map((file) => [file, 2]));
+for (const fish of ['carp', 'koi', 'medaka', 'dragon_koi', 'raigyo', 'kirisame', 'yamame', 'amago', 'iwana', 'sakura_masu', 'wakasagi', 'ayu']) VERSION[`fish-${fish}`] = (VERSION[`fish-${fish}`] ?? 1) + 1;
+for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue', 'pit-umbrella', 'pit-lantern', 'pit-wisp']) VERSION[file] = 3;
+VERSION['pit-crow'] = 4;
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';
@@ -83,8 +94,37 @@ vec3 creatureEye(vec2 q, vec3 iris, vec3 lid, float thin, float shut) {
 }
 `;
 
+/** Seconds of the fires: set by who draws them. */
+const fireClock = { value: 0 };
+/**
+ * Tongues of living fire (`fire()` in scripts/creatures/beast.py): plain parts with roughness 1 that keep in the place of the metal how far
+ * they are from the root. White at the heart, darker where they turn away from the eye, frayed and always moving at the tip.
+ */
+const FIRE = /* glsl */ `
+varying vec3 vPlace; uniform float uFireTime;
+float fireChance(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float fireNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 o = vec2(0., 1.);
+  return mix(mix(mix(fireChance(i), fireChance(i + o.yxx), f.x), mix(fireChance(i + o.xyx), fireChance(i + o.yyx), f.x), f.y),
+    mix(mix(fireChance(i + o.xxy), fireChance(i + o.yxy), f.x), mix(fireChance(i + o.xyy), fireChance(i + o.yyy), f.x), f.y), f.z);
+}
+`;
+const BURN = /* glsl */ `
+        float burns = step(.25, vFx.x) * step(vFx.x, .75) * step(.985, vFx.y) * step(.7, vFx.z) * step(.01, vFx.w), heat = 0.;
+        if (burns > .5) {
+          float way = clamp((vFx.w / .55 - .06) / .94, 0., 1.);
+          vec3 q = vPlace * 13. + vec3(way * 1.5, -uFireTime * 4.2, uFireTime * .7);
+          float lick = fireNoise(q) * .62 + fireNoise(q * 2.3 + 7.) * .38;
+          if (lick < way * way * 1.02 - .08) discard;
+          float face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          heat = clamp(face * (1.02 - way * .95) + (lick - .5) * 1.25, 0., 1.);
+          vec3 full = vOwn.rgb * mix(vec3(1.), vOwn.rgb, .55), cool = full * vOwn.rgb * .62, hot = min(vOwn.rgb * 1.25 + .16, vec3(1.));
+          surface = mix(mix(cool, full, smoothstep(.05, .45, heat)), hot, smoothstep(.55, 1., heat));
+          roughOf = 1.; metalOf = 0.; shineOf = .74;
+        }`;
+
 /** The paint of the sculpted animals. `tint`: colour of the owner's AI; `silk`: the shine of a pet its human loves (1 or 2). */
-function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string | null, silk: number, finish?: Finish) {
+function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string | null, silk: number, finish?: Finish, burning = false) {
   const material = new THREE.MeshStandardMaterial({ map, normalMap: bump, roughness: 1, metalness: 0 });
   const own = new THREE.Color(tint ?? '#ffffff');
   const thread = new THREE.Color(silk === 2 ? '#ffbc52' : '#7ee9ef');
@@ -93,7 +133,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
   const uFinish = { value: finish === 'stone' ? 1 : finish === 'ghost' ? 2 : 0 };
   material.transparent = finish === 'ghost';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTint, uSilk, uFinish });
+    Object.assign(shader.uniforms, { uTint, uSilk, uFinish, uFireTime: fireClock });
     shader.vertexShader = VERTEX + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vOwn = color; vFx = _fx; vShut = 0.;
       #ifdef USE_SKINNING
@@ -126,7 +166,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
           surface = creatureEye(vFx.yz * 2. - 1., vOwn.rgb, coat, vFx.w, vShut);
           roughOf = mix(.14, .85, vShut);
         }
-        surface = mix(surface, uSilk.rgb, uSilk.w * fuzzOf);
+        surface = mix(surface, uSilk.rgb, uSilk.w * fuzzOf);${burning ? BURN : ''}
         if (uFinish > .5) {
           float grey = dot(surface, vec3(.3, .55, .15));
           metalOf = 0.; roughOf = .95; fuzzOf = 0.;
@@ -152,9 +192,13 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
           diffuseColor.a = .66 + .30 * veil;
         }
         #include <opaque_fragment>`);
+    if (burning) {
+      shader.vertexShader = 'varying vec3 vPlace;\n' + shader.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvPlace = transformed;');
+      shader.fragmentShader = FIRE + shader.fragmentShader;
+    }
     townLight(shader);
   };
-  material.customProgramCacheKey = () => 'creature';
+  material.customProgramCacheKey = () => (burning ? 'creature-fire' : 'creature');
   return material;
 }
 
@@ -169,7 +213,7 @@ function coatFor(authored: THREE.MeshStandardMaterial, tint: string | null, silk
   }
   const key = `${tint}|${silk}|${finish ?? ''}`;
   let material = kinds.get(key);
-  if (!material) kinds.set(key, material = makeCoat(map, authored.normalMap, tint, silk, finish));
+  if (!material) kinds.set(key, material = makeCoat(map, authored.normalMap, tint, silk, finish, !!authored.userData.fire));
   return material;
 }
 
@@ -217,6 +261,11 @@ export function foldWings({ bones, more, shape }: Pick<PetFrame, 'bones' | 'more
       arm.rotation.set(0, side * shut * 0.42, side * (beat * 0.62 + open * 0.1 - shut * 1.36), 'ZYX');
       arm.scale.setScalar(lerp(0.66, 1, open));
       hand.rotation.set(0, side * shut * 1.12, side * late * 0.5, 'ZYX');
+    } else if (more.has('frontLb')) {
+      // Who stands like a man (the tengu) wears them on the back: feathers down, the elbow up.
+      arm.rotation.set(-1.32 + open * 0.3, side * shut * 0.14, side * (shut * 0.55 + open * 0.34 + beat * 0.55), 'ZYX');
+      arm.scale.setScalar(lerp(0.9, 1.1, open));
+      hand.rotation.set(0, side * (shut * 1.25 - open * 0.08), side * late * 0.45, 'ZYX');
     } else {
       arm.rotation.set(0, side * shut * 0.75, side * (open * 0.12 + beat * 0.62 - shut * 0.25));
       arm.scale.setScalar(lerp(0.86, 1.12, open));
@@ -268,6 +317,7 @@ export class CreatureBody implements PetFrame {
       mesh.boundingSphere = ball;
       mesh.computeBoundingSphere = () => {};
       mesh.castShadow = castShadow;
+      ownShadow(mesh);
       mesh.receiveShadow = receiveShadow;
       // Bending thousands of points under every finger is slow, and a box is easier to touch.
       mesh.raycast = (caster, hits) => {
@@ -278,6 +328,7 @@ export class CreatureBody implements PetFrame {
         hit.applyMatrix4(mesh.matrixWorld);
         hits.push({ distance: caster.ray.origin.distanceTo(hit), point: hit.clone(), object: mesh });
       };
+      if ((source.material as THREE.Material).userData.fire) mesh.onBeforeRender = () => { fireClock.value = (performance.now() / 1000) % 900; };
       this.root.add(mesh);
       return mesh;
     };

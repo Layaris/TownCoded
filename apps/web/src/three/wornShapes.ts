@@ -29,16 +29,35 @@ const BANDS: Readonly<Record<string, readonly [number, number, number]>> = {
   hachimaki: [2.045, 0.13, 0.085], kitsune_mask: [2.06, 0.18, 0.022], festival_mask: [2.06, 0.18, 0.022], path_matsuri_mask: [2.06, 0.18, 0.022], oni_horns: [2.10, 0.17, 0.045], path_sakura_hat: [2.10, 0.13, 0.05],
 };
 
-/** The bare head: how far from its middle at an angle (0 ahead) and height. */
-const headAt = (a: number, y: number) => {
-  const k = clamp((y - 1.77) / 0.51, -1, 1), c = Math.cos(a), s = Math.sin(a);
-  return 0.553 * Math.sqrt(1 - k * k * 0.98) * (1 - 0.05 * Math.max(0, c) - 0.085 * Math.max(0, -c) - 0.065 * s * s);
+/**
+ * Hats were drawn around a rounder head: FIT brings them to the oval one of `scripts/spirits/head.py`, about the height where they sit.
+ * `fit` goes from the drawing to the head, `loose` back.
+ */
+const FIT = [0.83, 0.92, 0.88] as const, MID = 2.0;
+const fit = ([x, y, z]: V3): V3 => [x * FIT[0], MID + (y - MID) * FIT[1], Z + (z - Z) * FIT[2]];
+const loose = ([x, y, z]: V3): V3 => [x / FIT[0], MID + (y - MID) / FIT[1], Z + (z - Z) / FIT[2]];
+/** The same as a matrix. */
+export const toHead = new THREE.Matrix4().makeTranslation(0, MID, Z).multiply(new THREE.Matrix4().makeScale(...FIT)).multiply(new THREE.Matrix4().makeTranslation(0, -MID, -Z));
+const fitted = (parts: Worn[]) => {
+  for (const g of new Set(parts.filter((p) => !p.bone || p.bone === 'head').map((p) => p.geometry))) g.applyMatrix4(toHead);
+  return parts;
 };
+/** The bare head, from the forehead up: height, half width, front, back (the lines of `head.py`). */
+const SKULL = [[1.86, 0.402, 0.377, 0.480], [1.97, 0.393, 0.360, 0.484], [2.08, 0.352, 0.318, 0.450], [2.17, 0.284, 0.251, 0.386], [2.235, 0.206, 0.170, 0.296], [2.285, 0.02, 0.02, 0.02]] as const;
+/** How far from its middle at an angle (0 ahead) and height. */
+const headAt = (a: number, y: number) => {
+  const i = Math.max(0, Math.min(SKULL.length - 2, SKULL.findIndex((r) => r[0] > y) - 1)), [y0, ...from] = SKULL[i]!, [y1, ...to] = SKULL[i + 1]!, k = clamp((y - y0) / (y1 - y0), 0, 1);
+  const [w, front, back] = from.map((v, n) => v + (to[n]! - v) * k) as [number, number, number];
+  const c = Math.cos(a), n = c > 0 ? 2.3 : 2.1, d = c > 0 ? front - Z : back + Z;
+  return (Math.abs(Math.sin(a) / w) ** n + Math.abs(c / d) ** n) ** (-1 / n);
+};
+/** Room for the hair under a band. */
+const HAIR = 0.074;
 const bandY = (a: number, [y, drop]: readonly [number, number, number]) => y - drop * (0.5 - 0.5 * Math.cos(a));
 /** On the hair held by a band: `up` from its middle, `out` from the hair. */
 const onBand = (id: string, a: number, bald: boolean, up = 0, out = 0): V3 => {
-  const y = bandY(a, BANDS[id]!), r = headAt(a, y) + (bald ? 0.006 : 0.082) + out;
-  return [Math.sin(a) * r, y + up, Z + Math.cos(a) * r];
+  const y = bandY(a, BANDS[id]!), r = headAt(a, y) + (bald ? 0.006 : HAIR) + out;
+  return loose([Math.sin(a) * r, y + up, Z + Math.cos(a) * r]);
 };
 
 const v = new THREE.Vector3(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
@@ -51,7 +70,8 @@ export function pressed(agent: AgentView): ((p: V3) => V3) | null {
     back.makeRotationX(lean);
     const to = turn.clone(), from = back.clone();
     return (p) => {
-      v.set(p[0], p[1] - y, p[2] - Z).applyMatrix4(to);
+      const q = loose(p);
+      v.set(q[0], q[1] - y, q[2] - Z).applyMatrix4(to);
       const r = Math.hypot(v.x, v.z);
       if (v.y >= 0) {
         const e = Math.hypot(r / wide, v.y / tall);
@@ -64,12 +84,12 @@ export function pressed(agent: AgentView): ((p: V3) => V3) | null {
         v.z *= most / r;
       }
       v.applyMatrix4(from);
-      return [v.x, v.y + y, v.z + Z];
+      return fit([v.x, v.y + y, v.z + Z]);
     };
   }
   if (band) return (p) => {
     const z = p[2] - Z, a = Math.atan2(p[0], z), y = bandY(a, band), d = Math.max(0, Math.abs(p[1] - y) - band[2]), r = Math.hypot(p[0], z);
-    const most = headAt(a, y) + 0.074 + d * (p[1] > y ? 0.9 : 1.1);
+    const most = headAt(a, y) + HAIR - 0.008 + d * (p[1] > y ? 0.9 : 1.1);
     return d > 0.3 || r <= most || p[1] < 1.4 ? p : [(p[0] * most) / r, p[1], Z + (z * most) / r];
   };
   return null;
@@ -546,6 +566,10 @@ function snowRabbit(): Part[] {
 
 /** Everything drawn in code for the head. `null`: not a hat of this file. */
 export function hatParts(id: string | null | undefined, bald = false): Worn[] | null {
+  const parts = drawnParts(id, bald);
+  return parts && fitted(parts);
+}
+function drawnParts(id: string | null | undefined, bald: boolean): Worn[] | null {
   const won = PIT_MASKS[id ?? ''];
   if (won) return [...worn(won.make(), bald, won.side), ...tie('kitsune_mask', bald, won.cord)];
   switch (id) {
@@ -569,5 +593,52 @@ export function hatParts(id: string | null | undefined, bald = false): Worn[] | 
   }
 }
 
+/** Brush strokes of the paper charm, from thick to thin: x across (-1..1), y down (0..1), half width. */
+const STROKES: readonly (readonly [number, number, number])[][] = [
+  [[0.02, 0.25, 0.05], [-0.34, 0.33, 0.075], [-0.62, 0.36, 0.02]], [[0.02, 0.25, 0.05], [0.36, 0.325, 0.075], [0.64, 0.355, 0.03]],
+  [[-0.32, 0.385, 0.05], [0.34, 0.375, 0.075]], [[0.02, 0.40, 0.07], [0.0, 0.50, 0.085], [-0.04, 0.57, 0.02]], [[-0.46, 0.455, 0.045], [0.44, 0.440, 0.08], [0.36, 0.505, 0.035]],
+  // One long flourish, as who writes charms closes them.
+  [[-0.40, 0.61, 0.05], [0.42, 0.60, 0.07], [-0.34, 0.675, 0.06], [0.38, 0.69, 0.065], [-0.24, 0.755, 0.055], [0.30, 0.775, 0.05], [0.02, 0.90, 0.012]],
+];
+/** Half the width and the height of the charm. */
+const SLIP = [0.058, 0.30] as const;
+/** How much ink there is in a point of the paper. */
+function inked(x: number, y: number) {
+  let ink = 0;
+  for (const line of STROKES) for (let i = 1; i < line.length; i++) {
+    const [ax, ay, aw] = line[i - 1]!, [bx, by, bw] = line[i]!, k = SLIP[1] / SLIP[0], dx = bx - ax, dy = (by - ay) * k;
+    const t = clamp(((x - ax) * dx + (y - ay) * k * dy) / (dx * dx + dy * dy), 0, 1);
+    ink = Math.max(ink, 1 - smoothstep(Math.hypot(x - ax - dx * t, (y - ay) * k - dy * t), lerp(aw, bw, t) * 1.1, lerp(aw, bw, t) * 1.1 + 0.11));
+  }
+  return ink;
+}
+/** The paper charm of who has just arrived: a slip of rice paper with a word in ink and a red seal, tied in the hair with a red cord. */
+function newcomer(bald: boolean, hat: boolean): Worn[] {
+  const [half, tall] = SLIP, a = -0.92, top = hat ? 1.965 : 2.035;
+  const r = headAt(a, top) + (bald ? 0.012 : HAIR + 0.026), at: V3 = [Math.sin(a) * r, top, Z + Math.cos(a) * r];
+  /** The head under it gets wider before it gets narrower: the paper lies on it, then falls straight. */
+  const wider = Array.from({ length: 73 }, (_, i) => headAt(a, top - (i / 72) * tall) - headAt(a, top)).map((_, i, all) => Math.max(...all.slice(0, i + 1)));
+  // It hangs straight, bends a little to follow the cheek and curls out at the end.
+  const paper = (side: number) => sheet(side > 0 ? 72 : 24, side > 0 ? 24 : 2, (u, v, row) => {
+    const x = (v - 0.5) * 2, bow = wider[side > 0 ? row : row * 3]! - 0.010 * x * x + 0.040 * u * u * u + 0.004 * Math.sin(u * 7 + x) + 0.003;
+    return [x * half * (1 - 0.02 * Math.sin(u * 9)), -u * tall, bow + side * 0.0016];
+  }, (u, v) => {
+    const x = (v - 0.5) * 2, seal = Math.hypot(x, (u - 0.135) * tall / half), fibre = 0.05 * Math.sin(x * 23 + u * 61) * Math.sin(u * 37 - x * 9);
+    const c = mix('#efe0ba', '#fffaf0', 0.55 + fibre * 2 - 0.35 * bump(1 - Math.abs(x), 0.10) - 0.3 * bump(u - 1, 0.05));
+    if (side < 0) return c.clone();
+    const ring = 1 - smoothstep(Math.abs(seal - 0.52), 0.07, 0.15), dot = 1 - smoothstep(Math.min(seal, Math.abs(seal - 0.2) + 0.1), 0.16, 0.26);
+    return c.clone().lerp(new THREE.Color('#c62a22'), Math.max(ring, dot) * 0.95).lerp(new THREE.Color('#1c1822'), inked(x, u) * 0.94);
+  }, side < 0);
+  const tied = [cord([[-0.020, 0.012, -0.012], [0, 0.002, 0.012], [0.020, 0.012, -0.012]], 0.0085, 10, 8), ball([0, 0.004, 0.014], 0.0135, [1, 0.9, 0.8], 12),
+    ...[-1, 1].map((s) => cord([[0, 0.004, 0.012], [s * 0.034, 0.030, 0.020], [s * 0.056, 0.010, 0.016], [s * 0.030, -0.008, 0.018], [0, 0.002, 0.014]], 0.0062, 18, 7)),
+    ...[-1, 1].map((s) => cord([[0, 0.002, 0.016], [s * 0.018, -0.030, 0.024], [s * 0.026, -0.074, 0.018]], (t) => 0.0062 + 0.004 * bump(t - 1, 0.12), 12, 7))];
+  const parts = [paint(paper(1), '#ffffff', 0.86, '#fff2d0', 0.07), paint(paper(-1), '#ffffff', 0.9), ...tied.map((g) => paint(place(g, [0, 0.016, 0]), '#d3242c', 0.5))];
+  return moved(parts, at, [-0.05, a, 0.05]);
+}
+
 /** What a spirit wears on the head or holds, drawn in code in the space of its body. */
-export const wornParts = (agent: AgentView): Worn[] => [...(hatParts(agent.head, agent.look.hair === 'bald') ?? []), ...(heldParts(agent.accessory) ?? [])];
+export const wornParts = (agent: AgentView): Worn[] => [
+  ...(agent.level === 0 ? newcomer(agent.look.hair === 'bald', (agent.head ?? '') in SEATS) : []),
+  ...(hatParts(agent.head, agent.look.hair === 'bald') ?? []),
+  ...(heldParts(agent.accessory) ?? []),
+];

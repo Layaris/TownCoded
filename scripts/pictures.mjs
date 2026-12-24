@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openBrowser, openThumbs, repo } from './catalogue/game.mjs';
 
-const VERSION = { 'isola-paesaggio': 3 }, shelf = join(repo, 'apps/web/public/assets/towncoded-3d-v1');
+const VERSION = { 'isola-paesaggio': 4, 'oggi-sakura': 3, 'oggi-matsuri': 3, 'oggi-momiji': 3, 'oggi-yuki': 3 }, shelf = join(repo, 'apps/web/public/assets/towncoded-3d-v1');
 const PICTURES = { 'riva-giorno': [1600, 740], 'riva-notte': [1600, 740], 'orto-1': [1400, 495], 'orto-2': [1400, 495], 'orto-3': [1400, 495], 'isola-paesaggio': [1300, 988],
   'oggi-sakura': [480, 700], 'oggi-matsuri': [480, 700], 'oggi-momiji': [480, 700], 'oggi-yuki': [480, 700] };
 const [first, ...rest] = process.argv.slice(2), into = first && !(first in PICTURES) ? first : null, wanted = into ? rest : process.argv.slice(2);
@@ -30,9 +30,10 @@ for (const [name, [width, height]] of Object.entries(PICTURES)) {
   else await page.goto(island ? `${process.env.GAME}/?hour=11&season=sakura&weather=clear` : `${url}thumbs.html?item=picture:${name}`, { waitUntil: 'load' });
   if (island) await page.addStyleTag({ content: '.landing-window, .landing-window * { border-radius: 0 !important }' });
   if (today) await page.addStyleTag({ content: '*:not(html):not(body):not(#root):not(canvas):not(:has(canvas)){visibility:hidden!important}canvas{visibility:visible!important}' });
-  await page.waitForTimeout(island || today ? 25000 : 9000);
+  // The homes come last: until then their blocky draft stands there.
+  await page.waitForTimeout(today ? 110000 : island ? 45000 : 9000);
   // The picture of the page itself, whatever the canvas keeps of its last frame.
-  const shot = (await (island ? page.locator('.landing-window').screenshot() : page.screenshot(today ? { clip: { x: 20, y: 90, width, height } } : {}))).toString('base64');
+  const shot = (await (island ? page.screenshot({ clip: await page.locator('.landing-window').boundingBox(), timeout: 120000 }) : page.screenshot(today ? { clip: { x: 20, y: 90, width, height }, timeout: 120000 } : {}))).toString('base64');
   const data = await page.evaluate(async (png) => {
     const image = Object.assign(new Image(), { src: `data:image/png;base64,${png}` });
     await image.decode();

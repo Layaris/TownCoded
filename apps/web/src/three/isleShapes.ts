@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { seeded, type Shape } from '@towncoded/shared';
 import { pathDecor, pathHats } from './pathShapes';
 import { sculpted } from './sculpted';
+import { handGrain } from './handGrain';
 import { townLight } from './townLight';
 import { shoreDecor } from './shoreShapes';
 
@@ -462,14 +463,18 @@ export const trophyModel = (key: string) => {
   return bits ? keep(id, bits) : null;
 };
 
-let paint: THREE.MeshStandardMaterial | undefined;
-/** One material for all of them: painted vertices, some of which shine. */
-export function isleMaterial(): THREE.MeshStandardMaterial {
-  if (paint) return paint;
-  paint = shine(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
+const paints: Partial<Record<'one' | 'many' | 'tinted', THREE.MeshStandardMaterial>> = {};
+/**
+ * One material for all of them: painted vertices, some of which shine. `many`: for an InstancedMesh, `tinted` when its copies have a
+ * colour each (see `thinMaterial`).
+ */
+export function isleMaterial(kind: 'one' | 'many' | 'tinted' = 'one'): THREE.MeshStandardMaterial {
+  const known = paints[kind];
+  if (known) return known;
+  const paint = (paints[kind] = shine(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })));
   // The lamps around reach these things too.
   const glowing = paint.onBeforeCompile;
-  paint.onBeforeCompile = (shader, renderer) => { glowing.call(paint!, shader, renderer); townLight(shader); };
+  paint.onBeforeCompile = (shader, renderer) => { glowing.call(paint, shader, renderer); handGrain(shader); townLight(shader); };
   paint.customProgramCacheKey = () => 'isle-lit';
   return paint;
 }

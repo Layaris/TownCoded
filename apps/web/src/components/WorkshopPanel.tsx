@@ -1,9 +1,11 @@
+import { townNow } from '../townClock';
 import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { MATERIALS, RULES, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
-import { ApiError, type WorkshopState } from '../api';
+import { type WorkshopState } from '../api';
 import { askConfirm } from './ConfirmHost';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 
 /**
  * The workshop that produces: the human picks it, it makes its material while the AI works, and the
@@ -20,12 +22,12 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
       const r = ((await act(body)) ?? {}) as Record<string, unknown>;
       if (ok) setMsg(typeof ok === 'function' ? ok(r) : ok);
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const mat = (trade: string) => `${MATERIALS[trade]?.icon ?? '📦'} ${MATERIALS[trade]?.[lang] ?? trade}`;
   const when = (at: number) => new Date(at).toLocaleString(lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-  const helpOpen = w.order != null && Date.now() >= w.order.helpFrom;
+  const helpOpen = w.order != null && townNow() >= w.order.helpFrom;
   const owned = Object.entries(w.materials).filter(([, n]) => n > 0);
   const choose = async (trade: string) => {
     if (w.switchKi > 0 && !(await askConfirm(b.confirmSwitch(WORKSHOP_NAMES[trade]?.[lang] ?? trade, w.switchKi)))) return;

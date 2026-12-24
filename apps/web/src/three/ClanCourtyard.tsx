@@ -9,7 +9,11 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { CourtyardLighting } from './CourtyardLighting';
 import { ClanCourtyardModel, PondSchool, BathSteam } from './ClanCourtyardModel';
+import { cliffs, type Edge } from './cliffs';
+import { handGrain } from './handGrain';
+import { townLight } from './townLight';
 import { mistTexture } from './voxel';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 type Focus = 'bell' | 'court' | 'hall' | ClanBuilding | 'trophy';
@@ -50,6 +54,7 @@ function ViewCamera({ focus }: { focus: Focus }) {
       // The roof occupies a small part of the plan; fit the elevated roof and tree separately from the low paving.
       const boxes = [
         [0, -0.15, 0, 10.62, 0.33, 6.63],
+        [0, -1.1, 0, 5, 1.6, 3],
         [-1.18, 1.5, -1.49, 3.97, 3.06, 2.55],
         [3.1, 1.04, -1.42, 3.06, 2.22, 2.25],
         [-3.88, 1.11, -1.48, 2.59, 2.54, 2.34],
@@ -107,7 +112,7 @@ function ViewCamera({ focus }: { focus: Focus }) {
 /** The courtyard of a clan floats like every island: clouds pass under it and lick its stones. */
 const CLOUDS = Array.from({ length: 26 }, (_, i) => {
   const a = i * 2.399963, r = .62 + .42 * ((i * 7) % 26) / 26;
-  return { x: Math.cos(a) * 6.6 * r, z: Math.sin(a) * 4.6 * r, y: -1.15 - ((i * 5) % 7) * .1, size: 3.1 + ((i * 11) % 9) * .28, turn: i * 1.3 };
+  return { x: Math.cos(a) * 6.6 * r, z: Math.sin(a) * 4.6 * r, y: -1.75 - ((i * 5) % 7) * .16, size: 3.1 + ((i * 11) % 9) * .28, turn: i * 1.3 };
 });
 function SeaOfClouds({ night, still }: { night: boolean; still: boolean }) {
   const group = useRef<THREE.Group>(null);
@@ -128,6 +133,25 @@ function SeaOfClouds({ night, still }: { night: boolean; still: boolean }) {
       ))}
     </group>
   );
+}
+/** The rim of the paving, a little inside its stones: the rock starts right under them. */
+const RIM: Edge[] = [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sz], corner) => {
+  const W = 5.18, D = 3.17, r = .72, long = corner % 2 ? 9 : 15;
+  const arc = Array.from({ length: 5 }, (_, i) => { const a = (corner + i / 4) * Math.PI / 2; return { x: sx! * (W - r) + Math.cos(a) * r, z: sz! * (D - r) + Math.sin(a) * r }; });
+  const next = [[-1, 1], [-1, -1], [1, -1], [1, 1]][corner]!, a = (corner + 1) * Math.PI / 2, end = arc[4]!;
+  const to = { x: next[0]! * (W - r) + Math.cos(a) * r, z: next[1]! * (D - r) + Math.sin(a) * r };
+  return [...arc, ...Array.from({ length: long }, (_, i) => ({ x: end.x + (to.x - end.x) * (i + 1) / (long + 1), z: end.z + (to.z - end.z) * (i + 1) / (long + 1) }))];
+});
+let bedrock: { geometry: THREE.BufferGeometry; material: THREE.Material } | null = null;
+/** What the courtyard stands on: a floating rock like that of every island. */
+function Bedrock() {
+  const { geometry, material } = (bedrock ??= (() => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+    m.onBeforeCompile = (shader) => { handGrain(shader); townLight(shader); };
+    m.customProgramCacheKey = () => 'courtyard-rock';
+    return { geometry: cliffs(RIM, 3.1, 'courtyard:cliffs', .95), material: m };
+  })());
+  return <mesh geometry={geometry} material={material} position={[0, -.2, 0]} receiveShadow raycast={() => {}} dispose={null} />;
 }
 type HallData = Pick<ClanDetail, 'tag' | 'color' | 'emblem' | 'buildings' | 'ribbons' | 'print'>;
 
@@ -190,9 +214,11 @@ export function ClanCourtyard({ clan, visible }: { clan: HallData; visible: bool
           camera={{ near: 0.1, far: 80, position: [8, 10, 18] }}
         >
           <Release />
+          <DeepPicture />
           <CourtyardLighting night={night} />
           {night && <pointLight position={[-1.8, 1.28, -0.1]} color="#ffb66a" intensity={5.5} distance={4.5} />}
           <SeaOfClouds night={night} still={reduced} />
+          <Bedrock />
           <Suspense fallback={null}>
             <ClanCourtyardModel piece="court" night={night} />
           </Suspense>

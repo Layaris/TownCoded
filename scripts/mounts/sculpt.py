@@ -16,7 +16,7 @@ from scipy import sparse
 from PIL import Image
 import fast_simplification, xatlas
 
-CONE, BALL = 0, 1
+CONE, BALL, GON = 0, 1, 2
 JOIN, CUT = 0, 1
 W = 32  # numbers per shape
 
@@ -51,6 +51,18 @@ def _one(q, x, y, z):
     v = (q[18] * x + q[19] * y + q[20] * z)
     w = (q[21] * x + q[22] * y + q[23] * z)
     a, b, c = q[4], q[5], q[6]
+    if q[0] == GON:
+        # A block with flat sides, straight or narrower above: cut stone, roofs, pedestals.
+        n, r = q[8], q[7]
+        t = min(1.0, max(0.0, (v + b) / (2 * b)))
+        turn_ = 2 * np.pi / n
+        ang = np.arctan2(u, w)
+        ang = ang - turn_ * np.floor(ang / turn_ + .5)
+        side = np.sqrt(u * u + w * w) * np.cos(ang)
+        lean = (a - c) / (2 * b)
+        d1 = (side - (a + (c - a) * (v + b) / (2 * b))) / np.sqrt(1 + lean * lean) + r
+        d2 = abs(v) - b + r
+        return min(max(d1, d2), 0.0) + np.sqrt(max(d1, 0.0) ** 2 + max(d2, 0.0) ** 2) - r, t
     k0 = np.sqrt((u / a) ** 2 + (v / b) ** 2 + (w / c) ** 2)
     k1 = np.sqrt((u / (a * a)) ** 2 + (v / (b * b)) ** 2 + (w / (c * c)) ** 2)
     if k1 < 1e-9:
@@ -248,6 +260,14 @@ class Creature:
             m = np.array([-1, 1, 1])
             self.ball(c * m, r, _twin(bones), k, tag, op, (turn[0], -turn[1], -turn[2]), np.asarray(flow) * m, hair)
 
+    def gon(self, c, low, half, high, sides, bones, k=.02, tag='', op=JOIN, turn=(0, 0, 0), round=.02, hair=1.0, mirror=False):
+        """A block with `sides` flat sides: as wide as `low` at its foot and `high` on top (from the middle to the middle of a side), `half` its height. Its corners are `round`."""
+        self.ball(c, (low, half, high), bones, k, tag, op, turn, (0, -1, 0), hair)
+        self.rows[-1][0], self.rows[-1][7], self.rows[-1][8] = GON, round, sides
+        if mirror:
+            m = np.array([-1, 1, 1])
+            self.gon(np.asarray(c, float) * m, low, half, high, sides, _twin(bones), k, tag, op, (turn[0], -turn[1], -turn[2]), round, hair)
+
     def chain(self, points, radii, bones, k=.08, tag='', squash=None, flow=None, hair=1.0, mirror=False):
         """A bent limb: one cone between each pair of points; bones[i] sits at points[i]."""
         for i in range(len(points) - 1):
@@ -298,7 +318,7 @@ class Creature:
         for q in Q:
             if q[10] != JOIN:
                 continue
-            pts = [(q[1:4], q[7]), (q[4:7], q[8])] if q[0] == CONE else [(q[1:4], max(q[4:7]))]
+            pts = [(q[1:4], q[7]), (q[4:7], q[8])] if q[0] == CONE else [(q[1:4], max(q[4:7]) * (1.45 if q[0] == GON else 1))]
             for c, r in pts:
                 lo, hi = np.minimum(lo, c - r), np.maximum(hi, c + r)
         lo, hi = lo - pad, hi + pad

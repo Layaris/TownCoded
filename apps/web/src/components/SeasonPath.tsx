@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ITEM_BY_ID, PATH_DAYS, RULES, isWearSlot, type PathPrize, type PathView, type SeasonTheme } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { shopThumbPath } from '../shopThumbs';
 import { GameIcon, type GameIconName } from './GameIcon';
@@ -71,7 +72,7 @@ export function SeasonPath({ handle, view: fresh, onChange }: { handle: string; 
       play(item ? 'levelup' : capsule ? 'rare' : 'mission');
       onChange?.();
     } catch (e) {
-      setError(e instanceof ApiError ? w.errors[e.code] ?? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setError(whyNot(e, t, w.errors));
     } finally {
       setBusy(null);
     }

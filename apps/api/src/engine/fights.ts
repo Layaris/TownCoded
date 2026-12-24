@@ -292,19 +292,27 @@ export abstract class EngineFights extends EngineStroll {
 
   fightBoard(agent: AgentRow): Omit<FightBoard, 'here'> {
     const now = this.now();
-    const rows = this.all<{ id: number; handle: string; name: string; wins: number; losses: number }>(
-      `SELECT a.id, a.handle, a.name, SUM(f.winner = a.id) AS wins, SUM(f.loser = a.id) AS losses
-         FROM fights f JOIN agents a ON a.id IN (f.winner, f.loser)
-        WHERE f.week = ? AND a.revoked = 0 AND a.merged_into IS NULL
-        GROUP BY a.id ORDER BY wins DESC, losses, MAX(f.at) LIMIT 200`,
-      weekNumber(now, this.tz),
-    );
+    const week = weekNumber(now, this.tz);
+    const { all, top } = this.kept(`fights:${week}`, ['fights', 'agents'], () => {
+      const sums = new Map<number, { agent_id: number; wins: number; losses: number; at: number }>();
+      const add = (agent_id: number, wins: number, losses: number, at: number) => {
+        const s = sums.get(agent_id) ?? { agent_id, wins: 0, losses: 0, at: 0 };
+        sums.set(agent_id, { agent_id, wins: s.wins + wins, losses: s.losses + losses, at: Math.max(s.at, at) });
+      };
+      for (const f of this.all<{ winner: number; loser: number; at: number }>(`SELECT winner, loser, at FROM fights WHERE week = ?`, week)) {
+        add(f.winner, 1, 0, f.at);
+        add(f.loser, 0, 1, f.at);
+      }
+      const all = [...sums.values()].sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.at - b.at || a.agent_id - b.agent_id);
+      return { all, top: this.standing(all, RULES.fight.board) };
+    });
     const row = ({ handle, name, wins, losses }: FightRow): FightRow => ({ handle, name, wins, losses });
-    const mine = rows.find((r) => r.id === agent.id);
-    return { board: rows.slice(0, RULES.fight.board).map(row), me: mine ? row(mine) : null, mine: this.growthOf(agent.owner_id!), practice: this.practiceView(agent.owner_id!), purse: this.purse(this.mainSpirit(agent.owner_id!) ?? agent), endsAt: weekStartAfter(now, 1, this.tz) };
+    const mine = all.find((r) => r.agent_id === agent.id);
+    return { board: top.map(row), me: mine ? row({ ...mine, handle: agent.handle, name: agent.name }) : null, mine: this.growthOf(agent.owner_id!), practice: this.practiceView(agent.owner_id!), purse: this.purse(this.mainSpirit(agent.owner_id!) ?? agent), endsAt: weekStartAfter(now, 1, this.tz) };
   }
 
   protected everFought(agentId: number): boolean {
-    return !!this.get(`SELECT 1 FROM fights WHERE winner = ? OR loser = ? LIMIT 1`, agentId, agentId);
+    // No index by fighter: whoever never fought would read every duel at each look at the tips.
+    return this.kept('fought', ['fights'], () => new Set(this.all<{ id: number }>(`SELECT winner AS id FROM fights UNION SELECT loser FROM fights`).map((r) => Number(r.id)))).has(agentId);
   }
 }

@@ -8,6 +8,7 @@ import { MOUNT_KINDS, TACK, saddlePaints, type MountLook, type MountStage } from
 import { enableMeshopt } from './gltf';
 import { graphicsAssets } from './graphics';
 import { MountRig, type Ride } from './mountMotion';
+import { ownShadow } from './shadowInk';
 
 const KINDS = new Set<string>(MOUNT_KINDS);
 export interface MountWear {
@@ -115,6 +116,7 @@ export function Mount({ kind, stage = 'adult', wear, castShadow = true, handle }
       // The skin moves away from the shape it was sculpted in: one generous ball for all.
       m.boundingSphere = sphere;
       m.computeBoundingSphere = () => {};
+      ownShadow(m);
     });
     const rig = new MountRig(model, (asset.extras as { seat: [number, number, number] }).seat);
     const { head, paw } = STAGES[stage];

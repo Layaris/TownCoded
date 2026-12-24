@@ -16,16 +16,6 @@ export abstract class EngineShore extends EngineMounts {
   protected abstract findRoll(a: AgentRow, kind: 'work' | 'fish' | 'garden' | 'live', islandId: number, lucky: boolean): void;
 
   // -------------------------------------------------------------------------
-  // Tokens, inside the cap of the day
-
-  protected tokenGive(ownerId: number, n: number): number {
-    const t = this.tokensOf(ownerId);
-    const got = Math.max(0, Math.min(n, t.cap - t.today));
-    if (got) this.run(`UPDATE owners SET tokens = tokens + ?, tokens_day = ?, tokens_today = ? WHERE id = ?`, got, dayKey(this.now(), this.tz), t.today + got, ownerId);
-    return got;
-  }
-
-  // -------------------------------------------------------------------------
   // Baits and the live fish
 
   baitsOf(ownerId: number): BaitBox {
@@ -81,7 +71,7 @@ export abstract class EngineShore extends EngineMounts {
          ON CONFLICT (owner_id, species) DO UPDATE SET n = n + 1, at = CASE WHEN excluded.best > best THEN excluded.at ELSE at END, best = MAX(best, excluded.best)`,
         ownerId, species, size, this.now(),
       );
-      const tokens = this.tokenGive(ownerId, RULES.angling.tokens[fish.tier]! + (old ? 0 : RULES.angling.fresh));
+      const tokens = this.giveTokens(ownerId, RULES.angling.tokens[fish.tier]! + (old ? 0 : RULES.angling.fresh));
       if (fish.tier === 3) this.event(island, 'live_catch', a.id, { fish: species, size });
       const kinds = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM live_catches WHERE owner_id = ?`, ownerId)!.n);
       const trophy = !old && kinds === SKY_FISH.length && !this.get(`SELECT 1 FROM inventory WHERE owner_id = ? AND item = ?`, ownerId, TROPHY);
@@ -96,12 +86,21 @@ export abstract class EngineShore extends EngineMounts {
     });
   }
 
+  /** The biggest of every kind on an island: asked for all of them together, since the whole table is on the screen. */
   private topCatch(island: number, species: string) {
-    return this.get<{ handle: string; name: string; size: number }>(
-      `SELECT a.handle, a.name, c.best AS size FROM live_catches c JOIN plots p ON p.owner_id = c.owner_id JOIN agents a ON a.owner_id = c.owner_id
-        WHERE p.island_id = ? AND c.species = ? AND a.merged_into IS NULL AND a.revoked = 0 ORDER BY c.best DESC, c.at LIMIT 1`,
-      island, species,
-    ) ?? null;
+    const best = this.kept(`catches:${island}`, ['live_catches', 'plots', 'agents'], () => {
+      const top = new Map<string, { handle: string; name: string; size: number; at: number }>();
+      for (const { species: kind, ...r } of this.all<{ species: string; handle: string; name: string; size: number; at: number }>(
+        `SELECT c.species, a.handle, a.name, c.best AS size, c.at FROM plots p JOIN agents a ON a.owner_id = p.owner_id JOIN live_catches c ON c.owner_id = p.owner_id
+          WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
+        island,
+      )) {
+        const t = top.get(kind);
+        if (!t || r.size > t.size || (r.size === t.size && r.at < t.at)) top.set(kind, r);
+      }
+      return top;
+    }).get(species);
+    return best ? { handle: best.handle, name: best.name, size: best.size } : null;
   }
   anglingView(agent: AgentRow): AnglingView {
     const island = this.islandOfAgent(agent);
@@ -162,7 +161,7 @@ export abstract class EngineShore extends EngineMounts {
         this.event(island, 'treasure', a.id, {});
       }
       this.baitAdd(ownerId, bait, 1);
-      const tokens = this.tokenGive(ownerId, first ? r.first : r.tokens);
+      const tokens = this.giveTokens(ownerId, first ? r.first : r.tokens);
       return { news: { type: 'dug' as const, how: 'found' as const, clue: spot.clue, tokens, bait, first }, at: [spot.x, spot.z] as [number, number] };
     });
   }

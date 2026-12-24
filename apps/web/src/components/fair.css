@@ -81,8 +81,8 @@
 }
 .fair-host .host-seal {
   flex: none;
-  width: 20%;
-  max-width: 86px;
+  width: 26%;
+  max-width: 118px;
   height: auto;
 }
 .fair-nav,
@@ -119,12 +119,12 @@
   border: 1px dashed var(--line);
   border-radius: 12px;
 }
-.fair-book svg {
+.fair-book .host-seal {
   width: 100%;
   max-width: 65px;
   height: auto;
 }
-.fair-book [data-stamp='false'] svg {
+.fair-book [data-stamp='false'] .host-seal {
   filter: grayscale(0.95);
   opacity: 0.63;
 }

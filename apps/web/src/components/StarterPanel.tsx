@@ -3,8 +3,9 @@ import { GameIcon } from './GameIcon';
 import { play } from '../sfx';
 import { useEffect, useState } from 'react';
 import { RANKS, RULES } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 
 interface StarterView {
   open: boolean;
@@ -47,7 +48,7 @@ export function StarterPanel({ handle, onChange, go, onReady, refresh }: {
       await load();
       onChange();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   return (

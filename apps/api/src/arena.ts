@@ -1,5 +1,6 @@
 import { ARENA_PLACE, ROOM_LETTERS, Fight, RULES, readGuest, readMove, readPick, readStep, roomOf, type ArenaAsk, type ArenaBody, type ArenaNo, type ArenaPlayer, type FightClassNews, type Side } from '@towncoded/shared';
 import { GameError } from './engine/types.js';
+import { odd } from './odd.js';
 
 /** Who holds a line of the arena. Kept in the attachment of the socket, so it survives the sleep of the world, and nowhere else. */
 export interface Fencer {
@@ -253,7 +254,7 @@ export class Arena {
     } catch {
       return;
     }
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object' || odd(m)) return;
     if (m.yes != null || m.no != null) return this.answer(me, Number(m.yes ?? m.no), m.yes != null);
     if (m.here) return this.tellHere(true);
     if (m.ask == null && m.isle == null) return;

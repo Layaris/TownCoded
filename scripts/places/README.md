@@ -20,7 +20,11 @@ A whole ring is poured into a few meshes with one material (`ringClay()`), so th
 
 - the alpha of the colours is the glow: up to 1 it is lit at night, from 1 to 2 it always burns (`put(..., { glow })`, a number or a function of the place);
 - the name of the material is what the wind does: `still`, or `sway-N` with N thousandths of a tile;
-- every piece is made twice, near and `m.afar` (`twice` in `models.mjs`): in the second the tools of `rings.mjs` turn with fewer sides and leaves are few and large.
+- every piece is made twice, near and `m.afar` (`twice` in `models.mjs`): in the second the tools of `rings.mjs` turn with fewer sides and leaves are few and large;
+- leaves are squares cut out of `leafAtlas.ts` (material `fronds`, `cloud()` and `canopy()` in `rings.mjs`): `cutOut()` of `ringLand.ts` gives them their gaps.
+  At most 14,000 triangles near and 2,000 far for each piece (`places.test.ts`);
+- the fire of a brazier is not in its file: the page draws it (`FLAME` in `RingThemes.tsx`, `ringDrift()`);
+- a file made again takes a new number in `models.mjs` and in `AGAIN` of `ringModels.ts` (`ringFile()`).
 
 ## The courses
 
@@ -35,5 +39,6 @@ thing to hide as and a false one are the same model: never tell them apart by dr
 ## The square
 
 `square.mjs` (files in `piazza/`) is read by `three/poured.ts`: every piece placed in the square ends in one of three meshes. The name of a material is the
-dye it takes (`dye-a`, `dye-b`, `dye-c`: the lights voted for the fair; `accent`: the colour of the island; `spark`: the same, paler), so what is dyed is
-painted white here. Spirits sit at 0.484 on the bench (`places.ts`): keep it.
+dye it takes (`dye-a`, `dye-b`, `dye-c`: the lights voted for the fair; `accent`: the colour of the island; `spark`: the same, paler, and it shines as cut glass), so what is dyed is
+painted white here. Who sells there is an animal (`scripts/creatures/hosts.py`), not a piece
+of this file. Spirits sit at 0.484 on the bench (`places.ts`): keep it.

@@ -89,20 +89,21 @@ const LONG = 1.62;
 const girth = (t: number) => 0.088 * Math.pow(1 - t, 0.62) * (0.82 + 0.34 * Math.sin(Math.PI * Math.min(1, t * 1.7 + 0.12))) + 0.006;
 
 /** Built straight along -z: the shader bends the whole figure. Scales in rows, belly plates, a mane of flames down the back. */
-function dragonBody() {
+function dragonBody(long = LONG) {
+  const more = long / LONG;
   const parts: Part[] = [];
   const at: number[] = [], paint: number[] = [], index: number[] = [];
-  const rows = 84, cols = 18;
+  const rows = Math.round(84 * more), cols = 18;
   const back = new THREE.Color('#1c6fc4'), side = new THREE.Color('#35b6e6'), belly = new THREE.Color('#fff3cf'), c = new THREE.Color();
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
     const t = i / rows, a = (j / cols) * TAU, r = girth(t);
     const up = Math.cos(a), out = Math.sin(a);
     // Scales: small bumps laid like tiles; below, wide plates.
     const under = smoothstep(-up, 0.25, 0.6);
-    const tile = Math.abs(Math.sin(t * 118 + (j % 2 ? Math.PI / 2 : 0)));
-    const plate = Math.abs(Math.sin(t * 62));
+    const tile = Math.abs(Math.sin(t * 118 * more + (j % 2 ? Math.PI / 2 : 0)));
+    const plate = Math.abs(Math.sin(t * 62 * more));
     const k = 1 + (1 - under) * 0.085 * tile + under * 0.06 * plate;
-    at.push(out * r * k * 0.94, up * r * k, -0.10 - LONG * t);
+    at.push(out * r * k * 0.94, up * r * k, -0.10 - long * t);
     c.copy(side).lerp(back, smoothstep(up, 0.0, 0.8)).lerp(belly, under);
     c.multiplyScalar(0.76 + 0.30 * (under > 0.5 ? plate : tile));
     paint.push(...c.toArray());
@@ -118,13 +119,14 @@ function dragonBody() {
   g.computeVertexNormals();
   parts.push({ geometry: g, color: '#ffffff' });
   // The mane: locks of white flame that lean back.
-  for (let i = 0; i < 26; i++) {
-    const t = 0.01 + i / 27, r = girth(t), h = 0.135 * Math.pow(1 - t, 0.5) * (i % 2 ? 0.8 : 1) + 0.012;
-    parts.push({ geometry: flame(h, h * 0.19, 1.15).translate(0, r * 0.82, -0.10 - LONG * t), color: i % 2 ? '#e9fbff' : '#a9ecff' });
+  const locks = Math.round(26 * more);
+  for (let i = 0; i < locks; i++) {
+    const t = 0.01 + i / (locks + 1), r = girth(t), h = 0.135 * Math.pow(1 - t, 0.5) * (i % 2 ? 0.8 : 1) + 0.012;
+    parts.push({ geometry: flame(h, h * 0.19, 1.15).translate(0, r * 0.82, -0.10 - long * t), color: i % 2 ? '#e9fbff' : '#a9ecff' });
   }
   // Four legs with claws, tucked under while it flies, and a flame at each elbow.
   for (const [t, s] of [[0.16, 1], [0.18, -1], [0.55, 1], [0.57, -1]] as const) {
-    const r = girth(t), z = -0.10 - LONG * t;
+    const r = girth(t), z = -0.10 - long * t;
     const joint = (p: V3[], w: number, w2: number) => tube(p, (k) => lerp(w, w2, k), 9, 7);
     parts.push({ geometry: joint([[s * r * 0.6, -r * 0.2, z], [s * (r + 0.055), -r * 0.7, z - 0.045], [s * (r + 0.060), -r - 0.045, z + 0.01], [s * (r + 0.055), -r - 0.060, z + 0.05]], 0.036, 0.017), color: '#2f9bd8' });
     for (let k = -1; k <= 1; k++) parts.push({ geometry: tube([[s * (r + 0.055), -r - 0.060, z + 0.045], [s * (r + 0.055) + k * 0.022, -r - 0.058, z + 0.075], [s * (r + 0.055) + k * 0.030, -r - 0.082, z + 0.094]], (q) => 0.0105 * (1 - q * 0.92), 6, 5), color: '#ffe9b0' });
@@ -132,7 +134,7 @@ function dragonBody() {
   }
   // The tail opens like a fire.
   for (const [turn, h] of [[0, 0.24], [0.5, 0.19], [-0.5, 0.19], [0.95, 0.13], [-0.95, 0.13]] as const)
-    parts.push({ geometry: flame(h, h * 0.22, 0.25).rotateX(-Math.PI / 2).rotateY(turn).translate(0, 0, -0.10 - LONG * 0.985), color: turn ? '#a9ecff' : '#f0fdff' });
+    parts.push({ geometry: flame(h, h * 0.22, 0.25).rotateX(-Math.PI / 2).rotateY(turn).translate(0, 0, -0.10 - long * 0.985), color: turn ? '#a9ecff' : '#f0fdff' });
   return merged(parts);
 }
 /** A tongue of fire standing on the origin, leaning towards -z. */
@@ -174,9 +176,13 @@ function dragonHead() {
     ball([s * 0.026, 0.050, 0.238], [0.017, 0.013, 0.015], '#7fdcfa');
     ball([s * 0.027, 0.049, 0.250], [0.007, 0.006, 0.006], '#0f3f78');
     // Eyes under a heavy brow of gold.
-    ball([s * 0.063, 0.074, 0.062], [0.026, 0.024, 0.024], '#fff6d6', { glow: '#ffdf80', shine: 0.4 });
-    ball([s * 0.071, 0.075, 0.080], [0.011, 0.016, 0.010], '#20163a');
-    ball([s * 0.071, 0.083, 0.088], [0.004, 0.004, 0.003], '#ffffff', { glow: '#ffffff', shine: 0.8 });
+    ball([s * 0.062, 0.072, 0.062], [0.029, 0.027, 0.030], '#0f4f8c');
+    ball([s * 0.068, 0.073, 0.068], [0.027, 0.023, 0.026], '#ffb52a', { glow: '#ffdf80', shine: 0.4 });
+    ball([s * 0.080, 0.073, 0.080], [0.017, 0.019, 0.017], '#ffe36b');
+    ball([s * 0.0905, 0.073, 0.089], [0.0065, 0.0165, 0.0085], '#20101c', {}, [0, s * 0.8, 0]);
+    ball([s * 0.093, 0.083, 0.092], [0.004, 0.004, 0.004], '#ffffff', { glow: '#ffffff', shine: 0.8 });
+    // Cheek and jaw: plates that end in points.
+    for (let i = 0; i < 3; i++) parts.push({ geometry: flame(0.10 - i * 0.018, 0.026 - i * 0.004, 0.35).rotateX(-1.35).rotateY(-s * 0.55).translate(s * (0.080 - i * 0.012), 0.012 - i * 0.030, 0.020 + i * 0.016), color: i % 2 ? '#5fd0f4' : '#1f7fce' });
     parts.push({ geometry: tube([[s * 0.026, 0.092, 0.108], [s * 0.066, 0.112, 0.070], [s * 0.104, 0.122, 0.006], [s * 0.128, 0.150, -0.050]], (t) => 0.018 * (1 - t * 0.85), 10, 7), color: '#ffd25e' });
     for (let i = 0; i < 4; i++) parts.push({ geometry: new THREE.ConeGeometry(0.007, i ? 0.024 : 0.040, 6).rotateX(Math.PI).translate(s * (0.034 + i * 0.006), -0.012 - (i ? 0 : 0.008), 0.215 - i * 0.032), color: '#ffffff' });
     // Antlers with two points.
@@ -214,4 +220,17 @@ function merged(parts: Part[]) {
   return g;
 }
 
-export const trailDragon = () => ({ head: once('dragon-head', dragonHead), body: once('dragon-body', dragonBody) });
+export const trailDragon = () => ({ head: once('dragon-head', dragonHead), body: once('dragon-body', () => dragonBody()) });
+/** The great one of the duels: same head, a body twice as long, and the skin of water that runs around it. How long it is, before it is made big. */
+export const GREAT = 3.3;
+export const greatDragon = () => ({
+  head: trailDragon().head, body: once('dragon-great', () => dragonBody(GREAT)),
+  water: once('dragon-water', () => {
+    const g = new THREE.CylinderGeometry(1, 1, 1, 20, 90, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2), at = g.attributes.position!;
+    for (let i = 0; i < at.count; i++) {
+      const t = -at.getZ(i), r = girth(t) * 1.55 + 0.012;
+      at.setXYZ(i, at.getX(i) * r, at.getY(i) * r, -0.10 - GREAT * t);
+    }
+    return g;
+  }),
+});

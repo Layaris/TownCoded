@@ -1,8 +1,10 @@
+import { townNow } from '../townClock';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { PRINTS, raidPhase, raidHelp, CLAN_BUILDING_ICON, CLAN_BUILDINGS, CLAN_COLORS, CLAN_EMBLEMS, EMBLEM_ICON, ITEM_BY_ID, MATERIALS, RULES, type ClanEmblem } from '@towncoded/shared';
-import { api, ApiError, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
+import { api, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { ClanCourtyardSlot } from '../three/ClanCourtyardSlot';
 
 /** A progress bar with its numbers. */
@@ -69,7 +71,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       await loadMine(me);
       onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setError(whyNot(e, t));
       void loadMine(me).catch(() => undefined);
       onChange();
     } finally {
@@ -84,7 +86,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       if (r.tag && r.tag !== clan.tag) location.href = `/clans/${r.tag}`;
       else onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
     }
   };
 
@@ -269,10 +271,10 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
             value={y.damage}
             goal={y.hp}
             done={y.defeated}
-            label={`👹 ${h.yokai(y.kind)}${y.defeated ? ` · ${h.yokaiBeaten}` : ` · ${duration(y.endsAt - Date.now(), lang)}`}`}
+            label={`👹 ${h.yokai(y.kind)}${y.defeated ? ` · ${h.yokaiBeaten}` : ` · ${duration(y.endsAt - townNow(), lang)}`}`}
           />
         ))}
-        {clan.yokai.filter(y => y.kind === 'raid' && !y.defeated && y.endsAt > Date.now()).map(y => {
+        {clan.yokai.filter(y => y.kind === 'raid' && !y.defeated && y.endsAt > townNow()).map(y => {
           const phase = raidPhase(y.damage,y.hp);
           const used = mine?.supplies?.includes(phase);
           const power = Math.min(raidHelp(phase), y.hp - y.damage - 1);
@@ -289,7 +291,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
             <span>
               <GameIcon name="market"/> {h.merchant(clan.merchant.price)}: <b>{ITEM_BY_ID.get(clan.merchant.item)?.name[lang] ?? clan.merchant.item}</b> ·{' '}
-              {duration(clan.merchant.until - Date.now(), lang)}
+              {duration(clan.merchant.until - townNow(), lang)}
             </span>
             {mine?.clan &&
               (mine.boughtMerchant ? (

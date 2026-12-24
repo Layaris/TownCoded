@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,6 +16,7 @@ import { enableMeshopt } from './gltf';
 import { GraphicAsset } from './GraphicAsset';
 import { graphicAsset } from './graphics';
 import { BACK, DOOR, FRONT, FURNITURE, HALL, SCALE, SLOPE, WALL, clearRooms, climbed, floorAt, hold, isOut, landing, roomAt, stepAt, type HomePlan, type PlanFloor, type PlanRoom, type Rect } from './homePlan';
+import { HomeGarden } from './HomeGarden';
 import { homeOf } from './indoors';
 import { KittenFx } from './KittenFx';
 import { heldPose, strike } from './together';
@@ -28,6 +30,7 @@ import { glowMaterial, type Part } from './voxel';
 import { RADIUS, advance, startSlide, turn, type Body, type Steering } from './walkGround';
 import { hearing, useWalkers, walkers } from './walkers';
 import { Washitsu } from './Washitsu';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 /** Around the middle of a piece, in tiles: what the spirit bumps into. Never more than what its place reserves. */
@@ -72,15 +75,17 @@ export function HomeWalk(props: HomeWalkProps) {
   return (
     <Canvas shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 2]} frameloop={props.paused ? 'never' : 'always'} camera={{ fov: 42, near: 0.2, far: 160, position: [plan.start.x, 6, plan.start.z + 9] }}>
       <Release />
+      <DeepPicture on={!lite} />
       <RoomSky night={night} />
-      <hemisphereLight args={night ? ['#c4d3f1', '#948b90', 1.14] : ['#fff2dc', '#b2b9b1', 1.5]} />
-      <Sun key={floor} f={f} color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'} intensity={night ? 0.86 : 1.7} />
-      <pointLight ref={glow} intensity={lamp === 'lantern' ? 16 : night ? 7 : 6} distance={12} color={lamp === 'moon' ? '#9abfff' : '#ffcf7a'} />
+      <hemisphereLight args={lamp === 'moon' ? ['#c4d3f1', '#948b90', 1.14] : night ? ['#c3c2d6', '#96806f', 0.92] : ['#fff2dc', '#b2b9b1', 1.5]} />
+      <Sun key={floor} f={f} color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'} intensity={lamp === 'moon' ? 0.86 : night ? 0.62 : 1.7} />
+      <pointLight ref={glow} intensity={lamp === 'lantern' ? 24 : lamp === 'moon' ? 7 : night ? 20 : 6} distance={lamp === 'moon' ? 12 : 15} color={lamp === 'moon' ? '#9abfff' : night ? '#ffbd76' : '#ffcf7a'} />
       <GraphicAsset key={floor} fallback={<Shell plan={plan} f={f} room={room} plain />}>
         <Shell plan={plan} f={f} room={room} />
         {f.rooms.map((r) => <Room key={r.id ?? 'main'} r={r} data={data} night={night} />)}
         <Ready onReady={props.onReady} />
       </GraphicAsset>
+      {f === plan.floors[0] && <Suspense fallback={null}><HomeGarden f={f} door={plan.door.x} season={world.season.theme} night={night} lite={lite} /></Suspense>}
       {/* Before the people: on a new floor the spirit has already been moved when they look at who is there. */}
       <HomeRig {...props} room={room} glow={glow} />
       <KittenFx me={handle} f={f} />
@@ -103,7 +108,7 @@ function Ready({ onReady }: { onReady: () => void }) {
 function Sun({ f, color, intensity }: { f: PlanFloor; color: string; intensity: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const [target] = useState(() => new THREE.Object3D());
-  const x = (f.x0 + f.x1) / 2, half = (f.x1 - f.x0) / 2 + 2;
+  const x = (f.x0 + f.x1) / 2, half = (f.x1 - f.x0) / 2 + 5;
   useEffect(() => {
     const cam = light.current!.shadow.camera;
     Object.assign(cam, { left: -half, right: half, top: 12, bottom: -10, near: 1, far: 60 });
@@ -228,7 +233,7 @@ function frame(f: PlanFloor): Part[] {
       else parts.push([s.x - half, -y - 0.09, z, half * 2, 0.09, deep + 0.04, PLANKS[i % 4]!], [s.x - half, -PIT, z, half * 2, Math.max(0, PIT - 0.1 - y), deep, '#4b2f22']);
     }
     if (!s.up) {
-      for (const side of [-1, 1]) parts.push([s.x + side * (half + 0.03) - 0.05, -PIT, f.z + BACK, 0.1, PIT, FRONT - BACK - 0.2, '#5b3a29']);
+      for (const side of [-1, 1]) parts.push([s.x + side * (half + 0.09) - 0.13, -PIT, f.z + BACK, 0.26, PIT - 0.02, FRONT - BACK - 0.1, '#5b3a29']); // as far as under the rooms: no day between them
       parts.push([s.x - half, -PIT, f.z + BACK - 0.1, half * 2, PIT, 0.13, '#3d271d']);
     }
     parts.push([s.x - half - 0.1, -0.12, s.foot - 0.02, half * 2 + 0.2, 0.12, f.z + FRONT + 0.02 - s.foot, RAIL]);
@@ -348,9 +353,9 @@ function People({ plan, floor, world, data, me }: { plan: HomePlan; floor: numbe
     const id = setInterval(look, 200);
     return () => clearInterval(id);
   }, [plan, floor, all]);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 5000);
+    const id = setInterval(() => setNow(townNow()), 5000);
     return () => clearInterval(id);
   }, []);
   const f = plan.floors[floor]!;

@@ -92,5 +92,8 @@ it('reads only four small whole numbers as a step', () => {
   expect(readStep('[120,-340,0,157]')).toEqual([120, -340, 0, 157]);
   expect(readStep('[120,-340,0,157,1]')).toEqual([120, -340, 0, 157, 1]);
   expect(readStep('[120,-340,0,157,2]')?.[4]).toBe(2);
+  // Round and round an opponent the turns add up: after ten of them every step was thrown away, and the spirit stood still for everybody.
+  expect(readStep('[120,-340,0,6440]')).toEqual([120, -340, 0, 157]);
+  expect(readStep('[120,-340,0,-62832,2]')).toEqual([120, -340, 0, 0, 2]);
   for (const bad of ['[1,2,3]', '[1,2,3,4,0]', '[1,2,3,4,10]', '[1,2,3,4,1,1]', '[1.5,2,3,4]', '[1,2,3,"x"]', '[99999,0,0,0]', '{"a":1}', 'nope', '[1,2,3,4]' + ' '.repeat(40)]) expect(readStep(bad)).toBeNull();
 });

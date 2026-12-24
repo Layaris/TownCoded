@@ -1,8 +1,10 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { Modal } from './Modal';
 import { usePlaying } from '../playing';
 import { sessionDaily } from '../signedIn';
@@ -124,7 +126,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       const r = await api.post<Record<string, unknown>>('/session/act', { handle: d.handle, action: 'duelAnswer', duel_id: d.id, accept, pick });
       setResult(accept ? `⚔️ ${x.duelResult(String(r.result), showMoves(d.game, String(r.shown)), Number(r.payout), d.from.name)}` : x.duelDeclined);
     } catch (e) {
-      setResult(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+      setResult(whyNot(e, t));
     } finally {
       setBusy(false);
       // Reloads this button and the games page if it is open (its list of challenges).
@@ -152,7 +154,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       setNudgeDone(x.lotteryNudgeDone(Number(r.tickets)));
       window.dispatchEvent(new Event('tc-games'));
     } catch (e) {
-      setNudgeDone(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+      setNudgeDone(whyNot(e, t));
     } finally {
       setBusy(false);
     }
@@ -215,7 +217,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
               <p style={{ margin: 0, fontSize: 17 }}>{nudgeDone}</p>
             ) : (
               <>
-                <p style={{ margin: 0, fontSize: 16 }}>{x.lotteryNudge(fmt(lottery.pot, lang), duration(lottery.at - Date.now(), lang), lottery.ticket)}</p>
+                <p style={{ margin: 0, fontSize: 16 }}>{x.lotteryNudge(fmt(lottery.pot, lang), duration(lottery.at - townNow(), lang), lottery.ticket)}</p>
                 <p className="faint" style={{ margin: 0 }}>{x.lotteryNudgeMine(lottery.tickets, lottery.max)}</p>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
                   <button className="btn primary" disabled={busy} onClick={() => void buyTicket()}>
@@ -270,7 +272,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
               {bjOpen.map((b) => (
                 <div key={`bjo${b.id}`} className="stack game-alert-card">
                   <span>
-                    {t.spend.bjOpenLine(b.from, b.stake, duration(b.expiresAt - Date.now(), lang))}{' '}
+                    {t.spend.bjOpenLine(b.from, b.stake, duration(b.expiresAt - townNow(), lang))}{' '}
                     <span className="faint">({x.alertFor(b.spirit)})</span>
                   </span>
                   <a className="btn small primary" href="/games#bj" onClick={() => setOpen(false)} style={{ alignSelf: 'flex-start' }}>
@@ -281,7 +283,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
               {incoming.map((d) => (
                 <div key={d.id} className="stack game-alert-card">
                   <span>
-                    {x.duelIncoming(d.from.name, x.duelGames[d.game] ?? d.game, d.stake, duration(d.expiresAt - Date.now(), lang))}{' '}
+                    {x.duelIncoming(d.from.name, x.duelGames[d.game] ?? d.game, d.stake, duration(d.expiresAt - townNow(), lang))}{' '}
                     <span className="faint">({x.alertFor(d.spirit)})</span>
                   </span>
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

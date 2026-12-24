@@ -140,11 +140,11 @@ export function QuarterGardens({
     <>
       <instancedMesh ref={flowers} args={[undefined, undefined, spots.length * BLOOMS]} {...idle}>
         <primitive object={flowerShape()} attach="geometry" />
-        <primitive object={thinMaterial()} attach="material" />
+        <primitive object={thinMaterial(true)} attach="material" />
       </instancedMesh>
       <instancedMesh ref={leaves} args={[undefined, undefined, spots.length * LEAVES]} {...idle}>
         <primitive object={tuftShape(9, 0.055)} attach="geometry" />
-        <primitive object={thinMaterial()} attach="material" />
+        <primitive object={thinMaterial(true)} attach="material" />
       </instancedMesh>
       <instancedMesh ref={shadows} args={[undefined, undefined, spots.length]} {...idle}>
         <planeGeometry />
@@ -153,7 +153,7 @@ export function QuarterGardens({
       {swarm > 0 && (
         <instancedMesh ref={wings} args={[undefined, undefined, swarm * 2]} {...idle}>
           <primitive object={wingShape()} attach="geometry" />
-          <primitive object={thinMaterial()} attach="material" />
+          <primitive object={thinMaterial(true)} attach="material" />
         </instancedMesh>
       )}
       {!lite && pots.length > 0 && (

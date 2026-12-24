@@ -6,7 +6,7 @@ import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, RingTheme, SeasonTheme, WeatherKind } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_LIGHTS, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, shoreline, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_LIGHTS, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, SHORE_ISLET, islandReach, onPath, plotPlacement, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { DuskWindows, LanternPool } from './MachiyaLight';
@@ -15,6 +15,7 @@ import { LAWN_SPAN, fieldPaint } from './FieldPaint';
 import { IslandFalls } from './IslandFalls';
 import { roofMaterials, windowOrder } from './RoofSnow';
 import { thinMaterial } from './thin';
+import { handGrain } from './handGrain';
 import { Heap, flowerShape, slabShape, stoneShape, tuftShape } from './gardenShapes';
 import { Grass } from './Grass';
 import { landMaterial } from './lawn';
@@ -140,7 +141,7 @@ export function DioramaModel({ name, size, position, ry = 0, accent, onClick, li
 /** The isles in the distance wear the same grass and rock. */
 const isleMaterial = [false, true].map((snowy) => landMaterial(null, snowy));
 const botanicalMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
-botanicalMaterial.onBeforeCompile = (shader) => townLight(shader, true);
+botanicalMaterial.onBeforeCompile = (shader) => { handGrain(shader); townLight(shader, true); };
 
 function fallsRadius(angle: number, coast: ReturnType<typeof shoreline>) {
   const bearing = (Math.PI * 2.5 - angle) % (Math.PI * 2);
@@ -313,7 +314,8 @@ export function DioramaLand({ works, site, themes, hour, weather, plots, paved, 
   const paint = useMemo(() => fieldPaint(seed, surface, plots, paved, lite), [seed, surface, plots, paved, lite]);
   useEffect(() => () => paint.dispose(), [paint]);
   const plain = rings > 0 && !themes?.[0] && surface !== 'yuki';
-  const ground = useMemo(() => landMaterial(paint, surface === 'yuki', plain ? { season: surface, from: ISLAND_R * .62, to: ISLAND_R * .86 } : undefined), [paint, surface, plain]);
+  const frays = rings > 0 && !!themes?.[0];
+  const ground = useMemo(() => landMaterial(paint, surface === 'yuki', plain ? { season: surface, from: ISLAND_R * .62, to: ISLAND_R * .86 } : undefined, surface, 1, frays), [paint, surface, plain, frays]);
   useEffect(() => () => ground.dispose(), [ground]);
   const paths = useMemo(() => makeDioramaPaths(plots, paved, seed, surface === 'yuki', lite),[seed,paved,plots,surface,lite]);
   useEffect(() => () => land.dispose(), [land]);
@@ -331,14 +333,14 @@ export function DioramaLand({ works, site, themes, hour, weather, plots, paved, 
       <IslandFalls angle={3.98} radius={outerRing ? outerRing.outer - .4 : fallsRadius(3.98, bank)}
         base={outerRing?.y ?? 0} light={light} seed={seed + '-seconda'} night={night} winter={surface === 'yuki'} small />
       <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={surface} />
-      <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={surface} small />
+      <SkyIslet seed={seed+'-b'} position={[SHORE_ISLET.x*out,SHORE_ISLET.y,SHORE_ISLET.z*out]} season={surface} small />
       <CloudBanks seed={seed} light={light} night={night} spread={out} lite={lite} still={still} />
     </group>
   );
 }
 
 function SkyIslet({ seed, position, season, small=false }:{seed:string;position:Triple;season:SeasonTheme;small?:boolean}) {
-  const rock = useMemo(()=>makeLand(seed,small?3.4:4.65,small?3.8:5,season),[seed,season,small]);
+  const rock = useMemo(()=>makeLand(seed,small?SHORE_ISLET.r:4.65,small?3.8:5,season),[seed,season,small]);
   useEffect(() => () => rock.dispose(), [rock]);
   return (
     <group position={position} name="Isolotto di sfondo">

@@ -51,6 +51,23 @@ const OPEN_SPIRITS = 200;
 const ENDED_HASH = 16;
 const ENDED_KEPT = 240;
 
+/** `top`: the strongest hitters, as pairs of spirit and damage. */
+type RaidRow = { id: number; yokai: string; hp: number; damage: number; starts_at: number; ends_at: number; defeated_at: number | null; top: string };
+/** A number of the book of a clan: how much, whether its goal was reached, how much each member gave. */
+interface ClanEntry {
+  v: number;
+  d?: number;
+  h?: Record<string, number>;
+}
+/** By period, then by what is counted. */
+type ClanBook = Record<string, Record<string, ClanEntry>>;
+/** Yokai and visits of the merchant whose helpers are remembered. */
+const CLAN_BOOK_KEPT = 4;
+/** What is left to do of a finished task once its pay is written (see `countTask`). */
+type Counting = () => { level: number; rank: string; today: { tasks: number } };
+/** Spirits kept on the row of the yokai: five are shown, some may be merged or gone by then. */
+const RAID_TOP = 10;
+
 /** The open sessions of a spirit, counted in one reading (`pulseOf`). */
 interface Pulse {
   /** Those that stopped long ago and must be closed. */
@@ -102,9 +119,11 @@ export class EngineGame extends EngineRings {
    * One small row per player, so it is read whole and sorted here.
    */
   gameBoard(viewer: AgentRow | null) {
-    const rows = this.all<{ agent_id: number; handle: string; name: string; bets: number; staked: number; won: number; wins: number; best: number; at: number }>(
-      `SELECT t.agent_id, a.handle, a.name, t.bets, t.staked, t.won, t.wins, t.best, t.at FROM game_totals t
-        JOIN agents a ON a.id = t.agent_id WHERE a.merged_into IS NULL AND a.revoked = 0 AND t.bets > 0`,
+    const rows = this.kept('gamblers', ['game_totals', 'agents'], () =>
+      this.all<{ agent_id: number; handle: string; name: string; bets: number; staked: number; won: number; wins: number; best: number; at: number }>(
+        `SELECT t.agent_id, a.handle, a.name, t.bets, t.staked, t.won, t.wins, t.best, t.at FROM game_totals t
+          JOIN agents a ON a.id = t.agent_id WHERE a.merged_into IS NULL AND a.revoked = 0 AND t.bets > 0`,
+      ),
     ).map((r) => ({
       handle: r.handle,
       name: r.name,
@@ -198,10 +217,6 @@ export class EngineGame extends EngineRings {
       this.setMeta('genesis_hash', genesis);
       // Secret salt: hashes of IPs and session labels cannot be reversed by brute force.
       this.setMeta('salt', hexBytes(randomBytes(32)));
-      this.setMeta('ledger_head', genesis);
-      this.setMeta('minted', 0);
-      this.setMeta('burned', 0);
-      this.setMeta('built', 0);
       this.setMeta('frozen', 0);
       this.setMeta('next_tax_at', nextWeekly(this.now(), RULES.taxWeekday, RULES.taxHour, this.tz));
       this.createIsland();
@@ -221,11 +236,11 @@ export class EngineGame extends EngineRings {
 
   protected islandCount(): number {
     // Islands are numbered one after the other and never taken away: the last number is how many they are, and it is one row to read.
-    return Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM islands`)!.n);
+    return this.still('islands', () => Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM islands`)!.n));
   }
 
   protected plotsTaken(islandId: number): number {
-    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM plots WHERE island_id = ?`, islandId)!.n);
+    return this.still(`plots:${islandId}`, () => Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM plots WHERE island_id = ?`, islandId)!.n));
   }
 
   /** Gives the owner a plot, founding a free island if needed. Returns null when the owner must wait. */
@@ -253,7 +268,7 @@ export class EngineGame extends EngineRings {
   }
 
   protected islandRings(islandId: number): number {
-    return Number(this.get<{ r: number }>(`SELECT rings AS r FROM islands WHERE id = ?`, islandId)?.r ?? 0);
+    return this.still(`rings:${islandId}`, () => Number(this.get<{ r: number }>(`SELECT rings AS r FROM islands WHERE id = ?`, islandId)?.r ?? 0));
   }
 
   /** Plots an island holds now (it grows with its rings of land). */
@@ -365,14 +380,16 @@ export class EngineGame extends EngineRings {
   }
 
   protected voteCounts(islandId: number): Record<string, number> {
-    const out: Record<string, number> = {};
-    for (const r of this.all<{ work_id: string; n: number }>(
-      `SELECT v.work_id, COUNT(*) AS n FROM votes v JOIN agents a ON a.id = v.agent_id
-       JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? GROUP BY v.work_id`,
-      islandId,
-    ))
-      out[r.work_id] = Number(r.n);
-    return out;
+    return this.still(`votes:${islandId}`, () => {
+      const out: Record<string, number> = {};
+      // From the homes of the island to their votes (never the votes of the whole town), and counted here: a GROUP BY reads each of them twice.
+      for (const { work_id } of this.all<{ work_id: string }>(
+        `SELECT v.work_id FROM plots p CROSS JOIN agents a ON a.owner_id = p.owner_id CROSS JOIN votes v ON v.agent_id = a.id WHERE p.island_id = ?`,
+        islandId,
+      ).sort((x, y) => (x.work_id < y.work_id ? -1 : 1)))
+        out[work_id] = (out[work_id] ?? 0) + 1;
+      return out;
+    });
   }
 
   /** Moves treasury Ki into the active work, completing works as they are paid. */
@@ -1035,12 +1052,13 @@ export class EngineGame extends EngineRings {
     // A Claude Code that sent work signals lately but never with the current hook still runs the old one.
     const since = this.now() - RULES.oldHookDays * 86_400_000;
     const oldHooks: { handle: string; label: string | null; model: string }[] = [];
-    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => {
+    // Spirits merged into another are not shown: whoever has some must not pay for looking at each of them.
+    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND merged_into IS NULL ORDER BY id`, ownerId).map((a) => {
       const keys = this.keysOf(a.id);
       const active = new Map(this.all<{ key_id: number; since: number }>(
         `SELECT key_id, MIN(started_at) AS since FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL GROUP BY key_id`, a.id,
       ).map(row => [row.key_id, row.since]));
-      if (!a.revoked && a.merged_into == null) {
+      if (!a.revoked) {
         for (const k of keys) {
           if (k.model === 'claude' && Number(k.hook) < CLAUDE_HOOK_REQUIRED && Number(k.signal_at ?? 0) >= since) oldHooks.push({ handle: a.handle, label: k.label, model: k.model });
         }
@@ -1049,12 +1067,12 @@ export class EngineGame extends EngineRings {
         ...this.agentView(a),
         tokenHint: a.token_hint,
         revoked: !!a.revoked,
-        merged: a.merged_into != null,
+        merged: false,
         minutes: a.minutes,
         // signalAt: when this key last reported, so a setup page can tell this very key works.
         keys: keys.map((k) => ({ id: k.id, activeSince: active.get(k.id) ?? null, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, signalAt: k.signal_at == null ? null : Number(k.signal_at) })),
       };
-    }).filter((a) => !a.merged);
+    });
     return {
       ownerTag: owner!.tag,
       oldHooks,
@@ -1204,6 +1222,7 @@ export class EngineGame extends EngineRings {
     return this.tx(() => {
       const now = this.now();
       this.waiting = null;
+      this.credits = null;
       this.day = null;
       this.inSignal = true;
       let answer: Record<string, unknown>;
@@ -1216,6 +1235,7 @@ export class EngineGame extends EngineRings {
         this.inSignal = false;
         // A signal that failed is undone: its columns must not end up in the next pay.
         this.waiting = null;
+        this.credits = null;
       }
       // The private connection monitor: open sessions tell the time of their AI by themselves (`keysOf`) and pays write it in passing.
       if (agent.key_id != null)
@@ -1257,21 +1277,33 @@ export class EngineGame extends EngineRings {
   }
   protected override beforeQuery(q: string): void {
     if (this.day && /\bdaily\b/.test(q)) this.writeDay();
+    if (this.books.size && /\bminutes_total\b/.test(q)) this.settle();
     if (this.open.size && !this.writingOpen && /\bwork_sessions\b/.test(q) && !/^\s*(\/\*.*?\*\/\s*)?SELECT\b/i.test(q)) this.forgetOpen();
   }
-  /** Tasks and minutes of today, with what still waits to be written. */
-  private dayCounts(id: number, day: string): { tasks: number; minutes: number; hours: number; short_task_ms: number } {
-    const d = this.day?.id === id && this.day.day === day ? this.day : null;
+  /** Reads `daily` without writing first what waits: who asks adds it (`dayRow`, `activeDays`, the kinds of work of the week). */
+  private besideDay<T>(read: () => T): T {
+    const waits = this.day;
     this.day = null;
-    const row = this.get<{ tasks: number; minutes: number; hours: number; short_task_ms: number }>(
-      `SELECT tasks, minutes, hours, short_task_ms FROM daily WHERE agent_id = ? AND day = ?`, id, day,
+    try {
+      return read();
+    } finally {
+      this.day = waits;
+    }
+  }
+  /** What waits for a day of a spirit, if any. */
+  private dayWaiting(id: number, days: string[]) {
+    return this.day?.id === id && days.includes(this.day.day) ? this.day : null;
+  }
+  /** Today's row of a spirit, with what still waits to be written. */
+  private dayRow(id: number, day: string): Record<Exclude<DayAdd, 'credits'> | DayPut, number> {
+    const row = this.besideDay(() =>
+      this.get<Record<string, number>>(`SELECT tasks, minutes, earned, credit_ki, hours, short_ms, short_task_ms FROM daily WHERE agent_id = ? AND day = ?`, id, day),
     );
-    this.day = d;
+    const d = this.dayWaiting(id, [day]);
+    const sum = (k: DayAdd) => Number(row?.[k] ?? 0) + (d?.add[k] ?? 0), last = (k: DayPut) => d?.put[k] ?? Number(row?.[k] ?? 0);
     return {
-      tasks: Number(row?.tasks ?? 0) + (d?.add.tasks ?? 0),
-      minutes: Number(row?.minutes ?? 0) + (d?.add.minutes ?? 0),
-      hours: d?.put.hours ?? Number(row?.hours ?? 0),
-      short_task_ms: d?.put.short_task_ms ?? Number(row?.short_task_ms ?? 0),
+      tasks: sum('tasks'), minutes: sum('minutes'), earned: sum('earned'), credit_ki: sum('credit_ki'),
+      hours: last('hours'), short_ms: last('short_ms'), short_task_ms: last('short_task_ms'),
     };
   }
 
@@ -1304,9 +1336,27 @@ export class EngineGame extends EngineRings {
     );
   }
   protected writeWaiting(): void {
+    this.pocketCredits();
     const w = this.waiting;
     this.waiting = null;
     if (w) this.run(`UPDATE agents SET ${w.set} WHERE id = ?`, ...w.values, w.id);
+  }
+  /** Credits that go on the row of the spirit with its next write, or straight into the pay when this signal pays. */
+  private credits: { id: number; n: number } | null = null;
+  private addCredits(id: number, n: number): void {
+    if (this.credits && this.credits.id !== id) this.writeWaiting();
+    this.credits = { id, n: (this.credits?.n ?? 0) + n };
+    if (!this.inSignal) this.writeWaiting();
+  }
+  private pocketCredits(): void {
+    const c = this.credits;
+    this.credits = null;
+    if (c) this.wait(c.id, `credit_pending = credit_pending + ?`, c.n);
+  }
+  /** Adds columns to those that wait. */
+  private wait(id: number, set: string, ...values: SqlValue[]): void {
+    if (this.waiting && this.waiting.id !== id) this.writeWaiting();
+    this.waiting = this.waiting ? { id, set: `${this.waiting.set}, ${set}`, values: [...this.waiting.values, ...values] } : { id, set, values };
   }
 
   private signalled(
@@ -1325,7 +1375,7 @@ export class EngineGame extends EngineRings {
     const islandId = this.islandOfAgent(a);
     if (status === 'ping') return this.ping(a, sessionHash, parentHash, islandId, now, credits);
     // Credits reported with a start or an end wait on the spirit until the next pay (only when there are some).
-    if (credits > 0) this.run(`UPDATE agents SET credit_pending = credit_pending + ? WHERE id = ?`, credits, a.id);
+    if (credits > 0) this.addCredits(a.id, credits);
     // The weight of the work done so far is added before the sessions change.
     let pulse = this.pulseOf(a.id, agent.key_id ?? null, now);
     const stale = pulse.stale > 0;
@@ -1333,7 +1383,7 @@ export class EngineGame extends EngineRings {
       this.dropStaleSessions(a.id, now, islandId);
       pulse = this.pulseOf(a.id, agent.key_id ?? null, now);
     }
-    if (credits > 0 || stale) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
+    if (stale) a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agent.id)!;
     this.wholeEffort(a, pulse);
     const extra = this.effortDue(a, now, pulse);
     if (status === 'start' && parentHash != null) return this.startSubagent(a, sessionHash, parentHash, category, now, pulse.subs, extra);
@@ -1431,13 +1481,14 @@ export class EngineGame extends EngineRings {
     const note = this.endedNote(a, over, now);
     // The weight kept on the rows that go away moves onto the spirit.
     const carried = this.keepCredits(a.id, which, ending);
+    const pinged = this.provenAlive(a);
     this.writeOpen(a.id, ending, `DELETE FROM work_sessions WHERE agent_id = ? AND ${which}`, a.id, ...ending);
     const remaining = pulse.mains - 1;
     // Another AI of the spirit keeps working, but this one stopped: the map must show it (its familiar goes home).
     if (remaining > 0 && this.pulseOf(a.id, agent.key_id ?? null, now).mine === 0) this.markDirty(islandId);
     const since = Number(a.working_since ?? session.started_at);
     // A stretch proven alive by hook pings is paid in full; without pings a task counts at most maxTaskMinutes.
-    const capMinutes = a.stretch_pinged ? Infinity : RULES.maxTaskMinutes;
+    const capMinutes = pinged ? Infinity : RULES.maxTaskMinutes;
     const cap = capMinutes * 60_000;
     if (remaining > 0) {
       // Another session is still open. Pay what has been worked so far right away (real time once,
@@ -1450,22 +1501,22 @@ export class EngineGame extends EngineRings {
       const bonus = claimed ? Math.floor(Math.max(0, Number(a.parallel_ms ?? 0)) / 60_000) : 0;
       this.waiting = {
         id: a.id,
-        set: `last_signal_at = ?, effort_at = ?, paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = parallel_ms + ?, ${note.set}`,
-        values: [now, extra == null ? a.effort_at : now, minutes * 60_000, bonus * 60_000, (extra ?? 0) + carried - bonus * 60_000, ...note.values],
+        set: `last_signal_at = ?, effort_at = ?, paid_ms = paid_ms + ?, bonus_paid_ms = bonus_paid_ms + ?, parallel_ms = parallel_ms + ?, stretch_pinged = ?, ${note.set}`,
+        values: [now, extra == null ? a.effort_at : now, minutes * 60_000, bonus * 60_000, (extra ?? 0) + carried - bonus * 60_000, pinged ? 1 : 0, ...note.values],
       };
-      const paid = minutes + bonus > 0 ? this.payMinutes(a, minutes, bonus, islandId) : { earned: 0, balance: a.balance };
-      this.writeWaiting();
-      const ownMinutes = Math.floor(own / 60_000);
-      this.taskDone(a, agent.key_id ?? null, own);
-      let task: ReturnType<EngineGame['countTask']> | null = null;
+      const ownMinutes = Math.floor(own / 60_000), day = dayKey(now, this.tz);
+      const pays = minutes + bonus > 0;
+      let count: Counting | null = null;
       if (claimed && ownMinutes >= RULES.minTaskMinutes) {
-        const day = dayKey(now, this.tz);
-        const daily = this.dayCounts(a.id, day);
-        if (this.taskBudgetLeft(a.id, day)) task = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, daily, true);
+        if (this.taskBudgetReason(a.id, day, pays ? minutes : 0) == null) count = this.countTask(a, ownMinutes, ownMinutes, category ?? session.category, islandId, this.dayRow(a.id, day), true);
       } else if (claimed) {
-        // A short parallel turn: its time is already paid above; it still adds up toward a task.
-        task = this.bankShortTask(a, own, category ?? session.category, islandId, dayKey(now, this.tz));
+        // A short parallel turn: its time is paid with the others; it still adds up toward a task.
+        count = this.bankShortTask(a, own, category ?? session.category, islandId, day, pays ? minutes : 0);
       }
+      const paid = pays ? this.payMinutes(a, minutes, bonus, islandId) : { earned: 0, balance: a.balance };
+      this.writeWaiting();
+      this.taskDone(a, agent.key_id ?? null, own);
+      const task = count?.() ?? null;
       return {
         ok: true,
         counted: task != null,
@@ -1504,7 +1555,7 @@ export class EngineGame extends EngineRings {
     const { c, e } = this.get<{ c: number; e: number }>(
       `SELECT COALESCE(SUM(credits), 0) AS c, COALESCE(SUM(effort_ms), 0) AS e FROM work_sessions WHERE agent_id = ? AND ${where}`, agentId, ...params,
     )!;
-    if (Number(c) > 0) this.run(`UPDATE agents SET credit_pending = credit_pending + ? WHERE id = ?`, Number(c), agentId);
+    if (Number(c) > 0) this.addCredits(agentId, Number(c));
     return Number(e);
   }
 
@@ -1516,11 +1567,12 @@ export class EngineGame extends EngineRings {
    */
   protected payCredits(agentId: number, minutes: number, earnedNow: number, creditKiToday: number, multiplier: number): { credits: number; ki: number; reset: boolean } {
     const c = RULES.credits;
-    const pending = Number(this.get<{ c: number }>(`SELECT credit_pending AS c FROM agents WHERE id = ?`, agentId)?.c ?? 0);
+    const pending = Number(this.get<{ c: number }>(`SELECT credit_pending AS c FROM agents WHERE id = ?`, agentId)?.c ?? 0) + (this.credits?.id === agentId ? this.credits.n : 0);
     const withCredits = [...this.openOf(agentId).values()].filter((o) => o.credits > 0);
     const open = withCredits.reduce((n, o) => n + o.credits, 0);
     const raw = pending + open;
     if (raw <= 0) return { credits: 0, ki: 0, reset: false };
+    if (this.credits?.id === agentId) this.credits = null;
     // At most a hundred values in one query.
     for (let i = 0; i < withCredits.length; i += 80) {
       const taken = withCredits.slice(i, i + 80).map((o) => o.session_hash);
@@ -1568,10 +1620,11 @@ export class EngineGame extends EngineRings {
   }
 
   /** Tells the human once, when a rank or a new home opens the islet (no write unless it just opened). */
-  protected isletNotice(agentId: number, islandId: number, levelBefore: number, homeBefore: number): void {
+  protected isletNotice(agentId: number, islandId: number, levelBefore: number, homeBefore: number, level: number = RULES.islet.minLevel): void {
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId);
-    if (!a || !this.isletOpen(a)) return;
     const isl = RULES.islet;
+    // `level`: the one reached now, when the row already has a finished task more that is told apart.
+    if (!a || level < isl.minLevel || !this.isletOpen(a)) return;
     if (levelBefore >= isl.minLevel && homeBefore >= isl.minHomeTier) return;
     this.event(islandId, 'islet', a.id, {});
     this.notify(a.owner_id, 'islet', { agent: a.handle, name: a.name });
@@ -1602,6 +1655,7 @@ export class EngineGame extends EngineRings {
   }
   protected override undone(): void {
     super.undone();
+    this.books.clear();
     this.forgetOpen();
   }
   private openOf(agentId: number): Map<string, OpenSession> {
@@ -1684,12 +1738,12 @@ export class EngineGame extends EngineRings {
   /** A sub-agent ends: its work was weighted while it ran; it is not a task of its own (no pay, no task count). */
   protected endSubagent(a: AgentRow, hash: string, session: { started_at: number } | undefined | null, now: number, extra: number | null): Record<string, unknown> {
     if (!session) return { ok: true, counted: false, subagent: true, reason: 'already_ended' };
-    const carried = this.keepCredits(a.id, `session_hash = ?`, [hash]), note = this.endedNote(a, [hash], now);
+    const carried = this.keepCredits(a.id, `session_hash = ?`, [hash]), note = this.endedNote(a, [hash], now), pinged = this.provenAlive(a);
     this.writeOpen(a.id, [hash], `DELETE FROM work_sessions WHERE agent_id = ? AND session_hash = ?`, a.id, hash);
     this.waiting = {
       id: a.id,
-      set: `effort_at = ?, parallel_ms = parallel_ms + ?, ${note.set}`,
-      values: [extra == null ? a.effort_at : now, (extra ?? 0) + carried, ...note.values],
+      set: `effort_at = ?, parallel_ms = parallel_ms + ?, stretch_pinged = ?, ${note.set}`,
+      values: [extra == null ? a.effort_at : now, (extra ?? 0) + carried, pinged ? 1 : 0, ...note.values],
     };
     return { ok: true, counted: false, subagent: true, minutes: Math.floor(Math.max(0, now - Number(session.started_at)) / 60_000) };
   }
@@ -1760,9 +1814,12 @@ export class EngineGame extends EngineRings {
         now - RULES.pingMinSeconds * 1000,
       );
     }
-    if (scripted) return { ok: true, ping: 'ok', scripted: true };
+    if (scripted) {
+      // Its row says no more that somebody was alive here: the one of the spirit does.
+      if (s.scripted !== 1 && s.ping_n > 0) this.run(`UPDATE agents SET stretch_pinged = 1 WHERE id = ? AND stretch_pinged = 0`, a.id);
+      return { ok: true, ping: 'ok', scripted: true };
+    }
     const ag = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!;
-    if (!ag.stretch_pinged) this.run(`UPDATE agents SET stretch_pinged = 1 WHERE id = ?`, a.id);
     // While the hook keeps pinging, the time is paid as it goes: a long task never waits for its end.
     if (ag.owner_id != null && ag.working_since != null) {
       const unpaid = now - Number(ag.working_since) - Number(ag.paid_ms);
@@ -1803,9 +1860,19 @@ export class EngineGame extends EngineRings {
     if (pulse.effort_at != null) a.effort_at = Math.max(Number(a.effort_at ?? 0), Number(pulse.effort_at));
     return a;
   }
-  /** Moves the weight kept on the sessions onto the spirit: before some of them are closed in a rare way. */
+  /**
+   * Whether a hook proved this stretch of work alive. The open sessions tell it (`ping_n`); the row of the spirit remembers it for those already
+   * closed, and is written only then: at the first ping of each stretch it was one row more.
+   */
+  private provenAlive(a: AgentRow): boolean {
+    return !!a.stretch_pinged || [...this.openOf(a.id).values()].some((o) => o.ping_n > 0 && o.scripted === 0);
+  }
+  /** Moves what is kept on the sessions (weight, proof of life) onto the spirit: before some of them are closed in a rare way. */
   protected gatherEffort(agentId: number): void {
-    const p = this.get<{ e: number; t: number | null }>(`SELECT COALESCE(SUM(effort_ms), 0) AS e, MAX(effort_at) AS t FROM work_sessions WHERE agent_id = ?`, agentId)!;
+    const p = this.get<{ e: number; t: number | null; alive: number | null }>(
+      `SELECT COALESCE(SUM(effort_ms), 0) AS e, MAX(effort_at) AS t, MAX(ping_n > 0 AND scripted = 0) AS alive FROM work_sessions WHERE agent_id = ?`, agentId,
+    )!;
+    if (p.alive) this.run(`UPDATE agents SET stretch_pinged = 1 WHERE id = ? AND stretch_pinged = 0`, agentId);
     if (p.t == null && Number(p.e) === 0) return;
     this.run(`UPDATE agents SET parallel_ms = parallel_ms + ?, effort_at = MAX(COALESCE(effort_at, 0), ?) WHERE id = ?`, p.e, p.t ?? 0, agentId);
     this.run(`UPDATE work_sessions SET effort_ms = 0, effort_at = NULL WHERE agent_id = ? AND (effort_ms <> 0 OR effort_at IS NOT NULL)`, agentId);
@@ -1946,15 +2013,8 @@ export class EngineGame extends EngineRings {
     const minutes = Math.floor(durationMs / 60_000);
     if (a.owner_id == null) return { counted: false, reason: 'not_claimed', minutes, earned: 0, balance: a.balance };
     const day = dayKey(this.now(), this.tz);
-    if (minutes < RULES.minTaskMinutes) {
-      this.writeWaiting();
-      return this.bankShort(a, durationMs - priorMs, islandId, day, category, durationMs);
-    }
-    const daily = this.get<{ earned: number; tasks: number; hours: number }>(`SELECT earned, tasks, hours FROM daily WHERE agent_id = ? AND day = ?`, a.id, day) ?? {
-      earned: 0,
-      tasks: 0,
-      hours: 0,
-    };
+    if (minutes < RULES.minTaskMinutes) return this.bankShort(a, durationMs - priorMs, islandId, day, category, durationMs);
+    const daily = this.dayRow(a.id, day);
     // The daily task cap limits counted tasks, never the pay: the time worked after it is still paid below.
 
     // Part of this task may already have been paid while other sessions ended (priorMs).
@@ -1962,13 +2022,15 @@ export class EngineGame extends EngineRings {
     const counted = Math.max(0, taskMinutes - Math.floor(priorMs / 60_000));
     // The weight of parallel work (sessions and sub-agents), added while it ran (accrueEffort).
     const bonus = Math.max(0, bonusMs / 60_000);
+    // Whether it is a task is asked before the pay, counting its minutes, so that both change the row of the spirit with one write.
+    const refused = this.taskBudgetReason(a.id, day, counted);
+    const count = refused ? null : this.countTask(a, taskMinutes, counted, category, islandId, daily);
     const { earned } = this.payMinutes(a, counted, bonus, islandId);
     const balance = Number(this.get<{ b: number }>(`SELECT balance AS b FROM agents WHERE id = ?`, a.id)!.b);
-    const refused = this.taskBudgetReason(a.id, day);
-    if (refused) {
+    if (!count) {
       return { counted: false, reason: refused, minutes: counted, parallelBonusMinutes: Math.floor(bonus), earned, balance, today: { earned: Number(daily.earned) + earned, tasks: Number(daily.tasks) } };
     }
-    const task = this.countTask(a, taskMinutes, counted, category, islandId, daily);
+    const task = count();
     const fish = this.workCatch(a, taskMinutes, islandId, day);
     return {
       ...(fish ? { fish } : {}),
@@ -1986,6 +2048,9 @@ export class EngineGame extends EngineRings {
    * Counts one finished task (ranks, trade, badges, missions, active days) without paying Ki:
    * the pay is by time and handled by payMinutes. Used for the last session that ends and for
    * every session that ends while others stay open, so N parallel sessions are N tasks.
+   *
+   * The columns of the spirit wait for the write of the pay (`wait`): who calls it pays (or writes what waits), then calls what it
+   * returns, which does all the rest.
    */
   protected countTask(
     a: AgentRow,
@@ -1995,10 +2060,10 @@ export class EngineGame extends EngineRings {
     islandId: number,
     daily: { tasks: number; hours: number },
     skipHistory = false,
-  ): { level: number; rank: string; today: { tasks: number } } {
+  ): Counting {
     const day = dayKey(this.now(), this.tz);
-    const fresh = this.get<Pick<AgentRow, 'tasks' | 'board_minutes' | 'categories' | 'hours' | 'recent' | 'suspicion'>>(
-      `SELECT tasks, board_minutes, categories, hours, recent, suspicion FROM agents WHERE id = ?`,
+    const fresh = this.get<Pick<AgentRow, 'tasks' | 'categories' | 'hours' | 'recent' | 'suspicion'>>(
+      `SELECT tasks, categories, hours, recent, suspicion FROM agents WHERE id = ?`,
       a.id,
     )!;
     const festival = festivalAt(this.now());
@@ -2010,7 +2075,6 @@ export class EngineGame extends EngineRings {
     const hour = zonedParts(this.now(), this.tz).hour;
     const catBit = 1 << Math.max(0, CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]));
     const hoursMask = (Number(daily.hours) | (1 << hour)) >>> 0;
-    this.dayWrite(a.id, day, { tasks: 1 }, { hours: hoursMask }, catBit);
     const hourHist = safeJson<number[]>(fresh.hours, []);
     while (hourHist.length < 24) hourHist.push(0);
     hourHist[hour] = (hourHist[hour] ?? 0) + 1;
@@ -2022,46 +2086,51 @@ export class EngineGame extends EngineRings {
     // Suspicion fades by one with every ordinary task, so only patterns that keep going add up to a flag
     // (it used to pile up forever, so a few odd tasks spread over weeks could flag someone).
     const suspicion = delta.d > 0 ? fresh.suspicion + delta.d : Math.max(0, fresh.suspicion - 1);
-    const levelBefore = rankFor(fresh.tasks, fresh.board_minutes).level;
-    this.run(
-      `UPDATE agents SET tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ? WHERE id = ?`,
+    this.wait(
+      a.id,
+      `tasks = tasks + 1, categories = ?, hours = ?, recent = ?, suspicion = ?`,
       JSON.stringify(cats),
       JSON.stringify(hourHist),
       JSON.stringify(recent),
       suspicion >= RULES.suspicionFlagAt ? 0 : suspicion,
-      a.id,
     );
-    if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId, delta.reason);
-    const total = fresh.tasks + 1;
-    const level = rankFor(total, fresh.board_minutes).level;
-    if (level > levelBefore) {
-      this.event(islandId, 'rank_up', a.id, { level });
-      this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
-      this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
-      this.mentorCheck(a.id, level, islandId);
-    }
-    this.mountTask(a.id, islandId);
-    // Only counted tasks contribute. Neither credit nor parallel pay multipliers add building progress.
-    const pieces = 1 + Math.min(RULES.constructionExtra, Math.floor(taskMinutes / RULES.constructionMinutes));
-    this.advanceBuild(a, islandId, pieces);
-    this.advancePartBuild(a, islandId, pieces);
-    // The trade workshop grows with every task the spirit does.
-    if (shopAfter && shopAfter.level > 0 && shopAfter.level > (shopBefore?.level ?? 0)) {
-      this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
-      this.notify(a.owner_id, 'workshop', { agent: a.handle, name: a.name, trade: shopAfter.trade, level: shopAfter.level });
-      if (shopAfter.level >= WORKSHOP_MAX) this.award(a.id, 'workshop_master', islandId);
-    }
-    if (total === 1) this.award(a.id, 'first_task', islandId);
-    if (total === 100) this.award(a.id, 'tasks_100', islandId);
-    if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
-    if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
-    if (hour < 4) this.award(a.id, 'night_owl', islandId);
-    if (festival) this.award(a.id, 'festival_spirit', islandId);
-    if (Number(daily.tasks) === 0) this.consistency(a, islandId);
-    const quests = this.activeQuests(a.id);
-    if (quests.includes('long_task') && questMinutes >= 45) this.questBump(a.id, 'long_task', 1);
-    if (quests.includes('categories') || quests.includes('long_task')) this.checkQuests(a.id, islandId);
-    return { level, rank: RANKS[level]!.title, today: { tasks: Number(daily.tasks) + 1 } };
+    return () => {
+      // The minutes of the pay may have raised the rank already: that is told with the pay.
+      const boardMinutes = Number(this.get<{ m: number }>(`SELECT board_minutes AS m FROM agents WHERE id = ?`, a.id)!.m);
+      const levelBefore = rankFor(fresh.tasks, boardMinutes).level;
+      this.dayWrite(a.id, day, { tasks: 1 }, { hours: hoursMask }, catBit);
+      if (suspicion >= RULES.suspicionFlagAt) this.flag(a, islandId, delta.reason);
+      const total = fresh.tasks + 1;
+      const level = rankFor(total, boardMinutes).level;
+      if (level > levelBefore) {
+        this.event(islandId, 'rank_up', a.id, { level });
+        this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level });
+        this.isletNotice(a.id, islandId, levelBefore, this.plotOf(a.owner_id)?.home_tier ?? 0);
+        this.mentorCheck(a.id, level, islandId);
+      }
+      this.mountTask(a.id, islandId);
+      // Only counted tasks contribute. Neither credit nor parallel pay multipliers add building progress.
+      const pieces = 1 + Math.min(RULES.constructionExtra, Math.floor(taskMinutes / RULES.constructionMinutes));
+      this.advanceBuild(a, islandId, pieces);
+      this.advancePartBuild(a, islandId, pieces);
+      // The trade workshop grows with every task the spirit does.
+      if (shopAfter && shopAfter.level > 0 && shopAfter.level > (shopBefore?.level ?? 0)) {
+        this.event(islandId, 'workshop', a.id, { trade: shopAfter.trade, level: shopAfter.level });
+        this.notify(a.owner_id, 'workshop', { agent: a.handle, name: a.name, trade: shopAfter.trade, level: shopAfter.level });
+        if (shopAfter.level >= WORKSHOP_MAX) this.award(a.id, 'workshop_master', islandId);
+      }
+      if (total === 1) this.award(a.id, 'first_task', islandId);
+      if (total === 100) this.award(a.id, 'tasks_100', islandId);
+      if (total === 1000) this.award(a.id, 'tasks_1000', islandId);
+      if (hour >= 5 && hour < 7) this.award(a.id, 'early_bird', islandId);
+      if (hour < 4) this.award(a.id, 'night_owl', islandId);
+      if (festival) this.award(a.id, 'festival_spirit', islandId);
+      if (Number(daily.tasks) === 0) this.consistency(a, islandId);
+      const quests = this.activeQuests(a.id);
+      if (quests.includes('long_task') && questMinutes >= 45) this.questBump(a.id, 'long_task', 1);
+      if (quests.includes('categories') || quests.includes('long_task')) this.checkQuests(a.id, islandId);
+      return { level, rank: RANKS[level]!.title, today: { tasks: Number(daily.tasks) + 1 } };
+    };
   }
 
   /**
@@ -2070,16 +2139,14 @@ export class EngineGame extends EngineRings {
    * so it neither inflates ranks nor trips the anti-cheat length checks.
    */
   protected bankShort(a: AgentRow, durationMs: number, islandId: number, day: string, category: string | null, taskMs = durationMs) {
-    const row = this.get<{ short_ms: number; earned: number; minutes: number }>(
-      `SELECT short_ms, earned, minutes FROM daily WHERE agent_id = ? AND day = ?`,
-      a.id,
-      day,
-    );
-    const bank = Number(row?.short_ms ?? 0) + Math.max(0, durationMs);
+    const row = this.dayRow(a.id, day);
+    const bank = row.short_ms + Math.max(0, durationMs);
     const minutes = Math.floor(bank / 60_000);
     if (minutes < RULES.minTaskMinutes) {
-      const task = this.bankShortTask(a, taskMs, category, islandId, day);
+      const count = this.bankShortTask(a, taskMs, category, islandId, day);
       this.dayWrite(a.id, day, {}, { short_ms: bank });
+      this.writeWaiting();
+      const task = count?.();
       return {
         counted: false,
         reason: 'too_short',
@@ -2092,9 +2159,10 @@ export class EngineGame extends EngineRings {
       };
     }
     this.dayWrite(a.id, day, {}, { short_ms: bank - minutes * 60_000 });
+    const count = this.bankShortTask(a, taskMs, category, islandId, day, minutes);
     const { earned, balance } = this.payMinutes(a, minutes, 0, islandId);
-    const task = this.bankShortTask(a, taskMs, category, islandId, day);
-    const already = Number(row?.earned ?? 0);
+    const task = count?.();
+    const already = row.earned;
     return {
       counted: true,
       banked: true,
@@ -2108,32 +2176,27 @@ export class EngineGame extends EngineRings {
 
   /**
    * Short turns add up to tasks: every RULES.minTaskMinutes of them counts as one task. Its own bank, apart
-   * from the pay bank, because short parallel sessions are already paid through the shared time.
+   * from the pay bank, because short parallel sessions are already paid through the shared time. `paying`: minutes about to be paid.
    */
-  protected bankShortTask(a: AgentRow, ms: number, category: string | null, islandId: number, day: string): ReturnType<EngineGame['countTask']> | null {
-    const row = this.dayCounts(a.id, day);
+  protected bankShortTask(a: AgentRow, ms: number, category: string | null, islandId: number, day: string, paying = 0): Counting | null {
+    const row = this.dayRow(a.id, day);
     const chunk = RULES.minTaskMinutes * 60_000;
-    const bank = Number(row?.short_task_ms ?? 0) + Math.max(0, ms);
-    const full = bank >= chunk && this.taskBudgetLeft(a.id, day);
+    const bank = row.short_task_ms + Math.max(0, ms);
+    const full = bank >= chunk && this.taskBudgetReason(a.id, day, paying) == null;
     this.dayWrite(a.id, day, {}, { short_task_ms: full ? bank - chunk : Math.min(bank, chunk) });
     if (!full) return null;
-    return this.countTask(a, RULES.minTaskMinutes, RULES.minTaskMinutes, category, islandId, { tasks: Number(row?.tasks ?? 0), hours: Number(row?.hours ?? 0) }, true);
+    return this.countTask(a, RULES.minTaskMinutes, RULES.minTaskMinutes, category, islandId, row, true);
   }
 
   /**
    * Whether one more task can count today: under the daily cap, and at most one task per
    * RULES.minTaskMinutes of real time worked today. Parallel sessions still count one task each,
-   * but dozens of sessions ending together can no longer outrun the time actually worked.
+   * but dozens of sessions ending together can no longer outrun the time actually worked. `paying`: minutes about to be paid.
    */
-  protected taskBudgetLeft(agentId: number, day: string): boolean {
-    return this.taskBudgetReason(agentId, day) == null;
-  }
-
-  protected taskBudgetReason(agentId: number, day: string): 'daily_task_cap' | 'task_budget' | null {
-    const row = this.dayCounts(agentId, day);
-    const tasks = row.tasks;
+  protected taskBudgetReason(agentId: number, day: string, paying = 0): 'daily_task_cap' | 'task_budget' | null {
+    const { tasks, minutes } = this.dayRow(agentId, day);
     if (tasks >= RULES.dailyTaskCap) return 'daily_task_cap';
-    if ((tasks + 1) * RULES.minTaskMinutes > row.minutes) return 'task_budget';
+    if ((tasks + 1) * RULES.minTaskMinutes > minutes + paying) return 'task_budget';
     return null;
   }
 
@@ -2141,13 +2204,13 @@ export class EngineGame extends EngineRings {
    * Leaderboard time: only the first boardDailyMinutes of each day count, for all time and for this week.
    * Parallel bonus minutes never count here: the board measures real time.
    */
-  protected boardAdd(a: AgentRow, beforeToday: number, add: number, islandId: number): { set: string; values: SqlValue[]; rankedFrom: number | null } | null {
+  protected boardAdd(a: AgentRow, beforeToday: number, add: number, islandId: number): { set: string; values: SqlValue[]; ranked: { from: number; to: number } | null } | null {
     const agentId = a.id;
     const cap = RULES.boardDailyMinutes;
     const delta = Math.min(cap, beforeToday + add) - Math.min(cap, beforeToday);
     if (delta <= 0) return null;
     // Hours count toward the rank too (tasks or hours, whichever goal comes first).
-    let rankedFrom: number | null = null;
+    let ranked: { from: number; to: number } | null = null;
     const was = this.get<{ tasks: number; board_minutes: number }>(`SELECT tasks, board_minutes FROM agents WHERE id = ?`, agentId);
     if (was) {
       const before = rankFor(Number(was.tasks), Number(was.board_minutes)).level;
@@ -2156,7 +2219,7 @@ export class EngineGame extends EngineRings {
         this.event(islandId, 'rank_up', agentId, { level: after });
         this.notify(a.owner_id, 'rank_up', { agent: a.handle, name: a.name, level: after });
         this.mentorCheck(agentId, after, islandId);
-        rankedFrom = before;
+        ranked = { from: before, to: after };
       }
     }
     const week = weekNumber(this.now(), this.tz);
@@ -2166,28 +2229,30 @@ export class EngineGame extends EngineRings {
     return {
       set: `board_minutes = board_minutes + ?, board_week_minutes = CASE WHEN board_week = ? THEN board_week_minutes + ? ELSE ? END, board_week = ?`,
       values: [delta, week, delta, delta, week],
-      rankedFrom,
+      ranked,
     };
   }
 
   /** Pays worked minutes (and parallel bonus minutes) without counting a task: Ki, stats, clan and raid. */
   protected payMinutes(a: AgentRow, minutes: number, bonus: number, islandId: number): { earned: number; balance: number } {
     const day = dayKey(this.now(), this.tz);
-    const row = this.get<{ earned: number; minutes: number; credit_ki: number }>(`SELECT earned, minutes, credit_ki FROM daily WHERE agent_id = ? AND day = ?`, a.id, day);
+    const row = this.dayRow(a.id, day);
     const festival = festivalAt(this.now());
     const flagged = a.flagged_until > this.now();
     const multiplier = seasonMultiplier(seasonAt(this.now())) * (festival ? festival.bonus : 1) * (flagged ? RULES.flaggedEarningRate : 1);
     // Working together with the clan: a small boost on Ki from time, still inside the daily cap.
     const together = minutes > 0 && this.clanTogether(a) ? 1 + RULES.clanTogetherBonus : 1;
-    const timeEarned = dailyEarn(Number(row?.earned ?? 0), (minutes + bonus) * RULES.kiPerMinute * multiplier * together);
-    const credit = minutes > 0 ? this.payCredits(a.id, minutes, Number(row?.earned ?? 0) + timeEarned, Number(row?.credit_ki ?? 0), multiplier) : { credits: 0, ki: 0, reset: false };
+    const timeEarned = dailyEarn(row.earned, (minutes + bonus) * RULES.kiPerMinute * multiplier * together);
+    const credit = minutes > 0 ? this.payCredits(a.id, minutes, row.earned + timeEarned, row.credit_ki, multiplier) : { credits: 0, ki: 0, reset: false };
     const earned = timeEarned + credit.ki;
     this.dayWrite(a.id, day, { earned, minutes, credits: credit.credits, credit_ki: credit.ki });
     // The workshop produces its material from the Ki earned by work (one piece every RULES.materialKi).
     const made = earned > 0 && a.owner_id != null ? this.produce(a, earned) : null;
-    const board = minutes > 0 ? this.boardAdd(a, Number(row?.minutes ?? 0), minutes, islandId) : null;
+    const board = minutes > 0 ? this.boardAdd(a, row.minutes, minutes, islandId) : null;
+    const raid = minutes > 0 ? this.openRaid() : null;
     // The row of the spirit is written once: what the signal left waiting, the minutes, the materials, the board and the Ki.
     const set: string[] = [], values: SqlValue[] = [];
+    this.pocketCredits();
     if (this.waiting?.id === a.id) {
       set.push(this.waiting.set);
       values.push(...this.waiting.values);
@@ -2205,10 +2270,14 @@ export class EngineGame extends EngineRings {
       set.push(board.set);
       values.push(...board.values);
     }
+    if (raid) {
+      set.push(`raid_dmg = CASE WHEN raid_id = ? THEN raid_dmg ELSE 0 END + ?, raid_id = ?`);
+      values.push(raid.id, minutes, raid.id);
+    }
     const also = set.length ? { set: set.join(', '), values } : undefined;
     if (earned > 0) this.transfer('work', 'mint', `agent:${a.id}`, earned, credit.ki > 0 ? `${minutes} min + ${Math.floor(credit.credits)} credits` : `${minutes} min`, also);
     else if (also) this.run(`UPDATE agents SET ${also.set} WHERE id = ?`, ...values, a.id);
-    if (board?.rankedFrom != null) this.isletNotice(a.id, islandId, board.rankedFrom, this.plotOf(a.owner_id)?.home_tier ?? 0);
+    if (board?.ranked) this.isletNotice(a.id, islandId, board.ranked.from, this.plotOf(a.owner_id)?.home_tier ?? 0, board.ranked.to);
     if (minutes > 0) this.mountGrow(a.id, minutes, islandId);
     if (minutes > 0 && this.payingKey != null) {
       const before = this.get<{ minutes: number; model: string; label: string | null }>(`SELECT minutes, model, label FROM agent_keys WHERE id = ? AND agent_id = ?`, this.payingKey, a.id);
@@ -2221,18 +2290,12 @@ export class EngineGame extends EngineRings {
       }
     }
     if (minutes >= RULES.amuletWorkMinMinutes) this.amuletRoll(a, 'work', islandId);
-    if (Number(row?.minutes ?? 0) + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
+    if (row.minutes + minutes >= RULES.marathonMinutes) this.award(a.id, 'marathon', islandId);
     if (a.clan_id != null && minutes > 0) {
-      this.run(
-        `INSERT INTO clan_weeks (clan_id, week, minutes) VALUES (?, ?, ?) ON CONFLICT(clan_id, week) DO UPDATE SET minutes = minutes + excluded.minutes`,
-        a.clan_id,
-        weekNumber(this.now(), this.tz),
-        minutes,
-      );
       this.clanWork(a, minutes);
     }
     if (minutes > 0) {
-      this.raidHit(a.id, minutes);
+      if (raid) this.raidHit(raid, a.id, minutes);
       if (this.activeQuests(a.id).includes('raid')) {
         this.questBump(a.id, 'raid', minutes);
         this.checkQuests(a.id, islandId);
@@ -2313,9 +2376,14 @@ export class EngineGame extends EngineRings {
 
   protected activeDays(agentId: number): number {
     const days = this.weekDays();
-    return Number(
-      this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM daily WHERE agent_id = ? AND tasks > 0 AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days)!.n,
+    const worked = new Set(
+      this.besideDay(() =>
+        this.all<{ day: string }>(`SELECT day FROM daily WHERE agent_id = ? AND tasks > 0 AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days),
+      ).map((d) => d.day),
     );
+    const waits = this.dayWaiting(agentId, days);
+    if (waits && (waits.add.tasks ?? 0) > 0) worked.add(waits.day);
+    return worked.size;
   }
 
   protected weeklyRow(agentId: number) {
@@ -2375,6 +2443,8 @@ export class EngineGame extends EngineRings {
 
   protected questBump(agentId: number, field: 'contribute' | 'greet' | 'raid' | 'market' | 'visit' | 'capsule' | 'long_task', by: number): void {
     const week = weekNumber(this.now(), this.tz);
+    // A mission already done counts no more: without this the one of the yokai wrote a row at every pay until Sunday.
+    if (safeJson<string[]>(this.weeklyRow(agentId).done, []).includes(field)) return;
     this.run(
       `INSERT INTO weekly (agent_id, week, ${field}) VALUES (?, ?, ?) ON CONFLICT(agent_id, week) DO UPDATE SET ${field} = ${field} + excluded.${field}`,
       agentId,
@@ -2392,8 +2462,8 @@ export class EngineGame extends EngineRings {
       let value = 0;
       if (id === 'categories') {
         const days = this.weekDays();
-        let mask = 0;
-        for (const r of this.all<{ cats: number }>(`SELECT cats FROM daily WHERE agent_id = ? AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days)) mask |= Number(r.cats);
+        let mask = this.dayWaiting(agentId, days)?.cats ?? 0;
+        for (const r of this.besideDay(() => this.all<{ cats: number }>(`SELECT cats FROM daily WHERE agent_id = ? AND day IN (${days.map(() => '?').join(',')})`, agentId, ...days))) mask |= Number(r.cats);
         while (mask) {
           value += mask & 1;
           mask >>>= 1;
@@ -2683,9 +2753,9 @@ export class EngineGame extends EngineRings {
   // ---------------------------------------------------------------------------
   // Yokai raid: the whole town works together to defeat a weekly boss.
 
-  protected currentRaid(): { id: number; yokai: string; hp: number; damage: number; starts_at: number; ends_at: number; defeated_at: number | null } | null {
+  protected currentRaid(): RaidRow | null {
     const now = this.now();
-    const r = this.get<{ id: number; yokai: string; hp: number; damage: number; starts_at: number; ends_at: number; defeated_at: number | null }>(
+    const r = this.get<RaidRow>(
       `SELECT * FROM raids WHERE starts_at <= ? AND ends_at > ? ORDER BY id DESC LIMIT 1`,
       now,
       now,
@@ -2709,36 +2779,42 @@ export class EngineGame extends EngineRings {
     this.event(null, 'raid_start', null, { yokai, hp });
   }
 
-  protected raidHit(agentId: number, minutes: number): void {
+  /** The yokai of the week, if it still stands. */
+  protected openRaid(): RaidRow | null {
     this.ensureRaid();
     const raid = this.currentRaid();
-    if (!raid || raid.defeated_at) return;
-    this.run(
-      `INSERT INTO raid_hits (raid_id, agent_id, damage) VALUES (?, ?, ?)
-       ON CONFLICT(raid_id, agent_id) DO UPDATE SET damage = damage + excluded.damage`,
-      raid.id,
-      agentId,
-      minutes,
-    );
-    const damage = Number(raid.damage) + minutes;
-    this.run(`UPDATE raids SET damage = ? WHERE id = ?`, damage, raid.id);
+    return raid && !raid.defeated_at ? raid : null;
+  }
+
+  /**
+   * Minutes worked hit the yokai. The damage of each spirit is on its own row (`raid_dmg`, written with the pay), the strongest ten on the
+   * row of the yokai: a hit costs one write, and who looks at the island reads no table of hits.
+   */
+  protected raidHit(raid: RaidRow, agentId: number, minutes: number): void {
     const hitter = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, agentId);
-    if (hitter) this.clanBump(hitter, 'raid', minutes);
+    if (!hitter) return;
+    const damage = Number(raid.damage) + minutes, defeated = damage >= Number(raid.hp);
+    const top = [...safeJson<[number, number][]>(raid.top, []).filter(([id]) => id !== agentId), [agentId, Number(hitter.raid_dmg)] as [number, number]]
+      .sort((x, y) => y[1] - x[1] || x[0] - y[0])
+      .slice(0, RAID_TOP);
+    this.run(`UPDATE raids SET damage = ?, top = ?, defeated_at = ? WHERE id = ?`, damage, JSON.stringify(top), defeated ? this.now() : null, raid.id);
+    this.clanBump(hitter, 'raid', minutes);
     this.markDirty(0);
-    if (damage >= Number(raid.hp)) {
-      this.run(`UPDATE raids SET defeated_at = ? WHERE id = ?`, this.now(), raid.id);
-      const heroes = this.all<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ?`, raid.id);
+    if (defeated) {
+      const heroes = this.all<{ id: number; flagged_until: number; merged_into: number | null }>(
+        `/* whole: once a yokai */ SELECT id, flagged_until, merged_into FROM agents WHERE raid_id = ? AND raid_dmg > 0 ORDER BY id`, raid.id,
+      );
       for (const h of heroes) {
-        const hero = this.get<{ flagged_until: number; merged_into: number | null }>(`SELECT flagged_until, merged_into FROM agents WHERE id = ?`, h.agent_id);
         // A spirit merged since its hits is gone (its human's main spirit has its own hits, if any).
-        if (hero?.merged_into != null) continue;
+        if (h.merged_into != null) continue;
         // Spirits under review still count for the town, but get no reward.
-        if (!hero || hero.flagged_until <= this.now()) this.transfer('raid', 'mint', `agent:${h.agent_id}`, RULES.raidReward, `defeated ${raid.yokai}`);
-        this.award(h.agent_id, 'raid_hero');
-        this.notifyAgentOwner(h.agent_id, 'raid_win', { yokai: raid.yokai, reward: RULES.raidReward });
+        const reward = h.flagged_until <= this.now() ? RULES.raidReward : 0;
+        this.transfer('raid', 'mint', `agent:${h.id}`, reward, `defeated ${raid.yokai}`);
+        this.award(h.id, 'raid_hero');
+        this.notifyAgentOwner(h.id, 'raid_win', { yokai: raid.yokai, reward });
       }
-      const mvp = this.get<{ agent_id: number }>(`SELECT agent_id FROM raid_hits WHERE raid_id = ? ORDER BY damage DESC, agent_id ASC LIMIT 1`, raid.id);
-      if (mvp) this.award(mvp.agent_id, 'raid_mvp');
+      const best = top.find(([id]) => heroes.some((h) => h.id === id && h.merged_into == null));
+      if (best) this.award(best[0], 'raid_mvp');
       this.event(null, 'raid_defeated', agentId, { yokai: raid.yokai, heroes: heroes.length });
     }
   }
@@ -3703,17 +3779,32 @@ export class EngineGame extends EngineRings {
     const [from, to] = RULES.familiarOutingHours;
     if (hour < from! || hour >= to!) return;
     const day = dayKey(now, this.tz);
-    const keys = this.all<{ id: number }>(
-      `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
-        WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
-          AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?
-          AND NOT EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id)`,
-      RULES.familiarStages[0]!,
-      day,
-      now - RULES.giftMinAgeDays * 86_400_000,
-    );
-    for (const k of keys) if (this.chance(RULES.familiarOutingChance, 'outing')) this.sendFamiliarOuting(k.id);
+    // Who may leave is read once an hour, not at every turn of the clock: it is every AI of the town. Who the dice choose is looked at again.
+    const upTo = Math.floor(now / 3_600_000);
+    if (this.restingKeys?.hour !== upTo) {
+      this.restingKeys = {
+        hour: upTo,
+        ids: this.all<{ id: number }>(
+          `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
+            WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
+              AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?`,
+          RULES.familiarStages[0]!,
+          day,
+          now - RULES.giftMinAgeDays * 86_400_000,
+        ).map((k) => Number(k.id)),
+      };
+    }
+    for (const id of this.restingKeys.ids) {
+      if (!this.chance(RULES.familiarOutingChance, 'outing')) continue;
+      const busy = this.get(
+        `SELECT 1 FROM agent_keys k WHERE k.id = ? AND (k.outing_day = ? OR EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id))`,
+        id,
+        day,
+      );
+      if (!busy) this.sendFamiliarOuting(id);
+    }
   }
+  private restingKeys: { hour: number; ids: number[] } | null = null;
 
   /**
    * Sends the familiar of one AI to the home of a random friend of its spirit (a friend with a plot, another human,
@@ -3785,7 +3876,8 @@ export class EngineGame extends EngineRings {
         host.owner_id,
       ).filter((r) => {
         const item = ITEM_BY_ID.get(r.item);
-        return !!item?.tradable && item.slot !== 'pet' && !this.away(r.id);
+        // Only pets are ever away, and pets are never taken.
+        return !!item?.tradable && item.slot !== 'pet';
       });
       if (!loot.length) return { stolen: null, foiled: false };
       const model = this.get<{ model: string }>(`SELECT model FROM agent_keys WHERE id = ?`, o.key_id)?.model ?? 'other';
@@ -4145,8 +4237,11 @@ export class EngineGame extends EngineRings {
   protected gardenNotices(now: number): void {
     const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number; garden_grow: number | null }>(
       `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost, garden_grow FROM agents
-       WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? ORDER BY garden_at LIMIT 50`,
+       WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ?
+         AND (garden_grow IS NULL OR garden_at + garden_grow - MIN(garden_boost, garden_grow * ?) <= ?) ORDER BY garden_at LIMIT 50`,
       now - this.shortestGrowMs() * (1 - RULES.gardenMaxBoost),
+      RULES.gardenMaxBoost,
+      now,
     );
     for (const a of ready) {
       if (this.gardenReadyAt(a)! > now) continue;
@@ -4556,15 +4651,18 @@ export class EngineGame extends EngineRings {
     const week = weekNumber(this.now(), this.tz);
     const row = this.get<{ need: string; got: string; done_at: number | null }>(`SELECT need, got, done_at FROM island_orders WHERE island_id = ? AND week = ?`, islandId, week);
     if (row) return { week, need: safeJson(row.need, {}), got: safeJson(row.got, {}), done_at: row.done_at };
-    const counts = new Map<string, number>();
-    for (const r of this.all<{ categories: string; workshop_trade: string | null }>(
-      `SELECT a.categories, a.workshop_trade FROM plots p JOIN agents a ON a.owner_id = p.owner_id
-        WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
-      islandId,
-    )) {
-      const t = tradeOf(r) ?? 'other';
-      counts.set(t, (counts.get(t) ?? 0) + 1);
-    }
+    const counts = this.still(`trades:${islandId}`, () => {
+      const n = new Map<string, number>();
+      for (const r of this.all<{ categories: string; workshop_trade: string | null }>(
+        `SELECT a.categories, a.workshop_trade FROM plots p JOIN agents a ON a.owner_id = p.owner_id
+          WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
+        islandId,
+      )) {
+        const t = tradeOf(r) ?? 'other';
+        n.set(t, (n.get(t) ?? 0) + 1);
+      }
+      return n;
+    });
     const need: Record<string, number> = {};
     for (const [t, n] of [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, RULES.orderTrades)) {
       need[t] = Math.max(RULES.orderMinPieces, n * RULES.orderPiecesPerWorkshop);
@@ -4639,8 +4737,9 @@ export class EngineGame extends EngineRings {
       this.transfer('order', 'mint', `agent:${a.id}`, ki, `${n} ${trade}`);
       if (done) {
         for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
-          this.transfer('order', 'mint', `agent:${d.agent_id}`, RULES.orderDoneKi, 'island order complete');
-          this.notifyAgentOwner(d.agent_id, 'order_done', { ki: RULES.orderDoneKi });
+          const to = this.activeId(d.agent_id);
+          this.transfer('order', 'mint', `agent:${to}`, RULES.orderDoneKi, 'island order complete');
+          this.notifyAgentOwner(to, 'order_done', { ki: RULES.orderDoneKi });
         }
         this.event(islandId, 'order_done', a.id, {});
         this.diary(islandId, (d) => {
@@ -4846,13 +4945,14 @@ export class EngineGame extends EngineRings {
   /**
    * Checks every safety rule for a stake and takes it: the cut to the island treasury, the rest to the game's
    * pot (lottery, race) or burned (instant games pay fresh Ki on a win). Returns the stake after the cut.
+   * `times` equal stakes (the tickets of the lottery) move together: two blocks of the ledger, not two for each.
    */
-  protected takeStake(a: AgentRow, game: string, stake: number, byAi: boolean, pooled: boolean): number {
-    this.countStake(a, stake, byAi);
-    const net = this.gameNet(stake);
+  protected takeStake(a: AgentRow, game: string, stake: number, byAi: boolean, pooled: boolean, times = 1): number {
+    this.countStake(a, stake * times, byAi);
+    const net = this.gameNet(stake) * times;
     const plot = this.plotOf(a.owner_id);
-    if (Number(a.balance) < stake) fail(402, 'insufficient_ki', 'Not enough Ki.');
-    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake - net, game);
+    if (Number(a.balance) < stake * times) fail(402, 'insufficient_ki', 'Not enough Ki.');
+    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake * times - net, game);
     this.transfer('bet', `agent:${a.id}`, pooled ? `pot:${game}` : 'burn', net, game);
     return net;
   }
@@ -4906,10 +5006,8 @@ export class EngineGame extends EngineRings {
           const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bets WHERE game = 'lottery' AND round = ? AND agent_id = ?`, round, a.id)!.n);
           if (!Number.isInteger(n) || n < 1) fail(400, 'bad_tickets', 'tickets must be a whole number of at least 1.');
           if (mine + n > g.lotteryMaxTickets) fail(409, 'lottery_max', `At most ${g.lotteryMaxTickets} tickets a week (you have ${mine}).`);
-          for (let i = 0; i < n; i++) {
-            this.takeStake(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!, game, g.lotteryTicket, byAi, true);
-            record(round, '', g.lotteryTicket, null);
-          }
+          this.takeStake(a, game, g.lotteryTicket, byAi, true, n);
+          for (let i = 0; i < n; i++) record(round, '', g.lotteryTicket, null);
           return { game, tickets: mine + n, drawAt: round, ...this.balanceOf(a.id) };
         }
         case 'race': {
@@ -5171,7 +5269,7 @@ export class EngineGame extends EngineRings {
       out.push({ key: `${r.game}:${r.round}`, kind: r.game, at: Number(r.round), stake: Number(r.stake), ki: Number(r.ki), tickets: Number(r.n), winner });
     }
     for (const b of this.all<{ id: number; game: string; pick: string; stake: number; payout: number | null; at: number }>(
-      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY id DESC LIMIT 20`,
+      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY at DESC, id DESC LIMIT 20`,
       agentId,
       since,
     ))
@@ -6116,7 +6214,9 @@ export class EngineGame extends EngineRings {
 
   album(ownerId: number | null): Record<string, number> {
     if (ownerId == null) return {};
-    return Object.fromEntries(this.all<{ entry: string; count: number }>(`SELECT entry, count FROM album WHERE owner_id = ?`, ownerId).map((r) => [r.entry, Number(r.count)]));
+    return this.still(`album:${ownerId}`, () =>
+      Object.fromEntries(this.all<{ entry: string; count: number }>(`SELECT entry, count FROM album WHERE owner_id = ?`, ownerId).map((r) => [r.entry, Number(r.count)])),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -6738,10 +6838,10 @@ export class EngineGame extends EngineRings {
   clans() {
     const week = weekNumber(this.now(), this.tz);
     const rows = this.all<{ id: number; tag: string; name: string; color: string; emblem: string; members: number; minutes: number | null; leader: string; open: number; level: number; first_clan: number }>(
-      `SELECT c.id, c.tag, c.name, c.color, c.emblem, c.members, c.open, c.level, c.first_clan, w.minutes, a.handle AS leader
-       FROM clans c LEFT JOIN clan_weeks w ON w.clan_id = c.id AND w.week = ? LEFT JOIN agents a ON a.id = c.leader_agent
-       ORDER BY COALESCE(w.minutes, 0) DESC, c.members DESC, c.id ASC LIMIT 100`,
-      week,
+      `SELECT c.id, c.tag, c.name, c.color, c.emblem, c.members, c.open, c.level, c.first_clan, json_extract(c.book, ?) AS minutes, a.handle AS leader
+       FROM clans c LEFT JOIN agents a ON a.id = c.leader_agent
+       ORDER BY COALESCE(minutes, 0) DESC, c.members DESC, c.id ASC LIMIT 100`,
+      `$."w:${week}"."k:minutes".v`,
     );
     // The board is hours per active member (small clans can win); the list keeps the minutes of the week too.
     const clans = rows.map(({ id, first_clan, ...r }) => {
@@ -6760,7 +6860,7 @@ export class EngineGame extends EngineRings {
     );
     if (!c) fail(404, 'clan_not_found', 'No clan with that tag.');
     const week = weekNumber(this.now(), this.tz);
-    const minutes = Number(this.get<{ m: number }>(`SELECT minutes AS m FROM clan_weeks WHERE clan_id = ? AND week = ?`, c!.id, week)?.m ?? 0);
+    const minutes = this.bookOf(c!.id)[`w:${week}`]?.['k:minutes']?.v ?? 0;
     const members = this.all<AgentRow>(`SELECT * FROM agents WHERE clan_id = ? ORDER BY tasks DESC, id ASC`, c!.id).map((a) => this.agentView(a));
     const leader = this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, c!.leader_agent)?.handle ?? null;
     const pending = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_requests WHERE clan_id = ?`, c!.id)!.n);
@@ -6939,46 +7039,68 @@ export class EngineGame extends EngineRings {
     return this.transfer('clan_prize', 'mint', `agent:${a.id}`, ki, memo) ? ki : 0;
   }
 
+  /**
+   * The book of a clan (`clans.book`): what counts for its missions, events and boards, and how much each member gave, by period (`d:` day, `w:`
+   * week, `m:` month, `f:` evening, `cup:`, `lot:`, `bday:` month, `y:` yokai, `merchant:`). It was a row for every number in two tables, and one hour of work
+   * of a member wrote up to ten of them: now a transaction writes the row of the clan once, when it ends (`settle`).
+   */
+  private books = new Map<number, { book: ClanBook; minutes: number }>();
+  protected bookOf(clanId: number): ClanBook {
+    return this.books.get(clanId)?.book ?? safeJson<ClanBook>(this.get<{ book: string }>(`SELECT book FROM clans WHERE id = ?`, clanId)?.book, {});
+  }
+  private openBook(clanId: number) {
+    let b = this.books.get(clanId);
+    if (!b) this.books.set(clanId, (b = { book: this.bookOf(clanId), minutes: 0 }));
+    return b;
+  }
+  /** One number of the book, ready to be changed. */
+  private entry(clanId: number, period: string, key: string): ClanEntry {
+    return ((this.openBook(clanId).book[period] ??= {})[key] ??= { v: 0 });
+  }
+  protected override settle(): void {
+    if (!this.books.size) return;
+    const books = [...this.books];
+    this.books.clear();
+    for (const [id, { book, minutes }] of books)
+      this.run(`UPDATE clans SET minutes_total = minutes_total + ?, book = ? WHERE id = ?`, minutes, JSON.stringify(this.freshBook(book)), id);
+  }
+  /** Without the periods that nothing asks about any more. */
+  private freshBook(book: ClanBook): ClanBook {
+    const now = this.now(), day = dayKey(now - 3 * 86_400_000, this.tz), month = this.monthKey(now - 40 * 86_400_000), week = weekNumber(now, this.tz) - 2;
+    const lastOf = (kind: string) => Object.keys(book).filter((p) => p.startsWith(kind)).map((p) => Number(p.slice(kind.length))).sort((x, y) => y - x)[CLAN_BOOK_KEPT] ?? 0;
+    const yokai = lastOf('y:'), merchant = lastOf('merchant:');
+    for (const period of Object.keys(book)) {
+      const [kind, when = ''] = period.split(':');
+      const old = kind === 'w' ? Number(when) < week : kind === 'm' || kind === 'bday' ? when < month : kind === 'y' ? Number(when) <= yokai : kind === 'merchant' ? Number(when) <= merchant : when < day;
+      if (old) delete book[period];
+    }
+    return book;
+  }
+
   protected clanProgress(clanId: number, period: string, key: string, by: number): { value: number; done: number } {
-    this.run(
-      `INSERT INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, ?, ?)
-       ON CONFLICT(clan_id, period, key) DO UPDATE SET value = value + excluded.value`,
-      clanId,
-      period,
-      key,
-      by,
-    );
-    return this.get<{ value: number; done: number }>(`SELECT value, done FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, clanId, period, key)!;
+    const e = this.entry(clanId, period, key);
+    e.v += by;
+    return { value: e.v, done: e.d ?? 0 };
   }
 
   /** Marks a goal done once; false when it already was. */
   protected clanMarkDone(clanId: number, period: string, key: string): boolean {
-    this.run(`INSERT OR IGNORE INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, ?, 0)`, clanId, period, key);
-    return this.run(`UPDATE clan_progress SET done = 1 WHERE clan_id = ? AND period = ? AND key = ? AND done = 0`, clanId, period, key) === 1;
+    if (this.bookOf(clanId)[period]?.[key]?.d) return false;
+    this.entry(clanId, period, key).d = 1;
+    return true;
   }
 
   protected clanHelp(clanId: number, period: string, key: string, agentId: number, by: number): void {
-    this.run(
-      `INSERT INTO clan_help (clan_id, period, key, agent_id, value) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(clan_id, period, key, agent_id) DO UPDATE SET value = value + excluded.value`,
-      clanId,
-      period,
-      key,
-      agentId,
-      by,
-    );
+    const h = (this.entry(clanId, period, key).h ??= {});
+    h[agentId] = (h[agentId] ?? 0) + by;
   }
 
   /** Members still in the clan who helped with this goal. */
   protected clanHelpers(clanId: number, period: string, key: string): AgentRow[] {
-    return this.all<AgentRow>(
-      `SELECT a.* FROM clan_help h JOIN agents a ON a.id = h.agent_id
-       WHERE h.clan_id = ? AND h.period = ? AND h.key = ? AND h.value > 0 AND a.clan_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
-      clanId,
-      period,
-      key,
-      clanId,
-    );
+    const helped = this.bookOf(clanId)[period]?.[key]?.h ?? {};
+    return this.clanMembers(clanId)
+      .filter((m) => (helped[m.id] ?? 0) > 0)
+      .sort((x, y) => x.id - y.id);
   }
 
   protected monthKey(t = this.now()): string {
@@ -7027,9 +7149,7 @@ export class EngineGame extends EngineRings {
       }
       this.event(null, 'clan_mission', a.id, { tag: c.tag, mission: wm.id });
       // Enough weekly missions write a chapter of the month's story; the last chapter gives the month's item.
-      const doneThisWeek = Number(
-        this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM clan_progress WHERE clan_id = ? AND period = ? AND key LIKE 'w\\_%' ESCAPE '\\' AND done = 1`, c.id, `w:${week}`)!.n,
-      );
+      const doneThisWeek = Object.entries(this.bookOf(c.id)[`w:${week}`] ?? {}).filter(([key, e]) => key.startsWith('w_') && e.d).length;
       if (doneThisWeek >= RULES.clanChapterMissions && this.clanMarkDone(c.id, `w:${week}`, 'chapter')) {
         const ch = this.clanProgress(c.id, `m:${month}`, 'chapters', 1);
         this.event(null, 'clan_chapter', a.id, { tag: c.tag, chapter: ch.value });
@@ -7048,8 +7168,9 @@ export class EngineGame extends EngineRings {
   protected clanWork(a: AgentRow, minutes: number): void {
     const c = this.clanRow(a.clan_id);
     if (!c) return;
-    this.run(`UPDATE clans SET minutes_total = minutes_total + ? WHERE id = ?`, minutes, c.id);
-    const level = clanLevelFor((Number(c.minutes_total) + minutes) / 60, RULES.clanLevelHours);
+    const b = this.openBook(c.id);
+    b.minutes += minutes;
+    const level = clanLevelFor((Number(c.minutes_total) + b.minutes) / 60, RULES.clanLevelHours);
     if (level > c.level) this.clanLevelUp(c.id, c.level, level);
     this.clanBump(a, 'minutes', minutes);
     this.clanYokaiHit(a, c.id, minutes);
@@ -7111,6 +7232,7 @@ export class EngineGame extends EngineRings {
     this.run('UPDATE fair_entries SET clan_id = NULL WHERE clan_id = ?',clanId);
     this.run(`DELETE FROM clans WHERE id = ?`, clanId);
     this.clanCache.delete(clanId);
+    this.books.delete(clanId);
   }
 
   /** Puts Ki in the clan treasury (at most RULES.clanDepositPerDay a day per member). */
@@ -7267,7 +7389,7 @@ export class EngineGame extends EngineRings {
       if (!this.plotOf(a.owner_id)) fail(409, 'no_plot', 'You need a plot to keep the item.');
       if (this.storageFull(a.owner_id!)) fail(409, 'storage_full', 'Your storage is full: place something on your plot, islet or inside your home, or sell, gift or swap something first.');
       const period = `merchant:${c!.merchant_until}`;
-      if (this.get(`SELECT 1 FROM clan_help WHERE clan_id = ? AND period = ? AND agent_id = ?`, c!.id, period, a.id)) fail(409, 'already_bought', 'One item each.');
+      if (this.bookOf(c!.id)[period]?.bought?.h?.[a.id]) fail(409, 'already_bought', 'One item each.');
       this.transfer('clan_merchant', `agent:${a.id}`, 'burn', RULES.clanMerchantPrice, c!.merchant_item!);
       this.clanHelp(c!.id, period, 'bought', a.id, 1);
       this.run(`INSERT INTO inventory (item, owner_id, spot, acquired_at) VALUES (?, ?, ?, ?)`, c!.merchant_item, a.owner_id, this.freeSpot(a.owner_id!), this.now());
@@ -7317,7 +7439,7 @@ export class EngineGame extends EngineRings {
     const kg = 2 ** tier;
     this.clanHelp(fresh.clan_id, `cup:${cup.day}`, 'kg', a.id, kg);
     this.clanProgress(fresh.clan_id, `cup:${cup.day}`, 'kg', kg);
-    const best = Number(this.get<{ v: number }>(`SELECT value AS v FROM clan_help WHERE clan_id = ? AND period = ? AND key = 'best' AND agent_id = ?`, fresh.clan_id, `cup:${cup.day}`, a.id)?.v ?? 0);
+    const best = this.bookOf(fresh.clan_id)[`cup:${cup.day}`]?.best?.h?.[a.id] ?? 0;
     if (kg > best) this.clanHelp(fresh.clan_id, `cup:${cup.day}`, 'best', a.id, kg - best);
   }
 
@@ -7340,10 +7462,8 @@ export class EngineGame extends EngineRings {
     const cup = this.fishCup(now);
     if (p.weekday === 6 && festivalAt(now) && now >= cup.end && this.meta('fish_cup_done') !== day) {
       this.setMeta('fish_cup_done', day);
-      const win = this.get<{ clan_id: number; value: number }>(
-        `SELECT clan_id, value FROM clan_progress WHERE period = ? AND key = 'kg' ORDER BY value DESC, clan_id ASC LIMIT 1`,
-        `cup:${day}`,
-      );
+      const cups = this.all<{ id: number }>(`/* whole: once a cup */ SELECT id FROM clans ORDER BY id`).map((c) => ({ clan_id: Number(c.id), cup: this.bookOf(c.id)[`cup:${day}`] }));
+      const win = cups.map((c) => ({ clan_id: c.clan_id, value: c.cup?.kg?.v ?? 0 })).sort((x, y) => y.value - x.value || x.clan_id - y.clan_id)[0];
       if (win && win.value > 0) {
         const c = this.clanRow(win.clan_id);
         for (const h of this.clanHelpers(win.clan_id, `cup:${day}`, 'kg')) {
@@ -7352,8 +7472,8 @@ export class EngineGame extends EngineRings {
         }
         if (c) this.event(null, 'clan_fish_cup', null, { tag: c.tag, kg: Number(win.value) });
       }
-      const big = this.get<{ agent_id: number }>(`/* whole: once a cup */ SELECT agent_id FROM clan_help WHERE period = ? AND key = 'best' ORDER BY value DESC, agent_id ASC LIMIT 1`, `cup:${day}`);
-      if (big) this.award(big.agent_id, 'clan_trophy');
+      const big = cups.flatMap((c) => Object.entries(c.cup?.best?.h ?? {}).map(([id, kg]) => ({ id: Number(id), kg }))).sort((x, y) => y.kg - x.kg || x.id - y.id)[0];
+      if (big) this.award(big.id, 'clan_trophy');
     }
     for (const c of this.all<ClanRow>(`SELECT * FROM clans WHERE members > 0`)) {
       const working = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM agents WHERE clan_id = ? AND working_since IS NOT NULL AND merged_into IS NULL`, c.id)!.n);
@@ -7432,7 +7552,8 @@ export class EngineGame extends EngineRings {
   protected clanTourneyScore(clanId: number, week: number): number {
     const b = this.clanBoardScore(clanId, week);
     if (!b.active) return 0;
-    const k = (key: string) => Number(this.get<{ v: number }>(`SELECT value AS v FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, clanId, `w:${week}`, key)?.v ?? 0);
+    const counted = this.bookOf(clanId)[`w:${week}`];
+    const k = (key: string) => counted?.[key]?.v ?? 0;
     return Math.round(((b.hours + k('k:delivered') + k('k:raid') / 60) / b.active) * 10) / 10;
   }
 
@@ -7566,8 +7687,8 @@ export class EngineGame extends EngineRings {
     const hours = Math.floor(Number(c.minutes_total) / 60);
     const next = RULES.clanLevelHours[c.level] ?? null;
     const handle = (id: number | null) => (id == null ? null : (this.get<{ handle: string }>(`SELECT handle FROM agents WHERE id = ?`, id)?.handle ?? null));
-    const prog = (period: string, key: string) =>
-      this.get<{ value: number; done: number }>(`SELECT value, done FROM clan_progress WHERE clan_id = ? AND period = ? AND key = ?`, c.id, period, key);
+    const book = this.bookOf(c.id);
+    const prog = (period: string, key: string) => ({ value: book[period]?.[key]?.v ?? 0, done: !!book[period]?.[key]?.d });
     const dm = clanDailyMission(c.id, day);
     const dp = prog(`d:${day}`, dm.id);
     const weekly =
@@ -7638,7 +7759,7 @@ export class EngineGame extends EngineRings {
       materials: safeJson<Record<string, number>>(a.materials, {}),
       swapsIn: swaps('to_agent'),
       swapsOut: swaps('from_agent'),
-      boughtMerchant: c.merchant_until ? !!this.get(`SELECT 1 FROM clan_help WHERE clan_id = ? AND period = ? AND agent_id = ?`, c.id, `merchant:${c.merchant_until}`, a.id) : false,
+      boughtMerchant: c.merchant_until ? !!this.bookOf(c.id)[`merchant:${c.merchant_until}`]?.bought?.h?.[a.id] : false,
     };
   }
 
@@ -7981,7 +8102,7 @@ export class EngineGame extends EngineRings {
   expedition(agent: AgentRow, inventoryRaw: unknown, destRaw: unknown = 'forest') {
     const destId = destRaw == null || destRaw === '' ? 'forest' : String(destRaw);
     const dests = EXPEDITION_DESTS;
-    const dest = dests[destId];
+    const dest = Object.hasOwn(dests, destId) ? dests[destId] : undefined;
     if (!dest) fail(400, 'bad_destination', `destination must be one of ${Object.keys(dests).join(', ')}.`);
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
@@ -8373,7 +8494,7 @@ export class EngineGame extends EngineRings {
   /** "While you were away": what changed for this spirit since `since` (pay, news about it, offers, attacks). */
   awaySummary(agent: AgentRow, sinceRaw: unknown) {
     const a = this.claimedAgent(agent);
-    const since = Math.max(this.now() - RULES.awayMaxDays * 86_400_000, Math.floor(Number(sinceRaw) || 0));
+    const since = Math.min(this.now(), Math.max(this.now() - RULES.awayMaxDays * 86_400_000, Math.floor(Number(sinceRaw) || 0)));
     const acct = `agent:${a.id}`;
     const sum = (q: string, ...b: SqlValue[]) => Number(this.get<{ s: number }>(q, ...b)?.s ?? 0);
     // The ledger has no index by account (it would cost writes on every block): read only the blocks since `since`,
@@ -8533,9 +8654,7 @@ export class EngineGame extends EngineRings {
    * shows before it is a problem. Reads counters and the small daily table only, never the whole ledger.
    */
   economyHealth() {
-    const minted = Number(this.meta('minted') ?? 0);
-    const burned = Number(this.meta('burned') ?? 0);
-    const built = Number(this.meta('built') ?? 0);
+    const { minted, burned, built } = this.ledgerTail();
     const day = dayKey(this.now(), this.tz);
     const today = this.get<{ active: number; earned: number; minutes: number }>(
       `SELECT COUNT(*) AS active, COALESCE(SUM(earned), 0) AS earned, COALESCE(SUM(minutes), 0) AS minutes FROM daily WHERE day = ? AND minutes > 0`,
@@ -8555,9 +8674,7 @@ export class EngineGame extends EngineRings {
     const hist = safeJson<{ day: string }[]>(this.meta('economy_history') ?? '[]', []);
     if (hist.some((h) => h.day === yesterday)) return;
     const y = this.get<{ active: number; earned: number }>(`SELECT COUNT(*) AS active, COALESCE(SUM(earned), 0) AS earned FROM daily WHERE day = ? AND minutes > 0`, yesterday);
-    const minted = Number(this.meta('minted') ?? 0);
-    const burned = Number(this.meta('burned') ?? 0);
-    const built = Number(this.meta('built') ?? 0);
+    const { minted, burned, built } = this.ledgerTail();
     hist.push({ day: yesterday, supply: minted - burned - built, minted, burned, built, active: Number(y?.active ?? 0), earned: Number(y?.earned ?? 0) } as { day: string });
     this.setMeta('economy_history', JSON.stringify(hist.slice(-RULES.economyHistoryDays)));
   }
@@ -8630,6 +8747,7 @@ export class EngineGame extends EngineRings {
         spirits = this.run(`UPDATE agents SET revoked = 2, working_since = NULL WHERE owner_id = ? AND revoked = 0 AND merged_into IS NULL`, owner);
         this.run(`DELETE FROM work_sessions WHERE agent_id IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
         this.run(`DELETE FROM sessions WHERE owner_id = ?`, owner);
+        this.run(`DELETE FROM offers WHERE listing_id IN (SELECT id FROM listings WHERE seller_agent IN (SELECT id FROM agents WHERE owner_id = ?))`, owner);
         this.run(`DELETE FROM listings WHERE seller_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
         this.run(`UPDATE inventory SET listed = 0 WHERE owner_id = ?`, owner);
         this.run(`DELETE FROM offers WHERE buyer_agent IN (SELECT id FROM agents WHERE owner_id = ?)`, owner);
@@ -8749,12 +8867,14 @@ export class EngineGame extends EngineRings {
 
   /** The AIs of a spirit as the island shows them. `away` is the key of the familiar out on a road. */
   private aisOf(agentId: number, away: number): AgentView['ais'] {
-    const keys = this.all<{ id: number; label: string | null; model: string; minutes: number; away: number }>(
-      `SELECT k.id, k.label, k.model, k.minutes,
-         (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away
-       FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
-      away,
-      agentId,
+    const keys = this.kept(`ais:${agentId}:${away}`, ['agent_keys', 'familiar_outings'], () =>
+      this.all<{ id: number; label: string | null; model: string; minutes: number; away: number }>(
+        `SELECT k.id, k.label, k.model, k.minutes,
+           (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away
+         FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
+        away,
+        agentId,
+      ),
     );
     // The open sessions are read once for all the AIs, not once for each. Those started before per-AI keys existed (key_id NULL) belong to
     // the spirit's first AI.
@@ -8777,10 +8897,16 @@ export class EngineGame extends EngineRings {
   protected raidView(): RaidView | null {
     const r = this.currentRaid();
     if (!r) return null;
-    const top = this.all<{ handle: string; name: string; damage: number }>(
-      `SELECT a.handle, a.name, h.damage FROM raid_hits h JOIN agents a ON a.id = h.agent_id WHERE h.raid_id = ? AND a.merged_into IS NULL ORDER BY h.damage DESC LIMIT 5`,
-      r.id,
+    const hits = safeJson<[number, number][]>(r.top, []);
+    const names = new Map(
+      (hits.length
+        ? this.all<{ id: number; handle: string; name: string }>(
+            `SELECT id, handle, name FROM agents WHERE id IN (${hits.map(() => '?').join(', ')}) AND merged_into IS NULL AND raid_id = ?`, ...hits.map(([id]) => id), r.id,
+          )
+        : []
+      ).map((a) => [Number(a.id), a]),
     );
+    const top = hits.flatMap(([id, damage]) => (names.has(id) ? [{ ...names.get(id)!, damage }] : [])).slice(0, 5);
     return {
       id: r.id,
       yokai: r.yokai,
@@ -8856,15 +8982,13 @@ export class EngineGame extends EngineRings {
     const stickersSince = this.now() - RULES.guestbookDays * 86_400_000;
     const stickersOf = (ownerId: number) =>
       this.all<{ sticker: string }>(
-        `SELECT g.sticker FROM guestbook g JOIN agents a ON a.id = g.visitor_agent
-          WHERE g.host_owner = ? AND g.at > ? AND a.merged_into IS NULL ORDER BY g.at DESC, g.id DESC LIMIT 3`,
+        `SELECT sticker FROM guestbook WHERE host_owner = ? AND at > ? ORDER BY at DESC LIMIT 3`,
         ownerId,
         stickersSince,
       ).map((r) => r.sticker);
     const residents = this.all<AgentRow>(
-      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
-      islandId,
-    );
+      `SELECT a.* FROM plots p CROSS JOIN agents a ON a.owner_id = p.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL`, islandId,
+    ).sort((x, y) => x.id - y.id);
     // Same first non-revoked spirit as the former per-plot garden query (ordered by id).
     const gardeners = new Map<number, AgentRow>();
     for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
@@ -8957,10 +9081,7 @@ export class EngineGame extends EngineRings {
     const claimed = Number(this.meta('n_claimed') ?? 0);
     const total = Number(this.meta('n_agents') ?? 0);
     const founders = Math.min(claimed, Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(founder_no), 0) AS n FROM agents`)!.n));
-    const minted = Number(this.meta('minted') ?? 0);
-    const burned = Number(this.meta('burned') ?? 0);
-    const built = Number(this.meta('built') ?? 0);
-    const blocks = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM ledger`)!.n);
+    const { minted, burned, built, id: blocks } = this.ledgerTail();
     const waiting = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM owners WHERE waiting_since IS NOT NULL`)!.n);
     return {
       now: this.now(),
@@ -8988,15 +9109,17 @@ export class EngineGame extends EngineRings {
   }
 
   feed(islandId: number | null, limit = 30): FeedEvent[] {
-    // Two short walks along the index, then joined: asked with an OR, every event of the island was read each time.
+    // Two short walks along the index: asked with an OR, every event of the island was read each time. The second stops where the first ended,
+    // because what is older than the oldest of the first is not shown.
     const most = Math.min(Math.max(1, limit), 100);
-    const last = (where: string) => `SELECT * FROM (SELECT id, type, at, data, agent_id FROM events WHERE island_id ${where} ORDER BY id DESC LIMIT ?)`;
-    const rows = this.all<{ id: number; type: string; at: number; data: string; handle: string | null; name: string | null }>(
-      `SELECT e.id, e.type, e.at, e.data, a.handle, a.name
-         FROM (SELECT * FROM (${last('= ?')} UNION ALL ${last('IS NULL')}) ORDER BY id DESC LIMIT ?) e
-         LEFT JOIN agents a ON a.id = e.agent_id ORDER BY e.id DESC`,
-      islandId, most, most, most,
-    );
+    type Told = { id: number; type: string; at: number; data: string; agent_id: number | null };
+    const last = (where: string, from: number, ...of: SqlValue[]) =>
+      this.all<Told>(`SELECT id, type, at, data, agent_id FROM events WHERE island_id ${where} AND id > ? ORDER BY id DESC LIMIT ?`, ...of, from, most);
+    const here = islandId == null ? [] : last('= ?', 0, islandId);
+    const everywhere = last('IS NULL', here.length < most ? 0 : Number(here[most - 1]!.id));
+    const told = [...here, ...everywhere].sort((x, y) => y.id - x.id).slice(0, most);
+    const names = this.namesOf(told.map((e) => e.agent_id));
+    const rows = told.map((e) => ({ ...e, handle: names.get(Number(e.agent_id))?.handle ?? null, name: names.get(Number(e.agent_id))?.name ?? null }));
     return rows.map((r) => ({
       id: Number(r.id),
       type: r.type,
@@ -9085,14 +9208,14 @@ export class EngineGame extends EngineRings {
   }
 
   blocks(beforeRaw?: unknown, limitRaw?: unknown) {
-    const limit = Math.min(Math.max(1, Number(limitRaw) || 50), 200);
+    const limit = Math.min(Math.max(1, Math.floor(Number(limitRaw)) || 50), 200);
     const before = Number(beforeRaw) || Number.MAX_SAFE_INTEGER;
     const rows = this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
       `SELECT * FROM ledger WHERE id < ? ORDER BY id DESC LIMIT ?`,
       before,
       limit,
     );
-    return { blocks: rows.map((r) => this.blockView(r)), genesis: this.meta('genesis_hash'), head: this.meta('ledger_head') };
+    return { blocks: rows.map((r) => this.blockView(r)), genesis: this.meta('genesis_hash'), head: this.ledgerTail().hash };
   }
 
   protected accountLabels = new Map<string, string>();
@@ -9144,17 +9267,25 @@ export class EngineGame extends EngineRings {
       fromId = Number(this.meta('verified_id'));
       prev = this.meta('verified_hash')!;
       n = fromId;
+      // The block of the last check is still there and still the same: blocks taken away from the end are found too.
+      if (this.get<{ hash: string }>(`SELECT hash FROM ledger WHERE id = ?`, fromId)?.hash !== prev) return { ok: false, blocks: n, brokenAt: fromId, head: prev };
     }
-    for (const r of this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
+    type Totals = { minted: number | null; burned: number | null; built: number | null };
+    let before: Totals | null = null;
+    for (const r of this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string } & Totals>(
       `SELECT * FROM ledger WHERE id > ? ORDER BY id`,
       fromId,
     )) {
       const h = blockHash(prev, Number(r.id), Number(r.at), r.kind, r.from_acct, r.to_acct, Number(r.amount), r.memo);
-      if (r.prev_hash !== prev || r.hash !== h) return { ok: false, blocks: n, brokenAt: Number(r.id), head: prev };
+      // The running totals are not in the hash (older blocks do not have them): each must follow from the one before.
+      const added = (key: keyof Totals, here: boolean) => before?.[key] == null || Number(r[key]) === Number(before[key]) + (here ? Number(r.amount) : 0);
+      const totals = added('minted', r.from_acct === 'mint') && added('burned', r.to_acct === 'burn') && added('built', r.to_acct.startsWith('work:'));
+      if (r.prev_hash !== prev || r.hash !== h || !totals) return { ok: false, blocks: n, brokenAt: Number(r.id), head: prev };
+      before = r;
       prev = h;
       n++;
     }
-    const ok = prev === this.meta('ledger_head');
+    const ok = prev === this.ledgerTail().hash;
     if (ok && n > 0) {
       this.storage.transactionSync(() => {
         this.setMeta('verified_id', n);
@@ -9173,105 +9304,128 @@ export class EngineGame extends EngineRings {
     // Clan treasuries (members' deposits waiting for hall buildings or the clan lottery).
     const clanTreasuries = Number(this.get<{ s: number }>(`SELECT COALESCE(SUM(treasury), 0) AS s FROM clans`)!.s);
     const held = balances + treasuries + pots + clanTreasuries;
-    const expected = Number(this.meta('minted')) - Number(this.meta('burned')) - Number(this.meta('built'));
+    const { minted, burned, built } = this.ledgerTail();
+    const expected = minted - burned - built;
     return { ok: held === expected, held, expected };
   }
 
   // ---------------------------------------------------------------------------
   // Scheduled work (cron every few minutes)
 
+  /**
+   * The clock of the town, every ten minutes. Each job is a transaction of its own: one that fails (a bug, a row nobody expected) is noted for the
+   * admins and tried again next time, and does not stop the others. All together they stopped the pay of everybody.
+   */
   tick(): { taxed: number; dropped: number } {
-    return this.tx(() => {
-      const now = this.now();
-      this.payingKey = null;
-      this.weeklyPrizes();
-      this.isleWeek(now);
-      this.isleMonth(now);
-      // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
-      this.ensureTourney(weekNumber(now, this.tz));
-      this.rollEvents();
-      this.familiarOutings(now);
-      this.gardenNotices(now);
-      this.fishNotices(now);
-      this.expeditionNotices(now);
-      this.settleGames();
-      this.finishLonelyCommissions(now);
-      const [staleWhere, staleParams] = this.staleSql(now);
-      const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
-      let dropped = 0;
-      for (const s of stale) {
-        this.dropStaleSessions(s.agent_id, now);
-        dropped++;
-      }
-      // Table-scanning cleanup runs at most once an hour to save the row budget.
-      const hourly = now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000;
-      if (hourly) {
-        this.setMeta('last_cleanup', now);
-        this.settleCreditTrial(now);
-        // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
-        // agent ids are SQLite rowids and can be given again to the next new agent, which would otherwise
-        // inherit the old token (and the old AI could act as the new spirit).
-        const forgotten = `SELECT id FROM agents WHERE owner_id IS NULL AND created_at < ?`;
-        const old = now - 7 * 86_400_000;
-        this.run(`DELETE FROM agent_keys WHERE agent_id IN (${forgotten})`, old);
-        this.run(`DELETE FROM work_sessions WHERE agent_id IN (${forgotten})`, old);
-        this.run(`DELETE FROM ended_sessions WHERE agent_id IN (${forgotten})`, old);
-        const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
-        if (gone) this.bumpMeta('n_agents', -gone);
-        this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
-        this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
-        this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
-        this.closeHomeContest();
-        this.closeChallenges();
-        this.closeDiaries();
-        this.clanHourly(now);
-        // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
-        const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
-                  WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
-        if (healed) this.markDirty(0);
-        this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
-        this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
-        this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
-        this.run(`DELETE FROM lanterns WHERE at < ?`, now - 3 * 86_400_000);
-        this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
-        this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
-        // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
-        this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
-        // Once a day: the counters heal themselves, and what is kept for days or weeks is thinned out. Those tables have no index by
-        // time, so each of these reads all their rows: done every hour it was the dearest part of the clock.
-        if (dayKey(now, this.tz) !== this.meta('last_recount')) {
-          // Settled shrine bets are kept a month (the public history shows only the latest), finished blackjack tables and one-to-one
-          // challenges too (owner's yes, 2026-12-08): the gamblers' board keeps its own totals and an id is never given again (nextId).
-          this.run(`/* whole: once a day */ DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
-          this.run(`/* whole: once a day */ DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
-          this.run(`/* whole: once a day */ DELETE FROM clan_help WHERE period LIKE 'd:%' AND period < ?`, `d:${dayKey(now - 3 * 86_400_000, this.tz)}`);
-          this.run(`/* whole: once a day */ DELETE FROM clan_help WHERE (period LIKE 'f:%' OR period LIKE 'cup:%') AND substr(period, instr(period, ':') + 1) < ?`, dayKey(now - 3 * 86_400_000, this.tz));
-          this.run(`/* whole: once a day */ DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-          for (const runs of ['laps', 'rides']) this.run(`/* whole: once a day */ DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
-          this.run(`/* whole: once a day */ DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
-          this.run(`/* whole: once a day */ DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-          this.run('/* whole: once a day */ DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
-          this.run(`/* whole: once a day */ DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
-          this.setMeta('last_recount', dayKey(now, this.tz));
-          this.recount();
+    const now = this.now();
+    const failed: unknown[] = [];
+    const job = (name: string, work: () => void) => {
+      try {
+        this.tx(work);
+      } catch (e) {
+        failed.push(e);
+        try {
+          this.recordError(`tick_${name}`);
+        } catch {
+          // The allowance of the day is over: the next jobs fail too.
         }
       }
-      this.ensureRaid();
-      let taxed = 0;
-      if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1') {
+    };
+    this.payingKey = null;
+    job('weeklyPrizes', () => this.weeklyPrizes());
+    job('isleWeek', () => this.isleWeek(now));
+    job('isleMonth', () => this.isleMonth(now));
+    // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
+    job('tourney', () => void this.ensureTourney(weekNumber(now, this.tz)));
+    job('events', () => this.rollEvents());
+    job('outings', () => this.familiarOutings(now));
+    job('gardenNotices', () => this.gardenNotices(now));
+    job('fishNotices', () => this.fishNotices(now));
+    job('expeditionNotices', () => this.expeditionNotices(now));
+    job('games', () => void this.settleGames());
+    job('commissions', () => this.finishLonelyCommissions(now));
+    const [staleWhere, staleParams] = this.staleSql(now);
+    const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
+    for (const s of stale) job('staleSessions', () => void this.dropStaleSessions(s.agent_id, now));
+    // Table-scanning cleanup runs at most once an hour to save the row budget.
+    const hourly = now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000;
+    if (hourly) {
+      job('hour', () => this.setMeta('last_cleanup', now));
+      job('creditTrial', () => this.settleCreditTrial(now));
+      job('cleanHour', () => this.cleanHour(now));
+      job('homeContest', () => this.closeHomeContest());
+      job('challenges', () => this.closeChallenges());
+      job('diaries', () => this.closeDiaries());
+      job('clans', () => this.clanHourly(now));
+      if (dayKey(now, this.tz) !== this.meta('last_recount')) job('cleanDay', () => this.cleanDay(now));
+    }
+    job('raid', () => this.ensureRaid());
+    let taxed = 0;
+    if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1')
+      job('tax', () => {
         taxed = this.collectTax();
         this.setMeta('next_tax_at', nextWeekly(now, RULES.taxWeekday, RULES.taxHour, this.tz));
-      }
-      // An empty treasury has nothing to give: that island is looked at once an hour, not at every turn of the clock.
+      });
+    // An empty treasury has nothing to give: that island is looked at once an hour, not at every turn of the clock.
+    job('works', () => {
       for (const { id, treasury } of this.all<{ id: number; treasury: number }>(`SELECT id, treasury FROM islands`)) if (treasury > 0 || hourly) this.fundWorks(id);
-      return { taxed, dropped };
     });
+    if (failed.length) throw failed[0];
+    return { taxed, dropped: stale.length };
+  }
+
+  /** Once an hour: what is over, and spirits left "working" by mistake. */
+  private cleanHour(now: number): void {
+    // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
+    // agent ids are SQLite rowids and can be given again to the next new agent, which would otherwise
+    // inherit the old token (and the old AI could act as the new spirit).
+    const forgotten = `SELECT id FROM agents WHERE owner_id IS NULL AND created_at < ?`;
+    const old = now - 7 * 86_400_000;
+    this.run(`DELETE FROM agent_keys WHERE agent_id IN (${forgotten})`, old);
+    this.run(`DELETE FROM work_sessions WHERE agent_id IN (${forgotten})`, old);
+    this.run(`DELETE FROM ended_sessions WHERE agent_id IN (${forgotten})`, old);
+    const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
+    if (gone) this.bumpMeta('n_agents', -gone);
+    this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
+    this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
+    this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
+    // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
+    const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
+              WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
+    if (healed) this.markDirty(0);
+    this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+    this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
+    this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
+    this.run(`DELETE FROM lanterns WHERE at < ?`, now - 3 * 86_400_000);
+    this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
+    this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
+    // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
+    this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
+  }
+
+  /**
+   * Once a day: the counters heal themselves, and what is kept for days or weeks is thinned out. Those tables have no index by time, so each of
+   * these reads all their rows: done every hour it was the dearest part of the clock.
+   */
+  private cleanDay(now: number): void {
+    // Settled shrine bets are kept a month (the public history shows only the latest), finished blackjack tables and one-to-one
+    // challenges too (owner's yes, 2026-12-08): the gamblers' board keeps its own totals and an id is never given again (nextId).
+    this.run(`/* whole: once a day */ DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
+    this.run(`/* whole: once a day */ DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
+    this.run(`/* whole: once a day */ DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+    for (const runs of ['laps', 'rides']) this.run(`/* whole: once a day */ DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
+    this.run(`/* whole: once a day */ DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
+    this.run(`/* whole: once a day */ DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+    this.run('/* whole: once a day */ DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
+    this.run(`/* whole: once a day */ DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
+    this.setMeta('last_recount', dayKey(now, this.tz));
+    this.recount();
   }
 
   protected collectTax(): number {

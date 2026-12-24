@@ -59,12 +59,15 @@ const HIGH = 0.55, GAP = 0.022, RIM = 0.17;
 export const ROOM_FOR = 96;
 
 export function boardsOf(plan: FloorPlan, mood: Mood): THREE.BufferGeometry {
-  const at: number[] = [], normal: number[] = [], color: number[] = [], wood: number[] = [], slab: number[] = [], heart: number[] = [];
+  const at: number[] = [], normal: number[] = [], color: number[] = [], wood: number[] = [], slab: number[] = [], heart: number[] = [], brim: number[] = [];
   const rim = new THREE.Color(mood.rim), gold = new THREE.Color('#d9a045'), dark = new THREE.Color(mood.rim).multiplyScalar(0.42), plank = new THREE.Color(mood.wood);
   plan.slabs.forEach((s, id) => {
     const o = middle(s);
-    /** Four corners, seen from the side of `n`. */
-    const quad = (p: readonly (readonly number[])[], n: readonly number[], tint: THREE.Color, isWood: number) => {
+    /**
+     * Four corners, seen from the side of `n`. `edge` is what the lacquer is carved by: 1 and how far from the outer edge on the top border,
+     * 2 and where along the side (one unit each panel), 3 the same under it.
+     */
+    const quad = (p: readonly (readonly number[])[], n: readonly number[], tint: THREE.Color, isWood: number, edge: readonly [kind: number, ...at: number[]] = [0, 0, 0, 0, 0]) => {
       const [a, b, c, d] = p as [number[], number[], number[], number[]], u = [0, 1, 2].map((i) => c[i]! - a[i]!), v = [0, 1, 2].map((i) => d[i]! - b[i]!);
       const turn = (u[1]! * v[2]! - u[2]! * v[1]!) * n[0]! + (u[2]! * v[0]! - u[0]! * v[2]!) * n[1]! + (u[0]! * v[1]! - u[1]! * v[0]!) * n[2]! < 0;
       for (const i of turn ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
@@ -75,23 +78,28 @@ export function boardsOf(plan: FloorPlan, mood: Mood): THREE.BufferGeometry {
         wood.push(isWood);
         slab.push((id + 0.5) / ROOM_FOR);
         heart.push(o.x, o.z);
+        brim.push(edge[0], edge[i + 1]!);
       }
     };
     const { spot, us, vs, wall } = shape(s);
     for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
       const border = us[i]!.e || us[i + 1]!.e || vs[j]!.e || vs[j + 1]!.e;
       const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const [x, z] = spot(us[a!]!.t, vs[b!]!.t); return [x, 0, z]; });
-      quad(p, [0, 1, 0], border ? rim : plank, border ? 0 : 1);
+      quad(p, [0, 1, 0], border ? rim : plank, border ? 0 : 1, border ? [1, ...[[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => (us[a!]!.e || vs[b!]!.e ? 0 : 1))] as [number, ...number[]] : undefined);
     }
-    for (const line of wall) for (let i = 0; i + 1 < line.length; i++) {
-      const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!;
-      let nx = bz - az, nz = ax - bx;
-      const long = Math.hypot(nx, nz) || 1;
-      nx /= long; nz /= long;
-      if (nx * ((ax + bx) / 2 - o.x) + nz * ((az + bz) / 2 - o.z) < 0) [nx, nz] = [-nx, -nz];
-      quad([[ax, 0, az], [bx, 0, bz], [bx, -0.07, bz], [ax, -0.07, az]], [nx, 0, nz], gold, 0);
-      quad([[ax, -0.07, az], [bx, -0.07, bz], [bx, -HIGH, bz], [ax, -HIGH, az]], [nx, 0, nz], rim, 0);
-      quad([[ax, -HIGH, az], [bx, -HIGH, bz], [o.x * 0.12 + bx * 0.88, -HIGH - 0.45, o.z * 0.12 + bz * 0.88], [o.x * 0.12 + ax * 0.88, -HIGH - 0.45, o.z * 0.12 + az * 0.88]], [nx * 0.9, -0.43, nz * 0.9], dark, 0);
+    for (const line of wall) {
+      let far = 0;
+      const way = line.map(([x, z], i) => (far += i ? Math.hypot(x - line[i - 1]![0], z - line[i - 1]![1]) : 0)), panels = Math.max(1, Math.round(far / 0.92)) / (far || 1);
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, u = way[i]! * panels, v = way[i + 1]! * panels;
+        let nx = bz - az, nz = ax - bx;
+        const long = Math.hypot(nx, nz) || 1;
+        nx /= long; nz /= long;
+        if (nx * ((ax + bx) / 2 - o.x) + nz * ((az + bz) / 2 - o.z) < 0) [nx, nz] = [-nx, -nz];
+        quad([[ax, 0, az], [bx, 0, bz], [bx, -0.07, bz], [ax, -0.07, az]], [nx, 0, nz], gold, 0);
+        quad([[ax, -0.07, az], [bx, -0.07, bz], [bx, -HIGH, bz], [ax, -HIGH, az]], [nx, 0, nz], rim, 0, [2, u, v, v, u]);
+        quad([[ax, -HIGH, az], [bx, -HIGH, bz], [o.x * 0.12 + bx * 0.88, -HIGH - 0.45, o.z * 0.12 + bz * 0.88], [o.x * 0.12 + ax * 0.88, -HIGH - 0.45, o.z * 0.12 + az * 0.88]], [nx * 0.9, -0.43, nz * 0.9], dark, 0, [3, u, v, v, u]);
+      }
     }
   });
   const g = new THREE.BufferGeometry();
@@ -101,6 +109,7 @@ export function boardsOf(plan: FloorPlan, mood: Mood): THREE.BufferGeometry {
   g.setAttribute('wood', new THREE.Float32BufferAttribute(wood, 1));
   g.setAttribute('slab', new THREE.Float32BufferAttribute(slab, 1));
   g.setAttribute('heart', new THREE.Float32BufferAttribute(heart, 2));
+  g.setAttribute('brim', new THREE.Float32BufferAttribute(brim, 2));
   return g;
 }
 export function middle(s: Slab): { x: number; z: number } {
@@ -154,18 +163,51 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float wood, slab; attribute vec2 heart; uniform sampler2D uState; uniform float uTime;
-      varying float vWood, vHot; varying vec2 vFloor; varying float vDeep;`)
+      attribute float wood, slab; attribute vec2 heart, brim; uniform sampler2D uState; uniform float uTime;
+      varying float vWood, vHot; varying vec2 vFloor, vBrim; varying float vDeep;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 st = texture2D(uState, vec2(slab, .5));
-      vWood = wood; vHot = st.z; vFloor = position.xz; vDeep = position.y;
+      vWood = wood; vBrim = brim; vHot = st.z; vFloor = position.xz; vDeep = position.y;
       vec2 off = position.xz - heart;
       transformed.y -= st.x;
       transformed.y += dot(off, vec2(sin(slab * 311.), cos(slab * 311.))) * st.w;
       transformed.xz = mix(transformed.xz, heart, min(.6, st.x * .03));
       transformed += st.y * .035 * vec3(sin(uTime * 61. + slab * 90.), sin(uTime * 73. + slab * 50.), cos(uTime * 57. + slab * 70.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uWet, uTime, uRim, uSeal; uniform vec2 uWall; uniform vec3 uTone, uOther, uPosts[6]; varying float vWood, vHot, vDeep; varying vec2 vFloor;
+      uniform sampler2D uNoise; uniform float uWet, uTime, uRim, uSeal; uniform vec2 uWall; uniform vec3 uTone, uOther, uPosts[6]; varying float vWood, vHot, vDeep; varying vec2 vFloor, vBrim;
+      /* Lacquer and gold leaf on the edge of the boards. 'gilt' is how much gold is there. */
+      float gilt = 0.;
+      vec3 carvedEdge(vec3 lacquer) {
+        const vec3 gold = vec3(.86, .56, .17); vec3 c = lacquer; float kind = floor(vBrim.x + .5), at = vBrim.y, thin = fwidth(at) + .002;
+        if (kind < 1.5) {
+          // On top: a thread of gold set in the lacquer, and the light that runs along the outer edge.
+          gilt = (1. - smoothstep(.028, .028 + thin * 1.2, abs(at - .56))) * .5 * (.55 + .45 * smoothstep(.35, .6, texture2D(uNoise, vFloor * .5).g));
+          c *= .86 + .5 * exp(-at * 9.) + .1 * smoothstep(.8, 1., at);
+        } else {
+          float x = fract(at), join = min(x, 1. - x) * .92, w = fwidth(at) * .92 + .003;
+          if (kind < 2.5) {
+            float y = (-.07 - vDeep) / .48, tall = y * .48, deep = min(tall, .48 - tall);
+            // Panels sunk in their frame, waves painted in them, and a plate of brass over every joint.
+            float inside = smoothstep(.055, .055 + w, deep) * smoothstep(.125, .125 + w, join);
+            float line = (1. - smoothstep(.007, .007 + w, abs(deep - .055))) * step(.12, join) + (1. - smoothstep(.007, .007 + w, abs(join - .125))) * step(.05, deep);
+            vec2 q = vec2(x * 7., tall * 13.); float row = floor(q.y); q.x += .5 * mod(row, 2.);
+            float scale = length(vec2(fract(q.x) - .5, fract(q.y) * .55)), rings = abs(fract(scale * 5.) - .5);
+            float wave = smoothstep(.30, .42, rings) * step(scale, .52) * (1. - smoothstep(.012, .03, w));
+            c *= mix(1.12, .62 + .16 * smoothstep(.055, .16, deep), inside);
+            c = mix(c, c * 1.9 + gold * .05, wave * inside * .5);
+            float plate = 1. - smoothstep(.075, .075 + w, join + .03 * cos(tall * 26.)), nail = 1. - smoothstep(.022, .022 + w, length(vec2(join, abs(tall - .24) - .13)));
+            gilt = max(line * .8, plate * (.72 + .28 * smoothstep(.075, .0, join)) * (1. - nail * .55));
+            c *= 1. - .35 * smoothstep(.36, .48, tall);
+          } else {
+            // Below: the ends of the beams that hold it, going into the dark.
+            float down = clamp((-.55 - vDeep) / .45, 0., 1.), beam = abs(fract(at * 3.) - .5), b = fwidth(at * 3.) + .01;
+            c = mix(c * .35, c * 1.5 + vec3(.05, .025, .01), 1. - smoothstep(.24, .24 + b, beam)) * (1. - .75 * down);
+            gilt = (1. - smoothstep(.20, .20 + b, beam)) * step(down, .10) * .55;
+          }
+        }
+        float old = texture2D(uNoise, vFloor * .9 + vDeep * 1.7).g;
+        return mix(c, gold * (.62 + .7 * old), gilt);
+      }
       float boardHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float inked(float d) { float w = fwidth(d) + .004; return 1. - smoothstep(-w, w, d); }
       /* The seal painted in the middle of a room: three commas that chase each other, petals, two thin rings. */
@@ -231,13 +273,16 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .50, .16), leaf * .52);
         }
         diffuseColor.rgb *= 1. - .5 * seam;
-      } else diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
+      } else {
+        if (vBrim.x > .5) diffuseColor.rgb = carvedEdge(diffuseColor.rgb);
+        diffuseColor.rgb *= .9 + .22 * texture2D(uNoise, vFloor * .4 + vDeep).g;
+      }
       // The foot of a pillar keeps the light away from the boards around it.
       for (int i = 0; i < POSTS; i++) { float d = length(vFloor - uPosts[i].xy) - uPosts[i].z; diffuseColor.rgb *= 1. - .62 * exp(-max(0., d) * 3.4) * step(-.02, vDeep); }
       float puddle = uWet * smoothstep(.38, .62, texture2D(uNoise, vFloor * .055).r);
       diffuseColor.rgb *= 1. - .35 * puddle;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor + .2 * seam - .12 * vWood - .18 * leaf, .08, puddle * .9);`)
+      roughnessFactor = mix(roughnessFactor + .2 * seam - .12 * vWood - .18 * (leaf + gilt), .08, puddle * .9);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(bevel.x, 0., bevel.y, 0.)).xyz * .34 * vWood);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -263,7 +308,7 @@ export function boardsMaterial(state: THREE.DataTexture, { seal, wall, tone, oth
         } else seen = uTone * (.10 + .5 * pow(1. - way.y, 3.)) + mix(uTone, vec3(1.), .4) * 1.2 * pow(max(0., dot(way, normalize(vec3(-.42, .40, -1.)))), 60.);
         totalEmissiveRadiance += seen * edge * mix(.42, .55, vWood) * (1. - .75 * seam) * (1. + .8 * puddle) * smoothstep(.0, .25, 1. - vHot);
       }
-      totalEmissiveRadiance += vColor.rgb * uRim * (1. - vWood) * step(-.09, vDeep);`);
+      totalEmissiveRadiance += (vColor.rgb * step(-.09, vDeep) + vec3(.86, .5, .13) * gilt * step(1.5, vBrim.x)) * uRim * (1. - vWood);`);
   };
   return Object.assign(m, { own: uniforms });
 }
@@ -309,7 +354,14 @@ export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0)
     vertexShader: 'varying vec2 vAt; varying vec3 vSpot; void main() { vAt = uv; vSpot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
       uniform vec3 uTone, uOther, uHaze, uLac; uniform sampler2D uNoise; uniform float uTime, uAngry, uScene; varying vec2 vAt; varying vec3 vSpot;
-      float bar(float x, float w) { float f = fwidth(x); return 1. - smoothstep(w, w + f * 1.5, min(fract(x), 1. - fract(x))); }
+      // A piece of wood this far from its middle: how much of it, and the light along its edge.
+      vec2 rod(float d, float w, float f) { d = abs(d); float on = 1. - smoothstep(w - f * .3, w + f * .9, d); return vec2(on, on * smoothstep(w * .35, w * .85, d)); }
+      // Hemp leaves: triangles, and from the middle of each a slat to every corner.
+      float hemp(vec2 p, float s, float f) {
+        float v = p.y / s * 1.1547, u = p.x / s - v * .5; vec2 k = fract(vec2(u, v)); vec3 b = k.x + k.y < 1. ? vec3(k, 1. - k.x - k.y) : vec3(1. - k, k.x + k.y - 1.);
+        float lo = min(b.x, min(b.y, b.z)), hi = max(b.x, max(b.y, b.z)), mid = 1. - lo - hi, w = .013;
+        return max(1. - smoothstep(w, w + f, lo * .866 * s), 1. - smoothstep(w * .8, w * .8 + f, (mid - lo) * .5 * s));
+      }
       void main() {
         // Eight walls, each of four panels; feet of wood below, a painted band above.
         float side = floor(vAt.x * 8.), x = fract(vAt.x * 8.), y = vSpot.y;
@@ -355,8 +407,19 @@ export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0)
           float horn = smoothstep(.08, -.08, abs(abs(q.x + sway) - .42 - (q.y - tall - .8) * .22) - .14 * (1. - (q.y - tall - .7) / .9)) * step(tall + .7, q.y) * step(q.y, tall + 1.6);
           paper *= 1. - .72 * max(body, max(head, horn));
         }
-        float grid = max(bar(x * 12., .035), bar(y * 1.35 + .1, .035)), frame = max(bar(x * 4., .028), max(smoothstep(.99, .992, x), smoothstep(.01, .008, x)));
-        vec3 c = mix(paper, vec3(.16, .07, .06), max(grid * .85, frame));
+        // Joinery: strong posts, hemp leaves of thin slats below and above, and few slats in the middle, where the painting is.
+        vec2 q = vec2(fract(x * 4.) * 3.25, y); float px = fwidth(y) + fwidth(vAt.x) * 104.;
+        float leaf = hemp(q - vec2(1.625, .52), .62, px) * max(step(q.y, 1.44), step(4.42, q.y));
+        vec2 slat = max(rod(q.x - 1.625, .035, px), max(rod(abs(q.x - 1.625) - .82, .022, px), max(rod(q.y - 2.44, .022, px), rod(q.y - 3.42, .022, px)))) * step(1.44, q.y) * step(q.y, 4.42);
+        vec2 post = max(rod(min(q.x, 3.25 - q.x), .13, px), max(rod(q.y - 1.47, .06, px), rod(q.y - 4.40, .06, px)));
+        if (min(x, 1. - x) < .016) post = rod(min(x, 1. - x) * 13., .20, px);
+        float vein = .82 + .36 * texture2D(uNoise, vec2(vAt.x * 90., y * .35)).g;
+        // The slats stand in front of the paper: a thin shade at their feet, light on the side of the lamp.
+        paper *= 1. - .30 * max(rod(q.x - 1.66, .06, .10).x, rod(q.y - 1.38, .08, .16).x) * step(.42, y);
+        vec3 wood = vec3(.150, .062, .050) * vein + tone * .030;
+        vec3 c = mix(paper, wood * 1.1 + paper * .10, leaf * .9);
+        c = mix(c, wood * (.85 + .7 * slat.y) + tone * .035 * slat.y, slat.x);
+        c = mix(c, (wood + uLac * .12) * (.8 + .8 * post.y) + tone * .04 * post.y, post.x);
         float skirt = 1. - smoothstep(-.1, .0, y - .4), band = smoothstep(5.05, 5.1, y);
         c = mix(c, uLac * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
         // Waves in gold on the lacquer of the foot and of the band.
@@ -453,10 +516,12 @@ export function motesOf(mood: Mood, n: number) {
 
 /** What stands in a room: the material of the games, that melts below into the dark and opens where it would hide who is played. */
 export const veil = { uHero: { value: new THREE.Vector4(0, 0, 0, 1) } };
-let props: THREE.MeshStandardMaterial | undefined;
-export function propMaterial(): THREE.MeshStandardMaterial {
-  if (props) return props;
-  props = isleMaterial().clone();
+const propPaints: (THREE.MeshStandardMaterial | undefined)[] = [];
+/** `many`: for an InstancedMesh (see `thinMaterial`). */
+export function propMaterial(many = false): THREE.MeshStandardMaterial {
+  const known = propPaints[+many];
+  if (known) return known;
+  const props = (propPaints[+many] = isleMaterial().clone());
   const own = isleMaterial().onBeforeCompile;
   props.onBeforeCompile = (s, r) => {
     own.call(props, s, r);

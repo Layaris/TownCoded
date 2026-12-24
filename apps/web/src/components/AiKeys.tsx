@@ -3,8 +3,9 @@ import { GameIcon } from './GameIcon';
 import { askConfirm } from './ConfirmHost';
 import { useState } from 'react';
 import { CLAUDE_HOOK_REQUIRED, CLAUDE_HOOK_VERSION, checkName } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { modelName } from '../modelName';
 
 export interface AiKey {
@@ -38,7 +39,7 @@ export function AiKeys({ keys, working, onChange }: { keys: AiKey[]; working: bo
       await fn();
       onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
     }
   };
 

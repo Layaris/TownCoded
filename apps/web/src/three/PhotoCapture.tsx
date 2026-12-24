@@ -1,5 +1,6 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { useThree } from '@react-three/fiber';
+import { drawNow } from './deep';
 
 export type Pose = 'idle' | 'wave' | 'cheer' | 'bow';
 export type WorldShutter = MutableRefObject<((filter: string) => string) | null>;
@@ -16,7 +17,7 @@ export function PhotoCapture({ shutter }: { shutter: WorldShutter }) {
       out.height = Math.round(source.height * scale);
       const ctx = out.getContext('2d')!;
       ctx.filter = filter;
-      gl.render(scene,camera);
+      drawNow(gl, scene, camera);
       ctx.drawImage(source,0,0,out.width,out.height);
       return out.toDataURL('image/jpeg',.93);
     };

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html } from './Html';
 import * as THREE from 'three';
 import { SKY_FISH_BY_ID, type WorldSnapshot } from '@towncoded/shared';
 import { useLang } from '../i18n';

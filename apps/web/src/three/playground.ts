@@ -143,6 +143,12 @@ export function hearSplat(m: SplatMessage) {
   gesture(m.who, 'reel', m.stun / 1000, m.stun + 160);
   hearers.forEach((f) => f({ k: 'splat', m }));
 }
+/** The page has its line back: a game that is not going on any more never told its end. */
+export function keepGame(id: number | null) {
+  if (!play || play.g.id === id || play.g.phase === 'over') return;
+  if (myGame()) window.dispatchEvent(new Event('tc-cut'));
+  forgetGame();
+}
 export function forgetGame() {
   clearTimeout(ending);
   if (!play) return;

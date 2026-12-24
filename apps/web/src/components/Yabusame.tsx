@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RIDE_MS, RULES, doneAt, isMountKind, townWeek, type RideResult, type SoloView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -23,7 +24,7 @@ export default function Yabusame({ handle, world, onClose }: { handle: string; w
   const w = t.ride;
   const agent = world.agents.find((a) => a.handle === handle);
   const [view, setView] = useState<SoloView | null>(null);
-  const [week, setWeek] = useState(() => townWeek(Date.now()));
+  const [week, setWeek] = useState(() => townWeek(townNow()));
   const [g, setG] = useState<Gallop>(() => newGallop(week));
   const [phase, setPhase] = useState<'menu' | 'on' | 'sent' | 'done'>('menu');
   const [result, setResult] = useState<RideResult | null>(null);
@@ -74,7 +75,7 @@ export default function Yabusame({ handle, world, onClose }: { handle: string; w
 
   const send = useCallback((done: Gallop) => {
     setPhase('sent');
-    api.post<RideResult>('/session/act', { action: 'ride', handle, step: 'finish', week: done.ride.week, arrows: done.arrows }).then((r) => {
+    api.finish<RideResult>({ action: 'ride', handle, week: done.ride.week, arrows: done.arrows }).then((r) => {
       if (!alive.current) return;
       setView(r);
       setResult(r);

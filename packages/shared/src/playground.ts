@@ -548,6 +548,8 @@ export class IsleGame {
         this.leave(p.handle, now);
         if ((this.phase as string) === 'over') return;
       }
+    // Whoever opened it closed the page, and nobody else came on foot: the island is free for another game at once.
+    if (this.phase === 'gather' && this.kind !== 'ghost' && !this.night && this.who.every((p) => !p.here && now - p.gone > r.graceMs)) return this.finish([], now);
     if (this.phase === 'go') {
       if (this.kind === 'tag' && this.it != null) this.who[this.it]!.score += dt;
       if (this.kind === 'hide') for (const { p, i } of this.active) if (i !== this.it) p.score += dt;

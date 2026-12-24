@@ -100,6 +100,10 @@ describe('shoes and charms for walking', () => {
     expect(strollGear(all).glide).toBeGreaterThan(0);
     expect(strollGear({ gadget: 'fan_tengu' }).air).toBeGreaterThan(0.5);
     expect(strollGear(all, true)).toMatchObject({ speed: 1.5, air: 0, glide: 0 });
+    // In the saddle the fan stays shut: only the blue lion leaps again.
+    expect(strollGear({ gadget: 'fan_tengu', mount: 'tiger_royal' }, true).air).toBe(0);
+    expect(strollGear({ mount: 'lion_azure' }).air).toBe(0);
+    expect(strollGear({ mount: 'lion_azure' }, true).air ** 2).toBeCloseTo(RULES.mounts.skill.lion_azure!.again!);
     const g = strollGear({ shoes: 'geta_thunder', charm: 'charm_tengu' });
     expect(g.speed).toBeCloseTo(1.3);
     expect(g.jump ** 2).toBeCloseTo(2);

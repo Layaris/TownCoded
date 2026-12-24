@@ -1,7 +1,8 @@
 import { useState, type MutableRefObject } from 'react';
 import { RULES, LAMPS, PAINTS, ZEN, type HouseStyle, type StudioView } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { askConfirm } from './ConfirmHost';
 import { GameIcon } from './GameIcon';
 
@@ -25,7 +26,7 @@ export function HomeStudio({ handle, data, load, onPurchase }: { onPurchase?: ()
       if (purchase) onPurchase?.();
       setMessage(s.done);
     } catch (e) {
-      setMessage(e instanceof ApiError ? t.tradeErrors[e.code] ?? t.common.error : t.common.error);
+      setMessage(whyNot(e, t));
     } finally { setBusy(false); }
   };
   return <details className="home-studio">

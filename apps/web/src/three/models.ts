@@ -732,6 +732,8 @@ export const DECOR_SPOTS: readonly [number, number][] = [
 // ---------------------------------------------------------------------------
 // Trees
 
+/** Only in spring a grove is of cherry trees: maples in autumn, bare branches with berries under the snow. */
+export const leafy = (kind: 'sakura' | 'pine' | 'round', season: string) => (kind === 'sakura' && season !== 'sakura' ? 'round' : kind);
 export function treeParts(kind: 'sakura' | 'pine' | 'round', season: string, size: 'small' | 'medium' | 'giant' = 'medium'): Part[] {
   const r = seeded(`${kind}${size}${season}`);
   const scale = size === 'giant' ? 3.2 : size === 'small' ? 0.7 : 1;

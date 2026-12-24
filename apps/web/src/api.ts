@@ -1,3 +1,4 @@
+import { hearClock } from './townClock';
 import type { AgentView, LedgerBlock, WorldSnapshot } from '@towncoded/shared';
 
 export class ApiError extends Error {
@@ -23,7 +24,11 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
     body: body !== undefined ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  hearClock(Date.parse(res.headers.get('date') ?? ''));
+  const read = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  // Fine, but it is a page of whoever stands in between (the Wi-Fi of a hotel): not an answer.
+  if (res.ok && !read) throw new ApiError(502, 'error', 'Unreadable answer');
+  const data = read ?? {};
   // The day's allowance of the free plan is over: the page says until when (UpdateNotice).
   const shut = data.error === 'world_resting';
   if (shut !== resting && (shut || res.ok)) window.dispatchEvent(new CustomEvent('tc-resting', { detail: (resting = shut) }));
@@ -31,23 +36,52 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   return data as T;
 }
 
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** The line dropped, or something between us and the town: not a no of the town. */
+const passing = (e: unknown) => !(e instanceof ApiError) || (e.status >= 502 && e.code === 'error');
+/** Asked again when the line is down, before anybody sees an error: only for what can be done twice without harm. */
+async function insist<T>(ask: () => Promise<T>, waits: number[]): Promise<T> {
+  for (const wait of waits)
+    try {
+      return await ask();
+    } catch (e) {
+      if (!passing(e)) throw e;
+      await pause(wait);
+    }
+  return ask();
+}
+const patient = <T>(path: string) => insist(() => request<T>('GET', path), [600, 1800]);
+
 /** Reads on their way: several pieces of a page that open together ask the same thing, and one answer is enough for all. */
 const asking = new Map<string, Promise<unknown>>();
 function read<T>(path: string): Promise<T> {
   // After a write everybody wants to know how it is now.
-  if (posts) return request<T>('GET', path);
-  const on = asking.get(path) ?? request<T>('GET', path).finally(() => asking.delete(path));
+  if (posts) return patient<T>(path);
+  const on = asking.get(path) ?? patient<T>(path).finally(() => asking.delete(path));
   asking.set(path, on);
   return on as Promise<T>;
 }
 
+/** Writes on their way: a double click is one press. Sent twice, it paid twice, or said “gone” over what had just worked. */
+const writing = new Map<string, Promise<unknown>>();
+
 export const api = {
   get: read,
-  post: <T>(path: string, body: unknown = {}) => {
+  post: <T>(path: string, body: unknown = {}): Promise<T> => {
+    const what = `${path} ${JSON.stringify(body)}`;
+    const on = writing.get(what);
+    if (on) return on as Promise<T>;
     posts++;
     asking.clear();
-    return request<T>('POST', path, body).finally(() => posts--);
+    const sent = request<T>('POST', path, body).finally(() => {
+      posts--;
+      writing.delete(what);
+    });
+    writing.set(what, sent);
+    return sent;
   },
+  /** The end of a run, a song or a climb: whoever did it can't do it again, so it waits for the line to come back. The server keeps the best. */
+  finish: <T>(body: Record<string, unknown>): Promise<T> => insist(() => api.post<T>('/session/act', { ...body, step: 'finish' }), [600, 2500, 6000, 12_000]),
 };
 
 export interface Profile {

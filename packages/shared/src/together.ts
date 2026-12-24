@@ -48,6 +48,14 @@ export type TogetherMessage =
   | { type: 'five'; who: [string, string] }
   | { type: 'use'; handle: string; at: [slot: number, spot: number] }
   | { type: 'carry'; by: string; who: string; how: 'up' | 'off' | 'throw'; push?: [number, number, number] };
+/** The last thing said to a page that opens its line: what goes on there now. Whatever else it remembers is over. */
+export interface StillOn {
+  type: 'now';
+  fights: number[];
+  game: number | null;
+  riders: string[];
+  lines: string[];
+}
 /** What only one human hears, on any page: somebody asks for a ride, a friend is walking on their island. */
 export type CompanyMessage =
   | { type: 'carry_ask'; from: { handle: string; name: string } }

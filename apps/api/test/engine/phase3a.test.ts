@@ -195,6 +195,20 @@ describe('fishing and gardening', () => {
     ctx.engine.tick();
     expect(ready()).toBe(2);
   });
+
+  it('a garden that is ready is told even behind many that are still growing', () => {
+    const ctx = setup();
+    const quick = spirit(ctx, 'Quick Garden');
+    ctx.engine.garden(quick.agent(), 'plant');
+    // More slow seeds than one turn of the clock looks at, all planted before.
+    for (let i = 0; i < 60; i++) {
+      const s = spirit(ctx, `Slow ${i}`);
+      ctx.storage.sql.exec(`UPDATE agents SET garden_at = ?, garden_grow = ?, garden_notified = 0 WHERE id = ?`, ctx.clock.now() - MIN, 100 * 3_600_000, s.agent().id);
+    }
+    ctx.clock.advance(RULES.gardenSeeds.classic!.hours * 3_600_000);
+    ctx.engine.tick();
+    expect(ctx.engine.notices(quick.ownerId).notices.filter((n) => n.type === 'garden_ready')).toHaveLength(1);
+  });
 });
 
 describe('home interiors', () => {

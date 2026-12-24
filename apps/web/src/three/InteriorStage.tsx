@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { LacquerPlinth } from './LacquerPlinth';
 import { RoomSky } from './RoomSky';
 import { ClanCourtyardModel } from './ClanCourtyardModel';
@@ -21,6 +22,8 @@ import type { AquariumFish } from '../api';
 import { Character } from './Character';
 import { decorParts, petParts } from './models';
 import { Vox } from './Vox';
+import { drawNow } from './deep';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 
 // Limit the footprint in both orientations. Share measurements across the plan and visits.
@@ -82,10 +85,10 @@ export function InteriorStage({
     const [x, z] = placeOf(room !== null, cols, slot, poses[slot]);
     return [x, room !== null ? 0.035 : 0, z];
   };
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   useEffect(() => {
     if (!agent) return;
-    const id = setInterval(() => setNow(Date.now()), 5000);
+    const id = setInterval(() => setNow(townNow()), 5000);
     return () => clearInterval(id);
   }, [agent]);
   const w = cols * 11.2 + 8;
@@ -114,6 +117,7 @@ export function InteriorStage({
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0.3)}
       >
         <Release />
+        <DeepPicture />
         <Suspense fallback={null}>
           {shutter && <RoomShutter shutter={shutter} />}
           {detailedGraphics && (plan ? <color attach="background" args={[night ? '#344450' : '#cdd2c5']} /> : <RoomSky night={night}/>)}
@@ -221,7 +225,7 @@ function RoomShutter({ shutter }: { shutter: Shutter }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     shutter.current = () => {
-      gl.render(scene, camera);
+      drawNow(gl, scene, camera);
       const source = gl.domElement;
       const canvas = document.createElement('canvas');
       const scale = Math.min(1, 960 / Math.max(source.width, source.height));

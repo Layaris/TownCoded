@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { GameIcon } from './GameIcon';
 import { EMBLEM_ICON, type ClanEmblem } from '@towncoded/shared';
 import type { ClanWar, WarSide } from '../api';
@@ -32,7 +33,7 @@ export function WarCard({ war, tag }: { war?: ClanWar; tag: string }) {
     <div className="panel card stack" style={{ gap: 10, marginBottom: 16 }}>
       <h3 style={{ margin: 0 }}><GameIcon name="attack"/> {w.title}</h3>
       {war.now ? side(war.now, true) : <p className="faint" style={{ margin: 0 }}>{w.none}</p>}
-      {war.now && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{w.note(duration(war.endsAt - Date.now(), lang))}</p>}
+      {war.now && <p className="faint" style={{ margin: 0, fontSize: 12 }}>{w.note(duration(war.endsAt - townNow(), lang))}</p>}
       {war.last && (
         <>
           <b style={{ fontSize: 14 }}>{w.lastWeek}</b>

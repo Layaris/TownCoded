@@ -4,8 +4,8 @@ import {
   BAITS, BAIT_NAMES, ITEM_BY_ID, SKY_FISH_BY_ID, isBait,
   type AnglingNews, type AnglingView, type Bait, type TreasureClue, type TreasureNews, type TreasureView, type WorldSnapshot,
 } from '@towncoded/shared';
-import { ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { petVoice } from '../petVoice';
 import { cast, dig, onShore, onShoreNews, pull, reelIn, useShore, myLine } from '../three/shore';
 import { Basket } from './Baits';
@@ -218,7 +218,7 @@ export function Explore({ handle, world, treasure, onBasket }: { handle: string;
       if (item) petVoice(item);
       setNote('');
     } catch (e) {
-      setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
+      setNote(whyNot(e, t, w.errors));
     }
   };
   return (

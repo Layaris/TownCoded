@@ -5,11 +5,12 @@ import { RULES, doneAt, eyeAt, matoAt, paceAt, seeded, type AgentView, type Mato
 import { Character } from './Character';
 import { cliffs, roundCoast, turf } from './cliffs';
 import { FarDetail } from './FarDetail';
+import { Blades, stageMask } from './Grass';
 import { flowerShape, Heap, stoneShape, tuftShape } from './gardenShapes';
 import { ball, box, isleMaterial, model, pipe, ring, rod, type Bit } from './isleShapes';
 import { Landmark } from './Landmarks';
 import { landMaterial } from './lawn';
-import { treeParts } from './models';
+import { leafy, treeParts } from './models';
 import { Sparks } from './pitLook';
 import { CloudBanks, SkyDome } from './SkyDome';
 import { skyLight } from './skyLight';
@@ -19,6 +20,7 @@ import { useReducedMotion } from './useReducedMotion';
 import type { Walk } from './walkers';
 import { archers } from './archers';
 import { gallopOn, letGo, onGallop, type Gallop } from './yabusame';
+import { DeepPicture } from './DeepPicture';
 import { Release } from './Release';
 import { fightSound, footfall } from '../sfx';
 
@@ -43,6 +45,7 @@ export function YabusameScene(props: YabusameSceneProps) {
     <Canvas shadows={lite ? false : { type: THREE.PCFShadowMap }} dpr={[1, lite ? 1.25 : 1.75]} camera={{ fov: 58, near: 0.3, far: 420, position: [0, 4, 0] }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}>
       <Release />
+      <DeepPicture on={!lite} />
       <FarDetail />
       <fog attach="fog" args={[`#${light.horizon.clone().lerp(light.high, 0.35).getHexString()}`, 46, 190]} />
       <SkyDome light={light} night={0} still={false} />
@@ -446,7 +449,7 @@ function Track({ g }: { g: Gallop }) {
     shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     shape.setIndex(index);
     shape.computeVertexNormals();
-    const material = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 1, side: THREE.DoubleSide, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const material = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 1, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     material.onBeforeCompile = (s) => {
       s.uniforms.grain = { value: noiseTexture() };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLane; varying vec3 vSand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLane = uv; vSand = position;');
@@ -531,7 +534,7 @@ function Meadow({ g, season, lite }: { g: Gallop; season: SeasonTheme; lite: boo
     };
     const green = snowy ? ['#dfe8ee', '#c9d8dc'] : season === 'momiji' ? ['#b9a85c', '#cdbb6a', '#a58f4c'] : ['#7fae5c', '#9ac66c', '#6b9c54', '#b0d079'];
     const bloom = season === 'momiji' ? ['#e2703a', '#f0a64b', '#c94a34'] : ['#ffd0e0', '#fff3f7', '#ffe08a', '#c9b8ff'];
-    for (let i = 0; i < (lite ? 900 : 3000); i++) {
+    for (let i = 0; i < (lite ? 900 : 1500); i++) {
       const s = random() * g.ride.lap, p = g.ride.at(s), side = random() < 0.5 ? -1 : 1, off = side * (LANE + 0.2 + random() ** 1.7 * 9), x = p.x + Math.cos(p.yaw) * off, z = p.z - Math.sin(p.yaw) * off;
       if (apart(g, x, z) < LANE + 0.15) continue;
       const tall = 0.07 + random() * 0.12;
@@ -543,20 +546,37 @@ function Meadow({ g, season, lite }: { g: Gallop; season: SeasonTheme; lite: boo
       if (apart(g, x, z) < 6.5 || !free(g, x, z, 2.4)) continue;
       put(stoneShape(i), x, z, [r, r * 0.8, r], snowy ? '#e9eef4' : '#a9a7a3', -0.06);
     }
-    return { top, rock, plants: heap.build() };
+    const reach = Math.max(...coast.map((c) => c.d));
+    const field = stageMask(reach, (ctx) => {
+      // The track, and nothing past the edge of the land.
+      ctx.lineWidth = LANE * 2 + 0.2;
+      ctx.beginPath();
+      for (let s = 0; s <= g.ride.lap; s += 0.5) { const p = g.ride.at(s); ctx.lineTo(p.x, p.z); }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.rect(-reach, -reach, reach * 2, reach * 2);
+      coast.forEach(({ a, d }, i) => ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * (d - 0.8), Math.sin(a) * (d - 0.8)));
+      ctx.closePath();
+      ctx.fill('evenodd');
+    });
+    return { field, top, rock, plants: heap.build() };
   }, [g.ride, season, snowy, lite]);
-  const paint = useMemo(() => ({ land: landMaterial(null, snowy), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy]);
+  const paint = useMemo(() => ({ land: landMaterial(null, snowy, undefined, season), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy, season]);
   useEffect(() => () => {
     made.top.dispose();
     made.rock.dispose();
     made.plants.dispose();
+    made.field.mask.dispose();
   }, [made]);
   useEffect(() => () => {
     paint.land.dispose();
     paint.plants.dispose();
   }, [paint]);
+  const calm = useReducedMotion();
   return (
     <>
+      <Blades field={made.field} season={season} lite={lite} still={calm} green={snowy ? '#cfdbe0' : season === 'momiji' ? '#b9ae68' : '#7dab5c'} />
       <mesh geometry={made.top} material={paint.land} receiveShadow />
       <mesh geometry={made.rock} material={paint.land} />
       <mesh geometry={made.plants} material={paint.plants} receiveShadow />
@@ -602,7 +622,7 @@ function Festival({ g, season, world, lite }: { g: Gallop; season: SeasonTheme; 
   return (
     <>
       <mesh geometry={banners} material={isleMaterial()} castShadow receiveShadow />
-      {trees.map((t, i) => <Vox key={i} model={`tree:${t.kind}:${season}`} parts={() => treeParts(t.kind, season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
+      {trees.map((t, i) => <Vox key={i} model={`tree:${leafy(t.kind, season)}:${season}`} parts={() => treeParts(leafy(t.kind, season), season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
       <group position={[gate.x, 0, gate.z]} rotation-y={gate.yaw} scale={1.5}><Landmark id="great_torii" fallback={null} night={0.35} snowy={snowy} /></group>
       <group scale={1.1}><Landmark id="sky_pagoda" fallback={null} night={0.45} snowy={snowy} /></group>
       {crowd.map((c) => (

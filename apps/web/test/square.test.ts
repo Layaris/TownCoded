@@ -13,8 +13,9 @@ function measure(file: string) {
 describe('the great square (scripts/places/square.mjs)', () => {
   it('every piece has only dyes that the game knows and a light copy', () => {
     // Who was sculpted again leaves the first file behind for the pages still open.
-    const all = readdirSync(folder), files = [...new Map(all.sort().map((file) => [file.replace(/(-v\d)?\.glb$/, ''), file])).values()];
-    expect(files.length).toBe(28);
+    const all = readdirSync(folder).filter((file) => file.endsWith('.glb')), files = [...new Map(all.sort().map((file) => [file.replace(/(-v\d)?\.glb$/, ''), file])).values()];
+    // The four hosts of the fair are creatures now (scripts/creatures/hosts.py).
+    expect(files.length).toBe(24);
     for (const file of files) {
       const { dyes, triangles } = measure(file);
       for (const dye of dyes) expect(['still', 'dye-a', 'dye-b', 'dye-c', 'accent', 'spark'], file).toContain(dye);

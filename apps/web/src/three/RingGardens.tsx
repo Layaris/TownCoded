@@ -157,7 +157,7 @@ function GardenBatch({ name, shapes, children, material }: { name: string; shape
   return (
     <instancedMesh ref={ref} name={name} args={[undefined, undefined, shapes.length]} raycast={() => {}} receiveShadow>
       {children}
-      <primitive object={material ?? thinMaterial()} attach="material" />
+      <primitive object={material ?? thinMaterial(true)} attach="material" />
     </instancedMesh>
   );
 }

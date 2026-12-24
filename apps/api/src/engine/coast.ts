@@ -92,6 +92,22 @@ export abstract class EngineCoast extends EngineCore {
     });
   }
 
+  /** Newest first, put in order here (SQLite counts every row twice when it sorts them), and each spirit read once. */
+  private museum(island: number): Pick<CoastView, 'relics' | 'museum'> {
+    return this.still(`museum:${island}`, () => {
+      const relics = this.all<{ relic: Relic; donor: number; at: number }>('SELECT relic, donor, at FROM relic_cases WHERE island = ?', island);
+      const cases = this.all<{ species: string; discovered: number; grams: number; mm: number; caught: number; first_agent: number; best_agent: number }>(
+        'SELECT species, discovered, grams, mm, caught, first_agent, best_agent FROM marine_cases WHERE island = ?', island);
+      const names = this.namesOf([...relics.map((r) => r.donor), ...cases.flatMap((c) => [c.first_agent, c.best_agent])]);
+      return {
+        relics: relics.filter((r) => names.has(r.donor)).sort((x, y) => y.at - x.at).map((r) => ({ relic: r.relic, donor: names.get(r.donor)!.handle, at: r.at })),
+        museum: cases.filter((c) => names.has(c.first_agent) && names.has(c.best_agent))
+          .sort((x, y) => y.discovered - x.discovered || (x.species < y.species ? -1 : 1))
+          .map(({ first_agent, best_agent, ...c }) => ({ ...c, first: names.get(first_agent)!.handle, best: names.get(best_agent)!.handle })),
+      };
+    });
+  }
+
   protected coastView(a: AgentRow): CoastView {
     const island = this.islandOfAgent(a);
     const state = this.larder(a.owner_id!);
@@ -99,13 +115,7 @@ export abstract class EngineCoast extends EngineCore {
       ...state,
       voyages: { ...state.voyages ?? { best: {}, finds: {} }, routes: this.routes() },
       net: this.net(island, a.owner_id!),
-      relics: this.all<CoastView['relics'][number]>(
-        `SELECT r.relic, a.handle AS donor, r.at FROM relic_cases r JOIN agents a ON a.id = r.donor
-         WHERE r.island = ? ORDER BY r.at DESC`, island),
-      museum: this.all<CoastView['museum'][number]>(`SELECT m.species, m.discovered, m.grams, m.mm, m.caught,
-        f.handle AS first, b.handle AS best FROM marine_cases m
-        JOIN agents f ON f.id = m.first_agent JOIN agents b ON b.id = m.best_agent
-        WHERE m.island = ? ORDER BY m.discovered DESC, m.species`, island),
+      ...this.museum(island),
     };
   }
 

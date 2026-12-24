@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { GameView, IsleGameKind } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { navigate } from '../router';
 import { play as sound } from '../sfx';
 import './fight.css';
@@ -11,7 +12,7 @@ export const isleAct = <T,>(handle: string, body: Record<string, unknown>) => ap
 export const ICON: Record<IsleGameKind, string> = { tag: '👹', hide: '🙈', hill: '🚩', bomb: '🎆', ghost: '👻' };
 export const useWhy = () => {
   const { t } = useLang();
-  return (e: unknown) => (e instanceof ApiError ? t.isle.errors[e.code] ?? t.common.error : t.common.error);
+  return (e: unknown) => whyNot(e, t, t.isle.errors);
 };
 
 type Call = { type: 'game_call'; g: GameView; from: string | null; me: string };

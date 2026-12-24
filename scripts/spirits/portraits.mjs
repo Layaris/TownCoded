@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = 2, here = dirname(fileURLToPath(import.meta.url));
+const VERSION = 3, here = dirname(fileURLToPath(import.meta.url));
 const CLASSES = {
   ninja: ['#3b2f68', -0.5, { hair: 'spiky', hairColor: '#1b1b1f', eyes: '#7b2cbf', outfit: 'starlight_robe' }],
   samurai: ['#2f5b8c', 0.5, { hair: 'messy', hairColor: '#5b3a29', eyes: '#2b2b33', outfit: 'hakama', arms: 'bokken', fight: ['guard', 0.4] }],
