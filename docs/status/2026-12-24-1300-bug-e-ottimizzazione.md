@@ -19,7 +19,7 @@ Asked by the owner, database and Cloudflare first. Branch `claude/project-thread
 - Notices on the phone came in English with names of the code for 86 types out of 95. The champion of the week was "undefined" in the inbox.
 - Errors and page titles are in the player's language, a broken scene or window no longer closes the page.
 
-**Tried**: all the tests; 120,000 random moves compared between the old and the new game; two years simulated; 102 descents down to floor 90; pages with
+**Tried**: all the tests; migration 81 on a made-up town with 400,000 blocks and 40 clans (0.1 s); 120,000 random moves compared between the old and the new game; two years simulated; 102 descents down to floor 90; pages with
 several browsers, network cut, server stopped, wrong clock, touch on six sizes. A trial merge with `cekvs9` (new monsters) and `jpfqrz` (blue lion) had
 no conflict and its tests passed. `bydn7y` (catalogue) has one conflict in `scripts/catalogue/list.mjs`.
 **Never tried**: real people together, a real phone, migration 81 on a copy of the real database (only on made-up towns).
