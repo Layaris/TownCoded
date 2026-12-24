@@ -1,6 +1,9 @@
 const PING_MS = 50_000;
 /** How long the town may take to answer when the phone says that the network is back. */
 const ANSWER_MS = 4000;
+/** The network is back for the device, or another line of this page has found the town again. */
+const BACK = ['online', 'tc-line'];
+export const lineBack = () => window.dispatchEvent(new Event('tc-line'));
 
 /**
  * Keeps an eye on a live line. A phone that slept or changed network keeps a socket that looks open and carries nothing:
@@ -28,13 +31,13 @@ export function watchLine(socket: () => WebSocket | null, again: () => void): { 
     ask();
     check = setTimeout(() => asked && open() && again(), ANSWER_MS);
   };
-  window.addEventListener('online', back);
+  for (const e of BACK) window.addEventListener(e, back);
   return {
     heard: () => (asked = 0),
     stop: () => {
       clearInterval(beat);
       clearTimeout(check);
-      window.removeEventListener('online', back);
+      for (const e of BACK) window.removeEventListener(e, back);
     },
   };
 }

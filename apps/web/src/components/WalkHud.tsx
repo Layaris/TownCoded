@@ -1,6 +1,6 @@
 import { watchLine } from '../line';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
-import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type AloneNews, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, around, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type AloneNews, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { whyNot } from '../why';
@@ -63,7 +63,7 @@ const FIGHT_STAND_MS = 1800;
 
 /** Where a spirit is and what its body does, as it is told to the island. */
 export const stepOf = (w: Walk) =>
-  JSON.stringify([...[w.x, w.z, Math.max(w.y, -20), w.yaw].map((n) => Math.round(n * 100)), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
+  JSON.stringify([...[w.x, w.z, Math.max(w.y, -20)].map((n) => Math.round(n * 100)), around(w.yaw), ...(w.wind ? [STROLL_MOVE.wind] : w.cloud ? [STROLL_MOVE.cloud] : w.flap ? [STROLL_MOVE.flap] : w.glide ? [STROLL_MOVE.glide] : w.slide ? [STROLL_MOVE.slide] : w.crouch ? [STROLL_MOVE.crouch] : [])]);
 
 /** Keeps the walking socket open and tells the island where the spirit is. */
 function useBroadcast(handle: string, off: boolean) {

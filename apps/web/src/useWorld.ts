@@ -1,4 +1,4 @@
-import { watchLine } from './line';
+import { lineBack, watchLine } from './line';
 import { useEffect, useRef, useState } from 'react';
 import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
@@ -32,6 +32,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let gotSnapshot = false;
     let polling = false;
     let polls = 0;
+    let down = false;
     let lastNow = 0;
     let loops = 0;
 
@@ -50,6 +51,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       // One polling loop at most (a failed retry of the socket calls this again).
       if (polling) return;
       polling = true;
+      down = true;
       const gen = ++loops;
       // A loop stops for good when the socket comes back; a later fallback starts a new one.
       const stale = () => closed || !polling || gen !== loops;
@@ -64,8 +66,12 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
             // The socket may have come back (or the island changed) while this request was out.
             if (stale()) return;
             accept(snap);
+            // The town answers again after it did not: the line is worth a try at once.
+            if (down) connect();
+            down = false;
           } catch {
             if (stale()) return;
+            down = true;
             setStatus('offline');
           }
         }
@@ -85,6 +91,8 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/api/v1/live?island=${island}`);
       ws.onopen = () => {
+        // Whoever walks here speaks on a line of its own, which waits longer and longer between two tries.
+        if (failures.current) lineBack();
         failures.current = 0;
         polling = false;
         clearTimeout(poll);
