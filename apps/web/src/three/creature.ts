@@ -25,6 +25,7 @@ const FILES: Record<string, string> = {
   'foe:jelly': 'deep-jelly', 'foe:drowned': 'deep-drowned', 'foe:shark': 'deep-shark', 'foe:shell': 'deep-shell', 'foe:heike': 'deep-heike',
   'foe:bones': 'bone-bones', 'foe:weasel': 'bone-weasel', 'foe:cloth': 'bone-cloth', 'foe:tree': 'bone-tree', 'foe:gasha': 'bone-gasha',
   'foe:wheel': 'peak-wheel', 'foe:statue': 'peak-statue', 'foe:thunder': 'peak-thunder', 'foe:rat': 'peak-rat', 'foe:orochi': 'peak-orochi',
+  'foe:fugu': 'deep-fugu', 'foe:octopus': 'deep-octopus', 'foe:well': 'bone-well', 'foe:rider': 'bone-rider', 'foe:drum': 'peak-drum', 'foe:fujin': 'peak-fujin',
   'host:suzu': 'host-suzu', 'host:ren': 'host-ren', 'host:nami': 'host-nami', 'host:kumo': 'host-kumo', 'host:traveler': 'traveler',
   'familiar:rabbit': 'rabbit', 'familiar:rabbit:legend': 'rabbit-legend',
 };

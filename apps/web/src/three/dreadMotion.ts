@@ -813,6 +813,410 @@ const orochi: Pose = (o, set, s) => {
   if (o.pose === 'hit3') wave(set, '', o.now, -0.5, 0, 0.35, 9);
 };
 
+// --- One more common and a champion for each dungeon
+
+/** Arms or tentacles tail2..tail9, right ones first, front to back: which way each one points. */
+const AROUND = [[0.35, 0.94], [0.92, 0.4], [0.93, -0.38], [0.38, -0.92], [-0.35, 0.94], [-0.92, 0.4], [-0.93, -0.38], [-0.38, -0.92]] as const;
+
+const fugu: Pose = (o, set, s) => {
+  // In the air as in the water: it rows with two small fins and pretends to have somewhere to go.
+  Object.assign(s, { y: 0.1 + sin(o.now * 2.1 + o.seed) * 0.08, wide: 0.84, tall: 0.86, roll: sin(o.now * 1.3 + o.seed) * 0.08, lean: min(0.22, o.speed * 0.09) });
+  let [fin, rate] = [0.32, 13 + o.speed * 4];
+  set('head', 0, sin(o.now * 0.8) * 0.06);
+  for (const [i, b] of ['tail', 'tip', 'end'].entries()) set(b, 0, sin(o.now * (5 + o.speed * 3) - i * 0.9) * (0.2 + i * 0.12));
+  set('jaw', pulse(o.now, 1.7, 6) * 0.3);
+  if (o.pose === 'wind') {
+    // It swallows all the air there is.
+    const k = ease(o.t / 0.8), shake = sin(o.now * 47) * 0.02 * k;
+    Object.assign(s, { y: s.y + 0.22 * k, wide: 0.84 + 0.36 * k + shake, tall: 0.86 + 0.34 * k - shake, lean: -0.2 * k, roll: 0 });
+    set('jaw', 0.65 * (1 - k * 0.7));
+    [fin, rate] = [0.55, 34];
+  } else if (o.pose === 'hit') {
+    // Round as a bell, spines everywhere, slowly turning.
+    const pop = max(0, 1 - o.t / 0.35);
+    Object.assign(s, { y: s.y + 0.2, wide: 1.26 + pop * 0.16, tall: 1.24 + pop * 0.12, lean: 0, turn: o.t * 2.6, roll: sin(o.now * 3) * 0.1 });
+    set('jaw', 0.05);
+    [fin, rate] = [0.7, 40];
+  } else if (o.pose === 'stun') {
+    // No air left: a purse on the boards.
+    Object.assign(s, { y: -0.2 + sin(o.now * 2) * 0.01, wide: 0.92, tall: 0.56, lean: 0.12, roll: 0.28 + sin(o.now * 9) * 0.04 });
+    set('jaw', 0.5 + sin(o.now * 9) * 0.15);
+    [fin, rate] = [0.18, 7];
+  }
+  set('wingR', 0, sin(o.now * rate) * fin, 0.12);
+  set('wingL', 0, -sin(o.now * rate) * fin, -0.12);
+  set('wingRb', 0, sin(o.now * rate - 0.9) * fin);
+  set('wingLb', 0, -sin(o.now * rate - 0.9) * fin);
+};
+const octopus: Pose = (o, set, s) => {
+  // The bag breathes; the arms go ahead one after the other and pull the rest.
+  const breath = sin(o.now * 1.5), go = min(1, o.speed / 1.5);
+  Object.assign(s, { y: 0.02 + abs(sin(o.stride)) * 0.05 * go, wide: 1 + breath * 0.015, tall: 1 - breath * 0.02, roll: sin(o.stride) * 0.04 * go });
+  const arm: [number, number, number][] = AROUND.map((_, i) => {
+    const a = o.now * 1.3 + i * 1.7, step = max(0, sin(o.stride + (i % 2) * PI)) * go;
+    return i % 4 ? [sin(a) * 0.05 + step * 0.35, sin(a - 0.9) * 0.10 - step * 0.2, sin(a - 1.8) * 0.2] : [sin(a) * 0.08, sin(a - 0.9) * 0.14, sin(a - 1.8) * 0.28];
+  });
+  set('head', 0.03 + breath * 0.02, sin(o.now * 0.6 + o.seed) * 0.16 * (1 - go));
+  set('tail', breath * 0.05 + go * 0.1, 0, sin(o.now * 0.9) * 0.05);
+  set('tip', breath * 0.05, 0, sin(o.now * 0.9 - 0.8) * 0.07);
+  if (o.pose === 'wind') {
+    // Four arms as high as the gate it wears.
+    const k = ease(o.t / 0.65);
+    for (const i of [0, 1, 4, 5]) arm[i] = [(i % 4 ? 1.15 : 0.75) * k, 0.3 * k + sin(o.now * 26 + i) * 0.03, -0.45 * k];
+    set('head', -0.22 * k);
+    set('tail', -0.2 * k);
+    s.lean = -0.08 * k;
+    s.y = 0.12 * k;
+  } else if (o.pose === 'hit') {
+    for (const i of [0, 1, 4, 5]) arm[i] = i % 4 ? [-0.1, 0.02, -0.25] : [-0.42, -0.55, -0.35];
+    set('head', 0.3);
+    set('tail', 0.22);
+    s.lean = 0.1;
+    s.y = -0.05;
+  } else if (o.pose === 'wind2') {
+    // Everything twists to one side, like a towel.
+    const k = ease(o.t / 0.7);
+    s.twist = -0.9 * k;
+    s.y = -0.06 * k;
+    for (let i = 0; i < 8; i++) arm[i] = [0.12 * k, -0.1 * k, 0.65 * k];
+    set('head', 0.12 * k, 0.6 * k);
+    set('tail', 0, 0, 0.2 * k);
+  } else if (o.pose === 'hit2') {
+    s.turn = o.t * 5.2;
+    s.y = 0.06;
+    for (let i = 0; i < 8; i++) arm[i] = [0.1 + sin(o.now * 9 + i * 2) * 0.06, -0.06, -0.35];
+    set('tail', -0.25);
+    set('tip', -0.2);
+  } else if (o.pose === 'wind3') {
+    // It fills itself with ink.
+    const k = ease(o.t / 0.6);
+    Object.assign(s, { wide: 1 + 0.12 * k + sin(o.now * 40) * 0.008 * k, tall: 1 + 0.08 * k, lean: -0.16 * k });
+    set('head', -0.2 * k);
+    set('tail', -0.25 * k);
+    set('jaw', 0, 0.4 * k);
+    for (let i = 0; i < 8; i++) arm[i] = [0.25 * k, 0.2 * k, 0.5 * k];
+  } else if (o.pose === 'hit3') {
+    const push = pulse(o.now, 12);
+    Object.assign(s, { wide: 0.95 + push * 0.06, tall: 1.02 - push * 0.05, lean: 0.14 });
+    set('head', 0.2 + push * 0.08);
+    set('tail', 0.2);
+    set('jaw', 0.3 * push, -0.3);
+    for (let i = 0; i < 8; i++) arm[i] = [0.05 + push * 0.1, 0.1, 0.3];
+  } else if (o.pose === 'stun' || o.pose === 'down') {
+    // Without ink and without pride: a red carpet with two eyes.
+    Object.assign(s, { y: -0.1, wide: 1.08, tall: 0.8, lean: 0.06, roll: sin(o.now * 1.8) * 0.04 });
+    set('head', 0.2, sin(o.now * 2.2) * 0.2, 0.15 + sin(o.now * 2.2) * 0.06);
+    set('tail', 0.35, 0, 0.3);
+    set('tip', 0.35, 0, 0.3);
+    for (let i = 0; i < 8; i++) arm[i] = [i % 4 ? -0.02 : -0.5, i % 4 ? 0 : -0.5, -0.35 + sin(o.now * 2 + i) * 0.06];
+  }
+  AROUND.forEach(([x, z], i) => {
+    for (const [j, b] of ['tail', 'tip', 'end'].entries()) set(`${b}${i + 2}`, -z * arm[i]![j]!, 0, x * arm[i]![j]!);
+  });
+};
+const well: Pose = (o, set, s) => {
+  // Nobody saw it move: it hops, stones and all, and the stones knock.
+  const go = min(1, o.speed / 0.9);
+  s.y = abs(sin(o.stride * 1.6)) * 0.14 * go;
+  s.roll = sin(o.stride * 1.6) * 0.07 * go;
+  s.tall = 1 - max(0, cos(o.stride * 3.2)) * 0.03 * go;
+  set('body', 0.06 + sin(o.now * 1.1) * 0.04, sin(o.now * 0.5 + o.seed) * 0.14, sin(o.now * 0.8) * 0.04);
+  set('head', 0.12 + sin(o.now * 0.9) * 0.05, sin(o.now * 0.5 + o.seed) * 0.2, 0.2 + sin(o.now * 0.7) * 0.07);
+  wave(set, '', o.now, 0.03, 0, 0.05, 1.5);
+  set('frontR', sin(o.now * 1.3) * 0.08);
+  set('frontRb', -0.1 + sin(o.now * 2.6) * 0.07);
+  set('frontL', sin(o.now * 1.3 + 1) * 0.07);
+  set('frontLb', sin(o.now * 1.9) * 0.05);
+  if (o.pose === 'wind') {
+    // Each number, one plate.
+    const k = ease(o.t / 0.2);
+    set('body', -0.12 * k, 0.45 * k);
+    set('frontL', -0.7 * k, 0, -0.55 * k);
+    set('frontLb', -0.9 * k);
+    set('head', 0.05, -0.3 * k, 0.1);
+  } else if (o.pose === 'hit') {
+    set('body', 0.3, -0.42);
+    set('frontL', -0.55, -0.3, -0.1);
+    set('frontLb', 0.5);
+    set('head', -0.18, 0.25, 0.1);
+  } else if (o.pose === 'wind2') {
+    // Nine. She bends back, slowly, further than a back can.
+    const k = ease(o.t / 0.75);
+    set('body', -0.42 * k, 0, sin(o.now * 33) * 0.02 * k);
+    set('head', -0.6 * k, 0, sin(o.now * 37) * 0.05 * k);
+    set('frontR', -0.4 * k, 0, 0.8 * k);
+    set('frontL', -0.4 * k, 0, -0.8 * k);
+    set('frontRb', -0.6 * k);
+    set('frontLb', -0.6 * k);
+  } else if (o.pose === 'hit2') {
+    set('body', 0.34 + sin(o.now * 30) * 0.03);
+    set('head', -0.32, sin(o.now * 41) * 0.1, sin(o.now * 34) * 0.08);
+    set('frontR', -0.15, 0, 1.0);
+    set('frontL', -0.15, 0, -1.0);
+    // The hair stands behind her as in a storm.
+    for (const [i, b] of ['tail', 'tip', 'end'].entries()) set(b, 0.75 - i * 0.1 + sin(o.now * 17 - i) * 0.15, 0, sin(o.now * 13 - i) * 0.15);
+  } else if (o.pose === 'stun') {
+    // Over the edge, crying in her hair.
+    set('body', 0.62 + sin(o.now * 7) * 0.03);
+    set('head', 0.55 + sin(o.now * 7) * 0.05, 0, 0.1);
+    set('frontR', 0.35, 0, -0.1);
+    set('frontL', 0.35, 0, 0.1);
+    set('frontRb', 0.3);
+    set('frontLb', 0.3);
+  }
+};
+const rider: Pose = (o, set, s) => {
+  // The horse as a horse; above it he sits still, as he was taught.
+  const go = min(1, o.speed / 2), fast = max(0, min(1, (o.speed - 3) / 3)), a = o.stride * 1.05;
+  const leg = (n: string, phase: number) => {
+    const front = n.startsWith('front');
+    set(n, sin(a + phase) * (0.5 + fast * 0.35) * go);
+    set(`${n}b`, max(0, cos(a + phase)) * (front ? 0.85 : -0.75) * go);
+  };
+  leg('frontR', 0);
+  leg('frontL', PI * (1 - fast * 0.75));
+  leg('backR', PI + fast * 0.4);
+  leg('backL', fast * PI * 0.8);
+  s.y = abs(sin(a)) * 0.08 * go;
+  s.lean = sin(a) * 0.08 * fast;
+  set('body', sin(o.now * 1.6) * 0.012);
+  set('head', 0.05 + sin(o.now * 1.6) * 0.05 + sin(a) * 0.1 * go, sin(o.now * 0.7 + o.seed) * 0.14 * (1 - go));
+  set('jaw', 0.05 + pulse(o.now, 1.9, 5) * 0.2);
+  if (go < 0.1 && pulse(o.now, 0.9, 10) > 0.05) set('frontL', -0.5 * pulse(o.now, 0.9, 10)), set('frontLb', 0.9 * pulse(o.now, 0.9, 10));
+  wave(set, '', o.now, 0.1 + go * 0.3, 0, 0.12, 2.6);
+  set('rider', 0.02 - sin(a) * 0.05 * go, sin(o.now * 0.6) * 0.05);
+  set('armR', sin(o.now * 1.3) * 0.03);
+  set('armL', 0);
+  // The head looks where he goes. The rest cannot.
+  set('lost', 0, sin(o.now * 0.8 + o.seed) * 0.35, sin(o.now * 0.5) * 0.06);
+  const rear = (k: number) => {
+    s.lean = -0.42 * k;
+    s.y = 0.12 * k;
+    s.z = -0.1 * k;
+    set('frontR', -0.95 * k + sin(o.now * 13) * 0.15 * k);
+    set('frontRb', 1.25 * k);
+    set('frontL', -0.7 * k - sin(o.now * 13) * 0.15 * k);
+    set('frontLb', 1.35 * k);
+    set('backR', 0.42 * k);
+    set('backL', 0.32 * k);
+    set('head', -0.25 * k);
+    set('jaw', 0.6 * k);
+  };
+  if (o.pose === 'wind') {
+    // Up on two legs, the blade to the sky.
+    const k = ease(o.t / 0.5);
+    rear(k);
+    set('rider', 0.3 * k);
+    set('armR', -0.9 * k);
+    set('gripR', -0.3 * k);
+  } else if (o.pose === 'hit') {
+    set('rider', 0.42);
+    set('armR', 0.1);
+    set('elbowR', 0.25);
+    set('gripR', 0.35);
+    set('head', 0.28);
+    set('jaw', 0.5);
+    set('tail', 0.85);
+    set('tip', 0.35);
+  } else if (o.pose === 'wind2') {
+    const k = ease(o.t / 0.5);
+    set('rider', -0.05 * k, -0.95 * k, -0.12 * k);
+    set('armR', -0.5 * k, 0, 0.6 * k);
+    set('elbowR', -0.4 * k);
+    set('gripR', 0.7 * k);
+    set('head', 0.1, 0.3 * k);
+  } else if (o.pose === 'hit2') {
+    set('rider', 0.3, 1.05, 0.15);
+    set('armR', 0.1, 0.35, 0.25);
+    set('elbowR', 0.2);
+    set('gripR', 0.95);
+    set('head', -0.1, -0.2);
+    s.z = 0.15;
+  } else if (o.pose === 'wind3') {
+    // One arm back, with himself in the hand.
+    const k = ease(o.t / 0.5);
+    set('rider', -0.2 * k, 0.75 * k);
+    set('armL', 0.9 * k, 0, -0.7 * k);
+    set('elbowL', -0.7 * k);
+    set('lost', 0, o.t * 9);
+    set('head', -0.2 * k);
+  } else if (o.pose === 'hit3') {
+    set('rider', 0.3, -0.7);
+    set('armL', -1.25, 0, -0.1);
+    set('elbowL', 0.35);
+    set('lost', o.now * 14);
+    set('head', 0.15);
+  } else if (o.pose === 'stun') {
+    // The horse on its knees, he bent over: which way is up?
+    s.y = -0.24;
+    s.lean = 0.16;
+    s.roll = sin(o.now * 2) * 0.03;
+    for (const side of ['R', 'L']) {
+      set(`front${side}`, -0.95, 0, side === 'R' ? 0.15 : -0.15);
+      set(`front${side}b`, 1.7);
+      set(`back${side}`, 0.12);
+      set(`back${side}b`, -0.25);
+    }
+    set('head', 0.45 + sin(o.now * 2.4) * 0.05, 0, sin(o.now * 2.4) * 0.08);
+    set('rider', 0.5 + sin(o.now * 2) * 0.05, 0, 0.2);
+    set('armR', 0.45, 0, 0.1);
+    set('gripR', -0.2);
+    set('armL', 0.3);
+    set('lost', 0, sin(o.now * 6) * 0.5, sin(o.now * 6) * 0.3);
+  }
+};
+const drum: Pose = (o, set, s) => {
+  // It cannot stand still: a foot that keeps the time, the sticks that answer.
+  twoFeet(o, set, s, 0.75, 0.1);
+  const go = min(1, o.speed / 1.5), beat = (o.now * 1.7 + o.seed) % 1, tap = beat < 0.3 ? sin((beat / 0.3) * PI) : 0, half = (o.now * 0.85 + o.seed) % 1 < 0.5;
+  s.roll = sin(o.stride) * 0.09 * go;
+  s.tall = 1 - tap * 0.035;
+  s.wide = 1 + tap * 0.02;
+  set('frontR', half ? 0.1 - tap * 0.3 : 0.1);
+  set('frontL', half ? 0.1 : 0.1 - tap * 0.3);
+  // The drum is all head: it does not nod by itself.
+  set('head', 0);
+  set('eyes', sin(o.now * 0.9) * 0.06, sin(o.now * 0.7 + o.seed) * 0.14);
+  set('frontRb', 0);
+  set('frontLb', 0);
+  set('jaw', 0.02 + tap * 0.05);
+  if (o.pose === 'wind') {
+    // Sticks up, everybody holds their breath.
+    const k = ease(o.t / 0.3);
+    set('body', -0.18 * k);
+    set('frontR', -1.35 * k, 0, 0.35 * k);
+    set('frontL', -1.35 * k, 0, -0.35 * k);
+    set('frontRb', -0.35 * k);
+    set('frontLb', -0.35 * k);
+    set('jaw', 0.18 * k);
+    s.y = 0.16 * out(o.t / 0.3);
+    s.tall = 1 + 0.06 * k;
+  } else if (o.pose === 'hit') {
+    // Both on its own skin, and the skin answers.
+    const ring = Math.exp(-o.t * 7);
+    set('body', 0.24);
+    set('frontR', 0.15, -0.75);
+    set('frontL', 0.15, 0.75);
+    set('frontRb', 0.25);
+    set('frontLb', 0.25);
+    set('jaw', 0.3);
+    s.wide = 1 + ring * 0.14 * cos(o.t * 42);
+    s.tall = 1 - ring * 0.12 * cos(o.t * 42);
+    s.y = -0.03;
+  } else if (o.pose === 'wind2') {
+    const k = ease(o.t / 0.5);
+    set('body', -0.22 * k, 0.5 * k);
+    set('frontR', -2.2 * k, 0, 0.4 * k);
+    set('frontRb', -0.4 * k);
+    set('frontL', -0.5 * k, 0, -0.3 * k);
+    set('jaw', 0.12 * k);
+    set('backR', 0.3 * k);
+  } else if (o.pose === 'hit2') {
+    set('body', 0.42, -0.45);
+    set('frontR', -0.35, -0.3);
+    set('frontRb', 0.55);
+    set('gripR', 0.7);
+    set('frontL', 0.4, 0, -0.4);
+    set('jaw', 0.32);
+    set('backL', -0.45);
+    s.z = 0.25;
+  } else if (o.pose === 'stun') {
+    dizzy(o, set);
+    set('head', 0, 0, sin(o.now * 5) * 0.12);
+    set('eyes', cos(o.now * 6) * 0.2, sin(o.now * 6) * 0.2);
+    s.wide = 1 + sin(o.now * 11) * 0.015;
+    set('jaw', 0.2);
+    set('frontR', 0.45, 0, 0.15);
+    set('frontL', 0.45, 0, -0.15);
+  }
+};
+const fujin: Pose = (o, set, s) => {
+  // He walks a hand above the boards. The bag pulls him, he holds it.
+  const go = min(1, o.speed / 1.6), pull = sin(o.now * 1.9);
+  Object.assign(s, { y: 0.12 + sin(o.now * 1.7) * 0.07, lean: 0.18 * go, roll: sin(o.now * 1.1) * 0.05 });
+  set('backR', 0.1 + sin(o.stride) * 0.35 * go, 0, 0.05);
+  set('backL', -0.2 - sin(o.stride) * 0.35 * go, 0, -0.05);
+  set('backRb', 0.35 + 0.2 * go);
+  set('backLb', 0.2 + 0.2 * go);
+  set('body', sin(o.now * 1.7) * 0.03, sin(o.now * 0.8) * 0.08);
+  set('head', 0.05, sin(o.now * 0.7 + o.seed) * 0.2, sin(o.now * 0.9) * 0.05);
+  set('jaw', 0.05 + pulse(o.now, 1.4, 4) * 0.25);
+  set('sack', pull * 0.05, sin(o.now * 1.2) * 0.05, cos(o.now * 1.4) * 0.04);
+  set('frontR', pull * 0.05);
+  set('frontL', -pull * 0.05);
+  wave(set, '', o.now, 0.25 + go * 0.4, 0, 0.24, 4.2);
+  if (o.pose === 'wind') {
+    // The bag breathes in; so does he.
+    const k = ease(o.t / 0.8);
+    set('body', -0.42 * k);
+    set('sack', -0.28 * k, 0, sin(o.now * 31) * 0.015 * k);
+    set('head', 0.2 * k);
+    set('jaw', 0.1);
+    set('backR', 0.45 * k);
+    set('backL', -0.5 * k);
+    Object.assign(s, { y: 0.12 + 0.3 * k, z: -0.25 * k, wide: 1 + 0.05 * k, lean: 0 });
+  } else if (o.pose === 'hit') {
+    set('body', 0.55 + sin(o.now * 38) * 0.012);
+    set('sack', 0.42, 0, sin(o.now * 26) * 0.03);
+    set('frontR', -0.2);
+    set('frontL', -0.2);
+    set('head', -0.42);
+    set('jaw', 0.75);
+    set('backR', 0.75);
+    set('backL', 0.45);
+    wave(set, '', o.now, 1.1, 0, 0.35, 19);
+    Object.assign(s, { y: 0.24, z: 0.15, lean: 0.08 });
+  } else if (o.pose === 'wind2') {
+    const k = ease(o.t / 0.45);
+    s.twist = -0.8 * k;
+    set('body', 0.12 * k, 0, 0.22 * k);
+    set('sack', 0, 0, 0.15 * k);
+    set('backRb', 0.9 * k);
+  } else if (o.pose === 'hit2') {
+    // He dances, and where he looks the air turns.
+    Object.assign(s, { turn: o.t * 7.5, y: 0.45 + sin(o.now * 5) * 0.1 });
+    set('body', 0.1, 0, sin(o.now * 5) * 0.2);
+    set('sack', 0, 0, sin(o.now * 5 - 0.6) * 0.18);
+    set('backR', -0.7);
+    set('backRb', 1.25);
+    set('backL', 0.25);
+    set('jaw', 0.6);
+    wave(set, '', o.now, 1.2, 0, 0.3, 11);
+  } else if (o.pose === 'wind3') {
+    // Up, with all of them inside.
+    const k = ease(o.t / 0.9);
+    Object.assign(s, { y: 0.12 + 0.75 * k, wide: 1 + 0.06 * k + sin(o.now * 44) * 0.01 * k, tall: 1 + 0.04 * k });
+    set('body', -0.3 * k);
+    set('sack', -0.2 * k);
+    set('head', -0.25 * k);
+    set('backR', -0.8 * k);
+    set('backL', -0.8 * k);
+    set('backRb', 1.3 * k);
+    set('backLb', 1.3 * k);
+  } else if (o.pose === 'hit3') {
+    set('body', 0.4);
+    set('sack', 0.35, 0, sin(o.now * 30) * 0.04);
+    set('head', -0.3);
+    set('jaw', 0.85);
+    set('backR', 0.2, 0, 0.35);
+    set('backL', 0.2, 0, -0.35);
+    wave(set, '', o.now, 1.3, 0, 0.3, 17);
+    s.y = 0.12 + 0.6 * max(0, 1 - o.t / 0.22);
+  } else if (o.pose === 'stun') {
+    // The bag is empty and hangs on his head.
+    Object.assign(s, { y: -0.05, roll: sin(o.now * 2) * 0.05 });
+    set('body', 0.35, 0, sin(o.now * 2) * 0.06);
+    set('sack', 0.5, 0, 0.12);
+    set('head', 0.35 + sin(o.now * 5) * 0.06, cos(o.now * 5) * 0.16, sin(o.now * 5) * 0.12);
+    set('jaw', 0.5 + sin(o.now * 8) * 0.12);
+    set('backR', -0.3);
+    set('backL', -0.3);
+    set('backRb', 0.7);
+    set('backLb', 0.7);
+    wave(set, '', o.now, -0.1, 0, 0.04, 1);
+  }
+};
+
 /** How each goes down for good. The body starts from its helpless pose, with nothing left that holds it up. */
 const FALLS: Partial<Record<FoeKind, (k: number, set: SetBone, s: Stance) => void>> = {
   drowned: (k, set, s) => {
@@ -827,8 +1231,8 @@ const FALLS: Partial<Record<FoeKind, (k: number, set: SetBone, s: Stance) => voi
     set('jaw', 0.5);
     set('frontL', -0.5, 0, 1.1 * k);
     set('frontR', -0.5, 0, -1.1 * k);
-    set('hindL', -0.7 * k);
-    set('hindR', -0.4 * k);
+    set('backL', -0.7 * k);
+    set('backR', -0.4 * k);
   },
   heike: (k, _, s) => void Object.assign(s, { y: 0.75 * k - 0.1, roll: 2.7 * k }),
   cloth: (k, _, s) => void Object.assign(s, { y: -0.2 * k, lean: 1.45 * k, wide: 1 + 0.2 * k, tall: 1 - 0.1 * k }),
@@ -846,14 +1250,14 @@ const FALLS: Partial<Record<FoeKind, (k: number, set: SetBone, s: Stance) => voi
   thunder: (k, set, s) => {
     Object.assign(s, { y: 0.28 * k, roll: 1.42 * k });
     set('head', 0.1, 0, -0.3 * k);
-    for (const [leg, a] of [['frontL', -0.7], ['frontR', -0.3], ['hindL', 0.6], ['hindR', 0.3]] as const) set(leg, a * k);
+    for (const [leg, a] of [['frontL', -0.7], ['frontR', -0.3], ['backL', 0.6], ['backR', 0.3]] as const) set(leg, a * k);
   },
   rat: (k, set, s) => {
     Object.assign(s, { y: 0.2 * k, lean: -1.42 * k, roll: 0.1 });
     set('frontL', -1.3 * k, 0, 0.7);
     set('frontR', -1.1 * k, 0, -0.7);
-    set('hindL', -1.2 * k);
-    set('hindR', -0.9 * k);
+    set('backL', -1.2 * k);
+    set('backR', -0.9 * k);
     set('head', -0.4 * k);
   },
   orochi: (k, set, s) => {
@@ -868,12 +1272,56 @@ const FALLS: Partial<Record<FoeKind, (k: number, set: SetBone, s: Stance) => voi
     }
   },
 };
+const MORE_FALLS: typeof FALLS = {
+  // Turned over, like every fish.
+  fugu: (k, set, s) => {
+    Object.assign(s, { y: 0.1 + 0.55 * k, roll: 2.9 * k, wide: 0.9, tall: 0.62 });
+    set('jaw', 0.6);
+  },
+  octopus: (k, set, s) => {
+    Object.assign(s, { y: -0.12 * k, wide: 1.06 + 0.12 * k, tall: 0.85 - 0.25 * k, roll: 0.1 * k });
+    set('head', 0.4 * k, 0.3 * k, 0.4 * k);
+    set('tail', 0.6 * k, 0, 0.35 * k);
+  },
+  // She goes back where she came from, last of all a hand.
+  well: (k, set, s) => {
+    Object.assign(s, { y: -0.08 * k, lean: -0.12 * k, roll: 0.16 * k });
+    set('body', -0.95 * k, 0.5 * k);
+    set('head', -0.5 * k);
+    set('frontR', -1.5 * k, 0, 0.3);
+    set('frontL', 0.7 * k, 0, -0.3);
+  },
+  rider: (k, set, s) => {
+    Object.assign(s, { y: 0.32 * k - 0.1, roll: 1.35 * k, lean: 0.1 });
+    for (const [leg, a] of [['frontL', -0.6], ['frontR', -0.2], ['backL', 0.5], ['backR', 0.2]] as const) set(leg, a * k);
+    set('head', 0.3 * k);
+    set('rider', 0.2, 0.3 * k, -0.45 * k);
+    set('armL', -0.9 * k, 0, -0.6 * k);
+  },
+  drum: (k, set, s) => {
+    // On its back, and it rolls a little.
+    Object.assign(s, { y: 0.32 * k, lean: -1.4 * k, roll: 0.35 * k });
+    set('frontL', -0.3, 0, -1 * k);
+    set('frontR', -0.3, 0, 1 * k);
+    set('backL', -1.1 * k);
+    set('backR', -0.7 * k);
+    set('jaw', 0.25);
+  },
+  fujin: (k, set, s) => {
+    Object.assign(s, { y: 0.2 * k - 0.05, lean: 1.3 * k, roll: 0.12 * k });
+    set('body', 0.1);
+    set('head', -0.55 * k, 0.4 * k);
+    set('sack', 0.35 * k);
+    set('backR', 0.2 * k);
+    set('backL', 0.1);
+  },
+};
 const falling = (kind: FoeKind, pose: Pose): Pose => {
-  const fall = FALLS[kind];
+  const fall = FALLS[kind] ?? MORE_FALLS[kind];
   return fall ? (o, set, s, f, spin) => (o.pose === 'down' ? (pose({ ...o, pose: 'stun', now: o.now * 0.2 }, set, s, f, spin), fall(ease(o.t / 0.55), set, s)) : pose(o, set, s, f, spin)) : pose;
 };
-export const DREAD_POSES = Object.fromEntries(Object.entries({ jelly, drowned, shark, shell, heike, bones, weasel, cloth, tree, gasha, wheel, statue, thunder, rat, orochi }).map(([kind, pose]) => [kind, falling(kind as FoeKind, pose)])) as Partial<Record<FoeKind, Pose>>;
+export const DREAD_POSES = Object.fromEntries(Object.entries({ jelly, drowned, shark, shell, heike, bones, weasel, cloth, tree, gasha, wheel, statue, thunder, rat, orochi, fugu, octopus, well, rider, drum, fujin }).map(([kind, pose]) => [kind, falling(kind as FoeKind, pose)])) as Partial<Record<FoeKind, Pose>>;
 /** Drawn this big. */
-export const DREAD_SCALE = { jelly: 1, drowned: 1.05, shark: 1.2, shell: 1.05, heike: 1.7, weasel: 0.95, cloth: 1.05, tree: 1.35, gasha: 2.5, wheel: 0.95, statue: 1.3, thunder: 1.15, rat: 1, orochi: 2.1 } as Partial<Record<FoeKind, number>>;
+export const DREAD_SCALE = { jelly: 1, drowned: 1.05, shark: 1.2, shell: 1.05, heike: 1.7, weasel: 0.95, cloth: 1.05, tree: 1.35, gasha: 2.5, wheel: 0.95, statue: 1.3, thunder: 1.15, rat: 1, orochi: 2.1, fugu: 0.9, octopus: 1.35, well: 1.05, rider: 1.3, drum: 1.1, fujin: 1.3 } as Partial<Record<FoeKind, number>>;
 /** Whose arms are not legs: they hang from the chest. */
-export const ARMS_ON_CHEST: readonly string[] = ['drowned', 'shark', 'shell', 'heike', 'bones', 'weasel', 'cloth', 'tree', 'gasha', 'statue', 'rat'];
+export const ARMS_ON_CHEST: readonly string[] = ['drowned', 'shark', 'shell', 'heike', 'bones', 'weasel', 'cloth', 'tree', 'gasha', 'statue', 'rat', 'well', 'drum', 'fujin'];

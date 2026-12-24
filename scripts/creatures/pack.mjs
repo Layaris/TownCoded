@@ -9,7 +9,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const FAR = 0.2, MOST = Number(process.env.MOST ?? 12500);
 // Alone in their room and as tall as it: a little more.
-const LORDS = /heike|gasha|orochi/;
+const LORDS = /heike|gasha|orochi|octopus|rider|fujin/;
 /** A picture larger than this is written again, a little lighter. */
 const HEAVY = 105 * 1024;
 const out = process.env.OUT ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/public/assets/towncoded-3d-v1/creature');
@@ -66,7 +66,16 @@ async function pack(file) {
   let indices = new Uint32Array(read(p.indices));
   // A large one has more triangles than anybody can see: the flattest ones go, the picture and its relief keep the detail.
   const most = LORDS.test(basename(file)) ? 13_800 : MOST;
-  if (indices.length / 3 > most) indices = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(indices), src.POSITION.data, 3, src.NORMAL.data, 3, [.35, .35, .35], null, most * 3, .012, [])[0];
+  if (indices.length / 3 > most) {
+    // Eyes, signs and blades are coloured at their corners: a corner of another colour is worth as much as an edge.
+    const paint = src.COLOR_0, all = new Float32Array(src.POSITION.data.length * 2);
+    const top = paint.data instanceof Uint16Array ? 65535 : paint.data instanceof Uint8Array ? 255 : 1;
+    for (let v = 0; v < all.length / 6; v++) {
+      all.set(src.NORMAL.data.subarray(v * 3, v * 3 + 3), v * 6);
+      for (let k = 0; k < 3; k++) all[v * 6 + 3 + k] = paint.data[v * paint.wide + k] / top;
+    }
+    indices = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(indices), src.POSITION.data, 3, all, 6, [.35, .35, .35, 1.2, 1.2, 1.2], null, most * 3, .012, [])[0];
+  }
   const [remap, used] = MeshoptEncoder.reorderMesh(indices, true, true);
   const move = ({ data, wide }) => {
     const r = new data.constructor(used * wide);

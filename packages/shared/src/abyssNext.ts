@@ -121,6 +121,69 @@ function* shell(r: AbyssRun, f: Foe): Script {
   yield 250;
 }
 
+/** It drifts near and swells: spines all around, and then in every direction. Round and hard it laughs at light blows; a heavy one lets all the air out. */
+function* fugu(r: AbyssRun, f: Foe): Script {
+  f.mind.shut = 0;
+  const i = yield* chase(r, f, 2.1);
+  if (i == null) return;
+  if (!r.turn(f, 2800)) return yield* circle(r, f, i, 3.8, 650);
+  r.halt(f, r.way(f, i));
+  r.pose(f, 'wind');
+  r.zone(f, { s: 'disc', x: f.f.x, z: f.f.z, r: 2.1 }, 'claw', 880, { damage: N.fugu.damage, push: 11, lift: 2.4, stun: 420, heavy: true });
+  yield w(r, 880);
+  r.pose(f, 'hit');
+  f.mind.shut = 1;
+  f.mind.shot = 6;
+  yield w(r, 260);
+  const turn = r.between(0, 0.78);
+  for (let n = 0; n < 8; n++) r.combat.shoot(f.slot, 'bolt', { x: f.f.x + Math.sin(turn + n * 0.785) * 4, z: f.f.z + Math.cos(turn + n * 0.785) * 4 }, r.now, 0.5);
+  yield w(r, 1700);
+  f.mind.shut = 0;
+  r.expose(f, 1700);
+}
+
+/** The champion of the drowned gate: arms on three sides, then all around, then ink. Out of its ink it is only soft. */
+function* octopus(r: AbyssRun, f: Foe): Script {
+  const angry = f.f.hp < f.max / 2, i = yield* chase(r, f, r.chance(0.35) ? 7 : 4.4, angry ? 1.35 : 1);
+  if (i == null) return;
+  const { damage } = N.octopus, turn = (f.mind.turn = (f.mind.turn ?? -1) + 1) % 3;
+  r.halt(f, r.way(f, i));
+  if (turn === 0) {
+    for (let n = 0; n < (angry ? 3 : 2); n++) {
+      f.yaw = r.way(f, r.heroes[i]!.state === 'up' ? i : r.prey(f) ?? i);
+      r.pose(f, 'wind');
+      const ms = n ? 700 : 950;
+      for (const off of n % 2 ? [-0.3, 0.3] : [-0.62, 0, 0.62]) r.zone(f, { s: 'line', x: f.f.x, z: f.f.z, yaw: f.yaw + off, long: 6.4, wide: 1.25 }, 'slam', ms, { damage, push: 9, lift: 2.8, stun: 500, heavy: true }, { then: (_, how) => how === 'parry' && r.expose(f, 2800) });
+      yield w(r, ms);
+      r.pose(f, 'hit');
+      yield w(r, 520);
+    }
+    r.pose(f, 'idle');
+    return void (yield w(r, angry ? 500 : 900));
+  }
+  if (turn === 1) {
+    // One arm along the boards, all the way round.
+    r.pose(f, 'wind2');
+    const spin = r.pick([-1, 1]) * (angry ? 3 : 2.5);
+    r.zone(f, { s: 'sweep', x: f.f.x, z: f.f.z, r: 6, yaw: f.yaw - Math.sign(spin) * 1.4, spin: spin * r.pace, wide: 1.1 }, 'slam', 950, { damage: damage - 2, push: 12, lift: 3, stun: 480, heavy: true }, { stay: w(r, 2500) });
+    yield w(r, 950);
+    r.pose(f, 'hit2');
+    yield w(r, 2500);
+    r.pose(f, 'idle');
+    return void (yield w(r, 700));
+  }
+  r.pose(f, 'wind3');
+  yield w(r, 650);
+  r.pose(f, 'hit3');
+  for (let n = 0; n < (angry ? 6 : 4) && r.up().length; n++) {
+    const p = r.who[r.pick(r.up())]!, a = r.between(0, 6.28), d = n % 2 ? r.between(1.4, 2.6) : 0;
+    r.zone(f, { s: 'disc', x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d, r: 1.5 }, 'curse', 850, { damage: damage - 7, push: 1, lift: 0, stun: 200 }, { stay: 2600, every: 850 });
+    yield w(r, 260);
+  }
+  yield w(r, 700);
+  r.expose(f, 3000);
+}
+
 // --- The field of bones
 
 /** A long spear, straight. It gets up again once, unless a heavy blow scatters it. */
@@ -241,7 +304,147 @@ function* tree(r: AbyssRun, f: Foe): Script {
   r.expose(f, 2200);
 }
 
+/** She counts her plates, one by one, and throws them. At nine she screams: jump. A heavy blow makes her lose the count. */
+function* well(r: AbyssRun, f: Foe): Script {
+  f.mind.count = 0;
+  let i = yield* chase(r, f, 7.5);
+  if (i == null) return;
+  if (!r.turn(f, 4600)) return void (yield 700);
+  f.mind.shot = 6;
+  for (let n = 1; n < 9; n++) {
+    f.mind.count = n;
+    if (r.heroes[i]!.state !== 'up') i = r.prey(f) ?? i;
+    r.halt(f, r.way(f, i));
+    r.pose(f, 'wind');
+    yield w(r, 250);
+    r.pose(f, 'hit');
+    r.combat.shoot(f.slot, 'bolt', r.who[i]!, r.now, 0.66);
+    yield w(r, 200);
+  }
+  f.mind.count = 9;
+  r.pose(f, 'wind2');
+  for (const more of [0, 520]) r.zone(f, { s: 'wave', x: f.f.x, z: f.f.z, r: 1, speed: 6.4, max: 9 }, 'curse', 850 + more, { damage: N.well.damage, push: 9, lift: 2.6, stun: 460, heavy: true });
+  yield w(r, 850);
+  r.pose(f, 'hit2');
+  yield w(r, 1100);
+  // The tenth was never there: she cries.
+  f.mind.count = 0;
+  r.expose(f, 2600);
+}
+
+/** The champion of the field: three times across the room, then the blade; and when nothing else is left he throws his own head. */
+function* rider(r: AbyssRun, f: Foe): Script {
+  const angry = f.f.hp < f.max / 2, turn = (f.mind.turn = (f.mind.turn ?? -1) + 1) % 3, { damage } = N.rider;
+  let i = yield* chase(r, f, turn === 1 ? 3.4 : 8);
+  if (i == null) return;
+  if (turn === 0) {
+    for (let n = 0; n < (angry ? 4 : 3); n++) {
+      i = r.prey(f) ?? i;
+      r.halt(f, r.way(f, i));
+      r.pose(f, 'wind');
+      const yaw = f.yaw, long = Math.min(13, r.far(f, i) + 5), ms = n ? 620 : 950;
+      r.zone(f, { s: 'line', x: f.f.x, z: f.f.z, yaw, long, wide: 2 }, 'slash', ms, { damage, push: 13, lift: 2.8, stun: 520, heavy: true, dir: { x: Math.sin(yaw), z: Math.cos(yaw) } }, { stay: 420 });
+      yield w(r, ms);
+      r.pose(f, 'hit');
+      if (yield* rush(r, f, yaw, long, 19)) return r.expose(f, 3000);
+      yield w(r, 160);
+    }
+    return r.expose(f, 1900);
+  }
+  if (turn === 1) {
+    for (let n = 0; n < 2; n++) {
+      r.halt(f, r.way(f, i));
+      r.pose(f, 'wind2');
+      const ms = n ? 560 : 820;
+      r.zone(f, { s: 'cone', x: f.f.x, z: f.f.z, r: 4.4, yaw: f.yaw, half: 0.95 }, 'slash', ms, { damage, push: 10, lift: 2, stun: 480, heavy: true }, { then: (_, how) => how === 'parry' && r.expose(f, 3000) });
+      yield w(r, ms);
+      r.pose(f, 'hit2');
+      yield w(r, 380);
+    }
+    r.pose(f, 'idle');
+    return yield* circle(r, f, i, 6, w(r, 900));
+  }
+  r.halt(f, r.way(f, i));
+  r.pose(f, 'wind3');
+  yield w(r, 600);
+  r.pose(f, 'hit3');
+  // Where it rolls everything burns blue.
+  for (let n = 0; n < (angry ? 7 : 5) && r.up().length; n++) {
+    const p = r.who[r.heroes[i]!.state === 'up' ? i : r.pick(r.up())]!;
+    r.zone(f, { s: 'disc', x: p.x, z: p.z, r: 1.45 }, 'curse', 720, { damage: damage - 4, push: 7, lift: 2.6, stun: 420, heavy: true });
+    yield w(r, 430);
+  }
+  yield w(r, 500);
+  r.expose(f, 2600);
+}
+
 // --- The thunder peak
+
+/** Three strokes, and the boards jump: so must you. From near it uses its sticks on you. */
+function* drum(r: AbyssRun, f: Foe): Script {
+  const i = yield* chase(r, f, r.chance(0.35) ? 2.2 : 5.2);
+  if (i == null) return;
+  if (!r.turn(f, 3200)) return yield* circle(r, f, i, 5, 650);
+  const { damage } = N.drum;
+  r.halt(f, r.way(f, i));
+  if (r.far(f, i) < 2.7) {
+    r.pose(f, 'wind2');
+    r.zone(f, { s: 'disc', x: f.f.x + Math.sin(f.yaw) * 1.3, z: f.f.z + Math.cos(f.yaw) * 1.3, r: 1.6 }, 'slam', 720, { damage, push: 9, lift: 2.2, stun: 440, heavy: true }, { then: (_, how) => how === 'parry' && r.expose(f, 1900) });
+    yield w(r, 720);
+    r.pose(f, 'hit2');
+    yield w(r, 750);
+    return r.pose(f, 'idle');
+  }
+  for (const ms of [760, 620, 400]) {
+    r.pose(f, 'wind');
+    r.zone(f, { s: 'wave', x: f.f.x, z: f.f.z, r: 0.8, speed: 6.8, max: 7.5 }, 'thunder', ms, { damage, push: 7, lift: 3, stun: 420 });
+    yield w(r, ms);
+    r.pose(f, 'hit');
+    yield w(r, 130);
+  }
+  yield w(r, 500);
+  r.expose(f, 1900);
+}
+
+/** The champion of the peak: the bag on his shoulders holds all the winds. He pushes, he lifts, he sweeps the room; then the bag is empty. */
+function* fujin(r: AbyssRun, f: Foe): Script {
+  const angry = f.f.hp < f.max / 2, i = yield* chase(r, f, 6, angry ? 1.3 : 1), { damage } = N.fujin;
+  if (i == null) return;
+  const turn = (f.mind.turn = (f.mind.turn ?? -1) + 1) % 3;
+  r.halt(f, r.way(f, i));
+  if (turn === 0) {
+    for (let n = 0; n < (angry ? 3 : 2); n++) {
+      f.yaw = r.way(f, r.heroes[i]!.state === 'up' ? i : r.prey(f) ?? i);
+      r.pose(f, 'wind');
+      const ms = n ? 760 : 1050;
+      r.zone(f, { s: 'cone', x: f.f.x, z: f.f.z, r: 8.5, yaw: f.yaw, half: 0.46 }, 'wind', ms, { damage: damage - 4, push: 17, lift: 2.4, stun: 460, heavy: true }, { stay: 500 });
+      yield w(r, ms);
+      r.pose(f, 'hit');
+      yield w(r, 720);
+    }
+    r.pose(f, 'idle');
+    return yield* circle(r, f, i, 5.5, w(r, 900));
+  }
+  if (turn === 1) {
+    r.pose(f, 'wind2');
+    yield w(r, 500);
+    r.pose(f, 'hit2');
+    for (let n = 0; n < (angry ? 7 : 5) && r.up().length; n++) {
+      const p = r.who[r.pick(r.up())]!, a = r.between(0, 6.28), d = n % 2 ? r.between(1.6, 3) : 0;
+      r.zone(f, { s: 'disc', x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d, r: 1.35 }, 'wind', 780, { damage: damage - 2, push: 3, lift: 6.5, stun: 520, heavy: true }, { stay: 900 });
+      yield w(r, 300);
+    }
+    yield w(r, 800);
+    return r.pose(f, 'idle');
+  }
+  // Everything that is left in the bag, at once: rings of wind, to jump.
+  r.pose(f, 'wind3');
+  for (const more of angry ? [0, 480, 960] : [0, 560]) r.zone(f, { s: 'wave', x: f.f.x, z: f.f.z, r: 1.2, speed: 7.2, max: 11 }, 'wind', 1000 + more, { damage, push: 13, lift: 3, stun: 480, heavy: true });
+  yield w(r, 1000);
+  r.pose(f, 'hit3');
+  yield w(r, angry ? 1400 : 1000);
+  r.expose(f, 3400);
+}
 
 /** Rolls straight through, and where it has passed the boards burn. Then it falls on its side. */
 function* wheel(r: AbyssRun, f: Foe): Script {
@@ -366,9 +569,9 @@ function* rat(r: AbyssRun, f: Foe): Script {
   yield* circle(r, f, i, 6, w(r, r.between(700, 1400)));
 }
 
-export const NEXT_BRAINS: Record<NextFoe, (r: AbyssRun, f: Foe) => Script> = { jelly, drowned, shark, shell, bones, weasel, cloth, tree, wheel, statue, thunder, rat };
+export const NEXT_BRAINS: Record<NextFoe, (r: AbyssRun, f: Foe) => Script> = { jelly, drowned, shark, shell, bones, weasel, cloth, tree, wheel, statue, thunder, rat, fugu, octopus, well, rider, drum, fujin };
 /** Too big to be thrown by a blow. */
-export const HEAVY_NEXT: ReadonlySet<string> = new Set<NextFoe>(['shark', 'shell', 'tree', 'statue']);
+export const HEAVY_NEXT: ReadonlySet<string> = new Set<NextFoe>(['shark', 'shell', 'tree', 'statue', 'well', 'drum', 'octopus', 'rider', 'fujin']);
 
 /** What a blow is worth on who has a shell, or is one. Null: as it comes. */
 export function nextWeigh(r: AbyssRun, f: Foe, by: number, blow: Blow, damage: number): { damage: number; stopped?: boolean } | null {
@@ -384,6 +587,18 @@ export function nextWeigh(r: AbyssRun, f: Foe, by: number, blow: Blow, damage: n
   if (f.kind === 'shell' && !open && light(blow)) {
     const p = r.who[by]!;
     if (Math.abs(angle(Math.atan2(p.x - f.f.x, p.z - f.f.z) - f.yaw)) < 0.75 && f.pose !== 'hit') return { damage: 0, stopped: true };
+  }
+  if (f.kind === 'fugu' && f.mind.shut) {
+    if (light(blow)) return { damage: 0, stopped: true };
+    f.mind.shut = 0;
+    r.expose(f, 2600);
+    return { damage };
+  }
+  if (f.kind === 'well' && f.mind.count && !open && !light(blow)) {
+    // Was it six, or seven?
+    f.mind.count = 0;
+    r.expose(f, 2200);
+    return { damage };
   }
   if (f.kind === 'statue' && !open && light(blow)) return { damage: damage * 0.35 };
   return null;

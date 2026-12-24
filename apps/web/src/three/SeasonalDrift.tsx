@@ -42,6 +42,8 @@ const vertexShader = `
     plane.x *= glow > 0.5 ? 0.89 : flips > 0.5 ? sign(face) * (0.16 + 0.84 * abs(face)) : 0.67 + abs(cos(turn * 0.75)) * 0.33;
     float roll = glow > 0.5 ? 0. : sin(turn * 0.53) * 1.21;
     plane = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * plane;
+    // As big as from afar they would be as wide as a hand: near ones are as small as real ones.
+    if (flips > 0.5) plane *= mix(0.42, 1., smoothstep(3., 13., -point.z));
     point.xy += plane * (0.52 + variation.z * 1.03) * (glow > 0.5 ? 1. + breathing * 0.18 : 1.);
     gl_Position = projectionMatrix * point;
     disc = uv * 2. - 1.;

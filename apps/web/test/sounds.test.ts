@@ -35,7 +35,7 @@ describe('recordings', () => {
     // The pagoda is a place of its own: its voices come home only at its gate.
     const { abyss, dread, ...island } = PACKS;
     expect(size(abyss.file)).toBeLessThan(720);
-    expect(size(dread.file)).toBeLessThan(480);
+    expect(size(dread.file)).toBeLessThan(640);
     expect(Object.values(island).reduce((sum, p) => sum + size(p.file), 0)).toBeLessThan(3600);
   });
   it('give a voice to every pet, mount, weapon and special move', () => {

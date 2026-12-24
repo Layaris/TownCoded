@@ -96,6 +96,43 @@ def _(k):
     chant = growl(choir([110, 123][k], .8, (320, 700, 2300), .2, 5), 24, .5)
     return hall(mix((rings, 0, .6), (chant, .1, .6), (animal('cavy2', .3, .45, 300, k=[.78, .7][k]), .35, .8), (rattle(4, .06, 900, 1500, .05), .6, .3)), 1.3, .24)
 
+# One more of the common ones, and the champion, for each place.
+@sound('dread/fugu', -22, 2)
+def _(k):
+    # It swallows air in four gulps, squeaks like a balloon, and the spines come out.
+    gulps = mix(*[(shift(raw('a_bubbles', [.3, 1.2][k], .5), .9 - .13 * i) * env(.5 / (.9 - .13 * i), .005, .1)[:int(.5 / (.9 - .13 * i) * SR)], i * .13, .5 + .12 * i) for i in range(4)])
+    squeak = growl(osc(glide([(0, [520, 560][k]), (.7, [980, 1040][k]), (1, 880)], .55)) * env(.55, .1, .15), 37, .7)
+    return hall(mix((gulps, 0, .9), (squeak, .32, .3), (animal('cavy2', .3, .35, 300, k=[.62, .56][k]), .3, .4), (rattle(9, .022, 1500, 3200, .05), .78, .5), (sub(120, 60, .3), .74, .4)), 1.1, .2)
+@sound('dread/well', -20, 2)
+def _(k):
+    # A plate on a plate, once more, and once more; the bottom of the well answers; then the voice.
+    plates = mix(*[(glass([1865, 1976][k] * (1 + .012 * i), .45), i * .21, .7 - .08 * i) for i in range(4)], *[(wood(1500, .04, 1.2), i * .21, .4) for i in range(4)])
+    v = growl(choir([392, 415][k], 1.0, (780, 1450, 2900), .45, 5), 13, .5) * np.interp(np.linspace(0, 1, int(1.0 * SR)), [0, .5, .9, 1], [0, .5, 1, 0])
+    return hall(mix((plates, 0, .75), (v, .6, .6), (shift(f('props-drip'), [.7, .6][k]), .1, .4), (gust(1.4, [(0, 260), (.6, 620), (1, 300)], 2.2, .5), .1, .4)), 2.2, .42)
+@sound('dread/drum', -16, 2)
+def _(k):
+    # Itself: three strokes, the rim, and a laugh inside the barrel.
+    hit = raw('b_drum-center-loud')[:int(1.1 * SR)]
+    laugh = mix(*[(shift(animal('lion3', 26.0, .3, 90, 1), 1.12 - .06 * i), .55 + i * .15, .8 - .12 * i) for i in range(4)])
+    return hall(mix((hit, 0, .8), (shift(hit, 1.12), .2, .6), (raw('b_drum-rim')[:int(.4 * SR)], .32, .5), (shift(hit, [.86, .9][k]), .42, 1), (growl(laugh, 36, .5), 0, .75)), 1.2, .2)
+@sound('dread/octopus', -15, 2)
+def _(k):
+    # The sea opens, something enormous breathes out, and the bell of the gate it wears still rings.
+    v = drive(growl(shift(animal('whale', 5.75, 1.1, 60, .8), [.72, .66][k]), 17, .55), 1.5)
+    return hall(mix((splash(k, 1.2), 0, .7), (v, .12, .9), (drops(k), .3, .6), (shift(raw('a_bubbles', .3, 1.2), .5), .5, .6), (bell([196, 185][k], 1.4, .8), .25, .25), (sub(64, 28, 1.3), .1, .6)), 1.5, .24)
+@sound('dread/rider', -15, 2)
+def _(k):
+    # Hooves on stone, the scream of a horse that has no lungs, the blade drawn by who has no throat.
+    hoof = mix(*[(shift(cut('footstep-stone', i), .72), t_, g_) for i, (t_, g_) in enumerate([(0, .8), (.10, .6), (.22, 1), (.46, .8), (.56, .6), (.68, 1)])])
+    neigh = growl(animal('fox3', 19.05, .8, 260, k=[.62, .56][k]), 27, .75) * np.interp(np.linspace(0, 1, len(animal('fox3', 19.05, .8, 260, k=[.62, .56][k]))), [0, .1, .6, 1], [0, 1, .8, 0])
+    return hall(mix((hoof, 0, .9), (neigh, .18, .85), (gust(1.4, [(0, 400), (.4, 1500), (1, 260)], 1.5, .4), .1, .6), (shift(cut('sword-clash', [2, 6][k]), .8), .8, .45), (choir([98, 92.5][k], 1.3, (420, 860, 2200), .4, 7), .3, .4), (sub(70, 34, 1), .2, .4)), 1.5, .24)
+@sound('dread/fujin', -15, 2)
+def _(k):
+    # The neck of the bag is loosened by one finger: all the winds want to go out together, and he laughs.
+    winds = mix((gust(1.7, [(0, 240), (.45, 1900), (1, 420)], 1.4, .45), 0, 1), (gust(1.6, [(0, 700), (.5, 3600), (1, 900)], 2.6, .5), .08, .45), (gust(1.5, [(0, 150), (.5, 520), (1, 160)], 1.0, .4), .1, .8))
+    laugh = mix(*[(shift(animal('lion2', 5.0, .34, 70, 1), [.92, .86][k] - .05 * i), .45 + i * .19, .9 - .1 * i) for i in range(4)])
+    return hall(mix((winds, 0, .9), (drive(growl(laugh, 29, .45), 1.3), 0, .9), (flap(k), .1, .5), (sub(58, 30, 1.2), .3, .4)), 1.4, .22)
+
 # In a fight nobody waits for the end of a voice.
 for _n in [n for n in SOUNDS if n.startswith('dread/')]:
     _db, _takes, _fn = SOUNDS[_n]

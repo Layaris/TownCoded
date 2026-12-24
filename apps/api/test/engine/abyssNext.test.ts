@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AbyssRun, HEROES, NEXT_DUNGEONS, RULES, abyssFloor, lordArrives, type AbyssEvent, type Foe, type FoeKind, type NextLord } from '@towncoded/shared';
+import { AbyssRun, CHAMPIONS, HEROES, NEXT_DUNGEONS, RULES, abyssFloor, lordArrives, type AbyssEvent, type Foe, type FoeKind, type NextLord } from '@towncoded/shared';
 import { SKILLS, descend } from './abyssBot.js';
 
 const N = RULES.abyss.next, ALL = Object.values(NEXT_DUNGEONS).flat() as FoeKind[], LORDS = Object.keys(N.lords) as NextLord[];
@@ -63,6 +63,16 @@ describe('the monsters of the dungeons to come', () => {
     for (const skill of ['new', 'great'] as const) for (const dungeon of Object.values(NEXT_DUNGEONS)) expect(endless(descend(2851, 2, SKILLS[skill], 5, false, 0, false, undefined, { script: wave(dungeon.filter((k) => k in N.foes)) })), dungeon.join()).toBeUndefined();
   }, 60_000);
 
+  it('have champions that one good player can beat, with effort', () => {
+    expect(Object.values(NEXT_DUNGEONS).map((d) => d.filter((k) => CHAMPIONS.includes(k)).length)).toEqual([1, 1, 1]);
+    for (const k of CHAMPIONS) {
+      const t = Array.from({ length: 8 }, (_, s) => descend(2851 + s, 1, SKILLS.good, 19 + s * 7, false, 2, false, undefined, { script: wave([k]) }));
+      expect(t.every((x) => endless(x) === undefined), k).toBe(true);
+      if (process.env.SHOW) console.log(k, t.map((x) => (x.hp.length ? x.hp[0] : 'lost')).join(' '), t.map((x) => Math.round(x.ms / 1000)).join(' '));
+      expect(t.filter((x) => x.won || x.hp.length > 0).length, k).toBeGreaterThanOrEqual(5);
+    }
+  }, 60_000);
+
   it('have lords that can be beaten, and that are not given away', () => {
     for (const k of LORDS) {
       const play = (skill: keyof typeof SKILLS, party: number) => Array.from({ length: 6 }, (_, s) => descend(2851 + s, party, SKILLS[skill], 77 + s * 31, false, 5, false, undefined, { script: lord(k) }));
@@ -105,6 +115,26 @@ describe('the weak point of each', () => {
     expect(t.weigh('strike').damage).toBe(10);
     t.run.expose(t.foe(), 1000);
     expect(t.weigh('fast').damage).toBeGreaterThan(10);
+  });
+
+  it('the fish full of air laughs at light blows; a heavy one empties it', () => {
+    const t = facing('fugu');
+    expect(t.weigh('fast').damage).toBe(10);
+    t.foe().mind.shut = 1;
+    expect(t.weigh('fast')).toMatchObject({ damage: 0, stopped: true });
+    expect(t.weigh('strike').damage).toBeGreaterThan(0);
+    expect(t.foe().mind.shut).toBe(0);
+    expect(t.foe().exposed).toBeGreaterThan(t.now());
+  });
+
+  it('the maid of the well loses the count under a heavy blow, and does not get to nine', () => {
+    const t = facing('well');
+    t.foe().mind.count = 6;
+    t.weigh('fast');
+    expect(t.foe().mind.count).toBe(6);
+    t.weigh('strike');
+    expect(t.foe().mind.count).toBe(0);
+    expect(t.foe().exposed).toBeGreaterThan(t.now());
   });
 
   it('nobody stays wrapped by the cloth when it is gone', () => {

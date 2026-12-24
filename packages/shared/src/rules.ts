@@ -343,6 +343,13 @@ export const RULES = {
         statue: { hp: 90, speed: 1.5, r: 0.75, damage: 16, points: 4 },
         thunder: { hp: 50, speed: 4.2, r: 0.6, damage: 11, points: 3 },
         rat: { hp: 36, speed: 3, r: 0.45, damage: 8, points: 3 },
+        fugu: { hp: 40, speed: 2.1, r: 0.6, damage: 11, points: 3 },
+        well: { hp: 58, speed: 1.1, r: 0.7, damage: 12, points: 4 },
+        drum: { hp: 56, speed: 2.2, r: 0.65, damage: 11, points: 4 },
+        // The champions: one guards the way to each lord.
+        octopus: { hp: 340, speed: 1.7, r: 1.05, damage: 15, points: 12 },
+        rider: { hp: 330, speed: 4.4, r: 0.95, damage: 16, points: 12 },
+        fujin: { hp: 320, speed: 3.1, r: 0.8, damage: 13, points: 12 },
       },
       lords: {
         heike: { hp: 1700, speed: 3, r: 1.5 },

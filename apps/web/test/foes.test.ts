@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { FOE_POSES, NEXT_DUNGEONS, RULES, type FoeKind } from '@towncoded/shared';
+import { CHAMPIONS, FOE_POSES, NEXT_DUNGEONS, RULES, type FoeKind } from '@towncoded/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { modelOf } from '../src/three/PitFoes';
 import { CreatureBody } from '../src/three/creature';
@@ -34,7 +34,7 @@ describe('the monsters of the dungeons to come', () => {
     expect(new Set(NEXT.map((k) => modelOf(k)!.url)).size).toBe(NEXT.length);
     for (const kind of NEXT) {
       const { scene, bytes } = loaded.get(kind)!, body = new CreatureBody(scene, loaded.get(kind)!.build, { tint: null, castShadow: false, receiveShadow: false });
-      expect(bytes, kind).toBeLessThan(kind in RULES.abyss.next.lords ? 520_000 : 460_000);
+      expect(bytes, kind).toBeLessThan(kind in RULES.abyss.next.lords || CHAMPIONS.includes(kind) ? 520_000 : 460_000);
       expect(body.near.geometry.index!.count / 3, kind).toBeLessThan(14_000);
       expect(body.far.geometry.index!.count, kind).toBeLessThan(body.near.geometry.index!.count * 0.25);
       expect(FOE_SCALE[kind] ?? 1, kind).toBeGreaterThan(0.8);

@@ -89,7 +89,7 @@ def shide(c, at, bone, long=.20, wide=.05, face=(0, 0, 1), color='#fbf6ea', lean
     s = unit(np.cross(DOWN, f))
     h = long / steps
     for i in range(steps):
-        off = (wide * .62 * (1 if i % 2 else -1)) * (i > 0) + 0.
+        off = wide * .34 * (1 if i % 2 else -1)
         a = at + DOWN * h * i * .92 + s * off + f * (.006 * (i % 2) + lean * i * h)
         b = a + DOWN * h * 1.12 + s * wide * .10 + f * lean * h
         w = s * wide * .5

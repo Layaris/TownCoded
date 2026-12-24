@@ -29,12 +29,14 @@ export type FoeKind = SmallFoe | 'red' | 'blue' | AbyssBoss | NextLord;
 const SMALL_FOES = { ...RULES.abyss.foes, ...RULES.abyss.next.foes };
 export const isSmallFoe = (k: FoeKind): k is SmallFoe => k in SMALL_FOES;
 export const smallFoe = (k: SmallFoe) => SMALL_FOES[k];
-/** Whoever lives in these places, commons first and the lord last. */
+/** Whoever lives in these places: commons first, then the champion that guards the way, and the lord last. */
 export const NEXT_DUNGEONS = {
-  deep: ['jelly', 'drowned', 'shark', 'shell', 'heike'],
-  bone: ['bones', 'weasel', 'cloth', 'tree', 'gasha'],
-  peak: ['wheel', 'statue', 'thunder', 'rat', 'orochi'],
+  deep: ['jelly', 'drowned', 'shark', 'shell', 'fugu', 'octopus', 'heike'],
+  bone: ['bones', 'weasel', 'cloth', 'tree', 'well', 'rider', 'gasha'],
+  peak: ['wheel', 'statue', 'thunder', 'rat', 'drum', 'fujin', 'orochi'],
 } as const satisfies Record<string, readonly FoeKind[]>;
+/** Stronger than the others and alone in what they do, but not lords: no phases, no name on the screen. */
+export const CHAMPIONS: readonly FoeKind[] = ['octopus', 'rider', 'fujin'];
 /** What a foe is doing, for whoever draws it. */
 export const FOE_POSES = ['idle', 'walk', 'wind', 'hit', 'wind2', 'hit2', 'wind3', 'hit3', 'stun', 'hurt', 'rise', 'hide', 'down'] as const;
 export type FoePose = (typeof FOE_POSES)[number];
