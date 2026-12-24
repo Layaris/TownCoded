@@ -6,7 +6,7 @@ import { enableMeshopt } from './gltf';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotView, RingTheme, SeasonTheme, WeatherKind } from '@towncoded/shared';
-import { ISLAND_R, PLAZA_LIGHTS, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, islandReach, onPath, plotPlacement, shoreline, worldToPlotLocal } from './layout';
+import { ISLAND_R, PLAZA_LIGHTS, PLAZA_R, PLOT_HALF, PLOT_RING_R, RINGS, SHORE_ISLET, islandReach, onPath, plotPlacement, shoreline, worldToPlotLocal } from './layout';
 import { glowTexture, seeded } from './voxel';
 import { graphicAsset } from './graphics';
 import { DuskWindows, LanternPool } from './MachiyaLight';
@@ -333,14 +333,14 @@ export function DioramaLand({ works, site, themes, hour, weather, plots, paved, 
       <IslandFalls angle={3.98} radius={outerRing ? outerRing.outer - .4 : fallsRadius(3.98, bank)}
         base={outerRing?.y ?? 0} light={light} seed={seed + '-seconda'} night={night} winter={surface === 'yuki'} small />
       <SkyIslet seed={seed+'-a'} position={[-27*out,-4,5*out]} season={surface} />
-      <SkyIslet seed={seed+'-b'} position={[7*out,2,-24*out]} season={surface} small />
+      <SkyIslet seed={seed+'-b'} position={[SHORE_ISLET.x*out,SHORE_ISLET.y,SHORE_ISLET.z*out]} season={surface} small />
       <CloudBanks seed={seed} light={light} night={night} spread={out} lite={lite} still={still} />
     </group>
   );
 }
 
 function SkyIslet({ seed, position, season, small=false }:{seed:string;position:Triple;season:SeasonTheme;small?:boolean}) {
-  const rock = useMemo(()=>makeLand(seed,small?3.4:4.65,small?3.8:5,season),[seed,season,small]);
+  const rock = useMemo(()=>makeLand(seed,small?SHORE_ISLET.r:4.65,small?3.8:5,season),[seed,season,small]);
   useEffect(() => () => rock.dispose(), [rock]);
   return (
     <group position={position} name="Isolotto di sfondo">

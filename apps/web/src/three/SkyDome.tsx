@@ -284,7 +284,7 @@ function cloudAtlas(): THREE.DataTexture {
       }
       height[py * W + px] = h;
     }
-    const soft = blurred(height, 4), round = blurred(height, 3);
+    const near = blurred(height, 4), far = blurred(height, 13), soft = near.map((v, i) => v * .42 + far[i]! * .58), round = blurred(height, 3);
     const at = (x: number, y: number) => round[THREE.MathUtils.clamp(y, 0, H - 1) * W + THREE.MathUtils.clamp(x, 0, W - 1)]!;
     const ox = (variant % 2) * W, oy = (variant >> 1) * H;
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
@@ -341,7 +341,9 @@ const cloudFragment = `
     vec4 form = mix(texture2D(shapes, at), texture2D(shapes, (i + f * f * (3. - 2. * f) - .5) / size), .5);
     vec2 q = at * vec2(3.4, 2.) + vCloud.xz * .013;
     float wisp = texture2D(grain, q * .8 + clock * .0011).r * .5 + texture2D(grain, q * 1.9 - clock * .0017).g * .32 + texture2D(grain, q * 5.3).g * .18;
-    float body = smoothstep(.09, .50, form.a + (wisp - .5) * .66 * (1. - form.a) * smoothstep(0., .16, form.a));
+    // The heads stay full, the border comes apart in threads: finer and finer the thinner it gets.
+    float thread = texture2D(grain, q * 4.1 + wisp * .35).r * .6 + texture2D(grain, q * 11.7).g * .4;
+    float body = smoothstep(.10, .66, form.a + ((wisp - .5) * .74 + (thread - .5) * .52) * (1. - form.a) * smoothstep(0., .14, form.a));
     if (body < .004) discard;
     float across = side * vMirror;
     float light = mix(form.r, form.g, across * .5 + .5);
