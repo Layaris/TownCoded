@@ -562,7 +562,7 @@ function Meadow({ g, season, lite }: { g: Gallop; season: SeasonTheme; lite: boo
     });
     return { field, top, rock, plants: heap.build() };
   }, [g.ride, season, snowy, lite]);
-  const paint = useMemo(() => ({ land: landMaterial(null, snowy), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy]);
+  const paint = useMemo(() => ({ land: landMaterial(null, snowy, undefined, season), plants: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) }), [snowy, season]);
   useEffect(() => () => {
     made.top.dispose();
     made.rock.dispose();

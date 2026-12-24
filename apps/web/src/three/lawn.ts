@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SeasonTheme } from '@towncoded/shared';
 import { RELIEF, reliefTexture, rockTexture } from './groundRelief';
+import { LITTER, litterFor } from './litter';
 import { makePaint } from './painted';
 import { noiseTexture, townLight } from './townLight';
 import { seeded } from './voxel';
@@ -180,8 +181,10 @@ const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#
 /**
  * The land of the island: painted washes, many greens, blades of grass close up, veins in the rock, and the light of the town.
  * `joins`: a ring of plain land lies around it; towards the coast (from this distance on) the lawn takes the green of the ring.
+ * `season`: flowers or fallen leaves of that season lie on it (litter.ts), more of them under the great tree of the island (`tree`).
  */
-export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: { season: SeasonTheme; from: number; to: number }) {
+export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: { season: SeasonTheme; from: number; to: number }, season?: SeasonTheme, tree = 0) {
+  const strewn = season && season !== 'yuki' && !snowy ? season : null;
   const material = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .94 });
   if (!map) material.defines = { ...material.defines, USE_UV: '' };
   const place = map ? 'vMapUv' : 'vUv';
@@ -190,6 +193,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.uniforms.townTurf = { value: turfTexture() };
     shader.uniforms.townRock = { value: rockTexture() };
     if (snowy) shader.uniforms.townRelief = { value: reliefTexture('snow') };
+    if (strewn) litterFor(shader, strewn, tree);
     if (joins) {
       shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[joins.season]) };
       shader.uniforms.ringJoins = { value: new THREE.Vector2(joins.from, joins.to) };
@@ -197,13 +201,14 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.vertexShader = 'varying vec3 vLand;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
     townLight(shader, true);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${STONE}\n${snowy ? SNOW : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${strewn ? LITTER : ''}\n${STONE}\n${snowy ? SNOW : ''}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (${place}.x > .001) {
           ${joins ? 'diffuseColor.rgb = mix(diffuseColor.rgb, ringGreen * 1.22, smoothstep(ringJoins.x, ringJoins.y, length(vLand.xz)));' : ''}
           ${snowy
     ? `diffuseColor.rgb = drifted(diffuseColor.rgb, vLand.xz);`
-    : 'diffuseColor.rgb = grow(diffuseColor.rgb * lawnTint(vLand.xz), vLand.xz);'}
+    : `diffuseColor.rgb = grow(diffuseColor.rgb * lawnTint(vLand.xz), vLand.xz);
+          ${strewn ? 'diffuseColor.rgb = strewn(diffuseColor.rgb, vLand.xz);' : ''}`}
         } else {
           diffuseColor.rgb *= stone(vLand);
         }`);
@@ -215,7 +220,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
         if (${place}.x < .001) reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };
-  material.customProgramCacheKey = () => `land-${snowy}-${!map}-${!!joins}`;
+  material.customProgramCacheKey = () => `land-${snowy}-${!map}-${!!joins}-${!!strewn}`;
   return material;
 }
 
@@ -233,11 +238,12 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
     if (season === 'yuki') shader.uniforms.townRelief = { value: reliefTexture('snow') };
     shader.uniforms.ringGreen = { value: new THREE.Color(RING_GREEN[season]) };
     shader.uniforms.ringCovered = { value: covered };
+    if (season !== 'yuki') litterFor(shader, season, 0);
     shader.vertexShader = 'varying vec3 vLand; uniform float ringCovered;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLand = position;
       transformed.y -= .068 * smoothstep(ringCovered, ringCovered + .5, length(position.xz));`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${STONE}\n${season === 'yuki' ? SNOW : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vLand; uniform vec3 ringGreen;\n${LAWN_TINT}\n${TURF}\n${season === 'yuki' ? '' : LITTER}\n${STONE}\n${season === 'yuki' ? SNOW : ''}\nvoid main() {`)
       .replace('diffuseColor.rgb *= vPaint.rgb;', `
         float under = 1. - step(-.12, vLand.y);
         // Moss on the rock stays moss, the grass that hangs over the edge is lawn.
@@ -245,6 +251,7 @@ export function ringLawnMaterial(season: SeasonTheme, side: THREE.Side, covered 
         // The blades of the edge lean over the path, uneven.
         meadow = clamp(meadow + (meadow * (1. - meadow)) * 4. * (turfAt(vLand.xz).r - .5) * (1. - under), 0., 1.);
         vec3 lawn = grow(ringGreen * (vPaint.g / .42) * lawnTint(vLand.xz), vLand.xz);
+        ${season === 'yuki' ? '' : 'lawn = strewn(lawn, vLand.xz);'}
         float earth = (1. - under) * smoothstep(.17, .25, vPaint.r - vPaint.b);
         vec3 land = mix(vPaint.rgb * mix(stone(vLand), earthAt(vLand.xz), earth), lawn, meadow);
         ${season === 'yuki' ? `// The same snow as the island; trodden on the paths, thin on the stones, frost on the grass that hangs.

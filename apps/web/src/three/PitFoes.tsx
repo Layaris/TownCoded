@@ -71,7 +71,7 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
   const { scene, asset } = useLoader(GLTFLoader, look.url, enableMeshopt);
   const body = useMemo(() => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: null, castShadow: !lite, receiveShadow: true }), [scene, asset, lite]);
   const mind = useMemo(() => new FoeMind(body, f.kind), [body, f.kind]);
-  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1), [body, rim, f.kind]);
+  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1, !isSmall(f.kind)), [body, rim, f.kind]);
   useEffect(() => () => {
     coat.dispose();
     body.dispose();
@@ -104,8 +104,7 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
       // It burns away from the edges, like paper.
       else gone = Math.max(0, t - (big ? 0.5 : 0.1)) * (big ? 0.85 : 1.6);
     } else gone = 1 - (now - f.born) / (big ? 1100 : 600);
-    // Those of the big ones are struck all the time: they would be white from beginning to end.
-    coat.set(gone, Math.max(0, 1 - (now - f.hurt) / 200) * (big ? 0.42 : 1));
+    coat.set(gone, Math.max(0, 1 - (now - f.hurt) / 200));
     g.position.set(at.x, at.y - sink, at.z);
     g.rotation.y = at.yaw;
     g.visible = here > 0.01 && gone < 1;

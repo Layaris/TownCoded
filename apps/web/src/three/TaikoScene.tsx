@@ -379,7 +379,7 @@ function Ground({ season, lite }: { season: SeasonTheme; lite: boolean }) {
       o.updateMatrix();
       heap.add(flowerShape(), o.matrix, bloom[i % bloom.length]!);
     }
-    return { field: stageMask(15, (ctx) => ctx.fillRect(-3.55, -3.0, 7.1, 6.4)), top, rock, plants: heap.build(), land: landMaterial(null, snowy), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) };
+    return { field: stageMask(15, (ctx) => ctx.fillRect(-3.55, -3.0, 7.1, 6.4)), top, rock, plants: heap.build(), land: landMaterial(null, snowy, undefined, season), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }) };
   }, [season, snowy, lite]);
   useEffect(() => () => {
     const { field, ...rest } = made;
