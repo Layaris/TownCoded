@@ -217,7 +217,7 @@ let water: THREE.MeshStandardMaterial | null = null;
 /** Pools and surf. `wave.x`: 0 in the middle, 1 at the edge. `wave.y`: 0 sea, 1 ice, 2 hot spring, 3 stone bowl, 4 surf, 5 the sea that falls off the island. */
 export function ringWater(): THREE.MeshStandardMaterial {
   if (water) return water;
-  water = new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.02, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  water = new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.02, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   water.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ringTime: ringAir.time, ringNight: ringAir.night });
     shader.vertexShader = 'attribute vec2 wave; varying vec2 vWave; varying vec3 vPool;\n' + shader.vertexShader.replace(

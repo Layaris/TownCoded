@@ -44,8 +44,9 @@ const FRAGMENT: Record<Flavour, string> = {
   air: 'diffuseColor.a *= (1.-vSoft.x)*smoothstep(0., .5, vHigh); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), vSoft.y*vSoft.y);',
   ember: 'float pf = abs(dot(normalize(vN), normalize(vE))); diffuseColor.a *= smoothstep(0., .85, pf); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), pow(pf, 7.)*.7);',
 };
+// `forceSinglePass`: without it three draws both faces one after the other and looks for the program twice, for every shape in every frame.
 const flavoured = (kind: Flavour, color: string, opacity: number, map: THREE.Texture | null) => {
-  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, side: kind === 'puff' || kind === 'ember' ? THREE.FrontSide : THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, toneMapped: false, forceSinglePass: true, side: kind === 'puff' || kind === 'ember' ? THREE.FrontSide : THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = `${kind === 'soft' || kind === 'air' ? 'attribute vec2 soft; ' : ''}${VARY[kind]}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX[kind]}`);
     shader.fragmentShader = `${VARY[kind]}\n${kind === 'puff' ? NOISE : ''}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT[kind]}`);

@@ -690,7 +690,7 @@ const ringGeometry = new THREE.TorusGeometry(0.95, 0.075, 8, 40);
 const beamGeometry = new THREE.CylinderGeometry(0.3, 0.55, 14, 12, 1, true).translate(0, 7, 0);
 const lampGeometry = new THREE.SphereGeometry(0.2, 12, 10);
 const glow = (color: string, opacity: number) =>
-  new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 /** The next gate shines, the one after shows the way. Pale lamps replay the best runs of the day. */
 function Gates({ run }: { run: Run }) {

@@ -61,7 +61,7 @@ function Foxfire({ seed, night, reach, offset }: { seed: string; night: number; 
   return (
     <group ref={group}>
       <mesh geometry={surface} raycast={noPointer}>
-        <meshBasicMaterial ref={inner} vertexColors side={DoubleSide} transparent depthWrite={false} opacity={0} />
+        <meshBasicMaterial ref={inner} vertexColors side={DoubleSide} forceSinglePass transparent depthWrite={false} opacity={0} />
       </mesh>
       <sprite ref={fog} position={[.02, .17, 0]} raycast={noPointer}>
         <spriteMaterial map={glowTexture()} color="#a0e0e0" transparent depthWrite={false} opacity={0} blending={AdditiveBlending} />

@@ -498,10 +498,12 @@ export function motesOf(mood: Mood, n: number) {
 
 /** What stands in a room: the material of the games, that melts below into the dark and opens where it would hide who is played. */
 export const veil = { uHero: { value: new THREE.Vector4(0, 0, 0, 1) } };
-let props: THREE.MeshStandardMaterial | undefined;
-export function propMaterial(): THREE.MeshStandardMaterial {
-  if (props) return props;
-  props = isleMaterial().clone();
+const propPaints: (THREE.MeshStandardMaterial | undefined)[] = [];
+/** `many`: for an InstancedMesh (see `thinMaterial`). */
+export function propMaterial(many = false): THREE.MeshStandardMaterial {
+  const known = propPaints[+many];
+  if (known) return known;
+  const props = (propPaints[+many] = isleMaterial().clone());
   const own = isleMaterial().onBeforeCompile;
   props.onBeforeCompile = (s, r) => {
     own.call(props, s, r);

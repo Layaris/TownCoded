@@ -619,7 +619,7 @@ function SetOrbs({ at, colors }: { at: THREE.Vector3; colors: string[] }) {
 
 /** Last week's most beautiful home: a soft beam of light from the sky. */
 function Spotlight({ at }: { at: THREE.Vector3 }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame(() => {
     mat.opacity = 0.12 + Math.sin(performance.now() / 900) * 0.04;

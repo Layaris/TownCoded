@@ -10,6 +10,7 @@ import { flakes } from './Prints';
 import { clearSteps, live, moveSky, onClimb, skyOf, sunk, underfoot, type SkyWorld } from './sky';
 import { type Sculpted } from './sculpted';
 import { BELL, CAP, cloudStep, lanternStep, mushroom, plankStep, startRock, stoneStep, summit, summitBell, type Cover } from './skyShapes';
+import { ownShadow } from './shadowInk';
 import { glowTexture } from './voxel';
 import { walkers } from './walkers';
 
@@ -51,13 +52,17 @@ export function Crowd({ model, count, lite, place, hidden, shadow, tone }: { mod
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   };
+  useLayoutEffect(() => {
+    if (near.current) ownShadow(near.current);
+    if (far.current) ownShadow(far.current);
+  }, [count]);
   useLayoutEffect(() => lay(null));
   useFrame(({ camera }) => lay(camera.position));
   if (!count) return null;
   return (
     <>
-      <instancedMesh key={`near-${count}`} ref={near} args={[model.near, isleMaterial(), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
-      <instancedMesh key={`far-${count}`} ref={far} args={[model.far, isleMaterial(), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
+      <instancedMesh key={`near-${count}`} ref={near} args={[model.near, isleMaterial(tone ? 'tinted' : 'many'), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
+      <instancedMesh key={`far-${count}`} ref={far} args={[model.far, isleMaterial(tone ? 'tinted' : 'many'), count]} castShadow={shadow} receiveShadow frustumCulled={false} raycast={none} dispose={null} />
     </>
   );
 }

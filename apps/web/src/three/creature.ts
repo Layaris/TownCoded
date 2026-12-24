@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { graphicsAssets } from './graphics';
+import { ownShadow } from './shadowInk';
 import { townLight } from './townLight';
 import { BONES, type Anatomy, type BoneName, type Build, type PetFrame } from './petRig';
 
@@ -277,6 +278,7 @@ export class CreatureBody implements PetFrame {
       mesh.boundingSphere = ball;
       mesh.computeBoundingSphere = () => {};
       mesh.castShadow = castShadow;
+      ownShadow(mesh);
       mesh.receiveShadow = receiveShadow;
       // Bending thousands of points under every finger is slow, and a box is easier to touch.
       mesh.raycast = (caster, hits) => {

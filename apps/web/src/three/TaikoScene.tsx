@@ -221,7 +221,7 @@ function Stage({ d, evening }: { d: Drumming; evening: boolean }) {
       ...stageShape(), drum: drumShape(), lamps, skin,
       face: new THREE.MeshStandardMaterial({ map: skin, roughness: 0.62, emissive: '#ffffff', emissiveIntensity: 0 }),
       paper: new THREE.MeshBasicMaterial({ vertexColors: true }),
-      wave: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      wave: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
       disc: new THREE.CircleGeometry(RADIUS - 0.01, 56).rotateX(-PI / 2), hoop: new THREE.RingGeometry(0.86, 1, 56).rotateX(-PI / 2),
     };
   }, []);

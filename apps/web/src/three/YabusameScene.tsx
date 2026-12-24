@@ -449,7 +449,7 @@ function Track({ g }: { g: Gallop }) {
     shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     shape.setIndex(index);
     shape.computeVertexNormals();
-    const material = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 1, side: THREE.DoubleSide, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const material = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 1, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     material.onBeforeCompile = (s) => {
       s.uniforms.grain = { value: noiseTexture() };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLane; varying vec3 vSand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLane = uv; vSand = position;');

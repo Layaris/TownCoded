@@ -12,6 +12,7 @@ import { onStage } from './onStage';
 import { Charm, Shoe } from './StrollGear';
 import { GRIP, close } from './handShapes';
 import { gripOf } from './heldShapes';
+import { ownShadow } from './shadowInk';
 import { useReducedMotion } from './useReducedMotion';
 import { Weapon } from './Weapons';
 import { SpiritMind, type Soul } from './spiritMotion';
@@ -56,6 +57,7 @@ function body(shape: Shared, agent: AgentView) {
   mesh.boundingSphere = shape.geometry.boundingSphere!;
   mesh.computeBoundingSphere = () => {};
   mesh.receiveShadow = true;
+  ownShadow(mesh);
   mesh.raycast = () => {};
   // The shadow is a shadow: the lightest triangles, on the same vertices, are enough at any distance.
   const light = shape.lighter[1].index;

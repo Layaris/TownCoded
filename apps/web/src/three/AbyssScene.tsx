@@ -16,6 +16,7 @@ import { PitRig, nearest } from './PitRig';
 import { ROOM_OF, beamsOf, belowMaterial, belowShape, halosOf, watchersOf, type Keepsake } from './pitAir';
 import { ROOM_FOR, SEALS, Sparks, boardsMaterial, boardsOf, moodOf, motesOf, nightMaterial, propMaterial, veil, wallMaterial, wallsShape, type Mood } from './pitLook';
 import { sculpted } from './sculpted';
+import { ownShadow } from './shadowInk';
 import { useReducedMotion } from './useReducedMotion';
 import type { Steering } from './walkGround';
 import { walkers } from './walkers';
@@ -226,9 +227,10 @@ function Beams({ posts, square, castShadow }: { posts: Descent['plan']['posts'];
 }
 function Kept({ thing }: { thing: Keepsake }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(), thing.at.length);
+    const m = new THREE.InstancedMesh(thing.shape(), propMaterial(true), thing.at.length);
     thing.at.forEach(([x, y, z, k, yaw], i) => m.setMatrixAt(i, put(x, y, z, k, yaw)));
     m.frustumCulled = false;
+    ownShadow(m);
     return m;
   }, [thing]);
   useEffect(() => () => {
@@ -313,9 +315,10 @@ function Boards({ p, mood }: { p: Descent; mood: Mood }) {
 /** The same model many times. */
 function Many({ model, at, castShadow, sway = 0, far = false }: { model: string; at: readonly THREE.Matrix4[]; castShadow?: boolean; sway?: number; far?: boolean }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(sculpted(model)[far ? 'far' : 'near'], propMaterial(), at.length);
+    const m = new THREE.InstancedMesh(sculpted(model)[far ? 'far' : 'near'], propMaterial(true), at.length);
     at.forEach((o, i) => m.setMatrixAt(i, o));
     m.frustumCulled = false;
+    ownShadow(m);
     return m;
   }, [model, at, far]);
   useEffect(() => () => void mesh.dispose(), [mesh]);
