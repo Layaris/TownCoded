@@ -12,6 +12,7 @@ import { AbyssHall } from './abyss.js';
 import { Arena, type Fencer, type Islander } from './arena.js';
 import { sha256Hex } from './engine/util.js';
 import { open, safeKey, seal } from './keySafe.js';
+import { odd } from './odd.js';
 import { RESTING, dayLimit } from './limits.js';
 import { RateLimiter } from './ratelimit.js';
 import { envVapid, makeVapidKeys, sendPing, type VapidKeys } from './push.js';
@@ -516,7 +517,7 @@ export class World extends DurableObject<Env> {
     } catch {
       // not for us
     }
-    if (!hi || typeof hi !== 'object') return;
+    if (!hi || typeof hi !== 'object' || odd(hi)) return;
     const no = (why: ArenaNo) => ws.send(JSON.stringify({ type: 'arena_no', why }));
     const body = hi.member ? (line.owner == null ? null : this.engine.arenaBody(line.owner)) : null;
     if (hi.member && !body) return no('signin');
@@ -704,6 +705,9 @@ export class World extends DurableObject<Env> {
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     try {
       this.heard(ws, message);
+    } catch (e) {
+      // One bad word is only not listened to. A day that is over says so elsewhere.
+      if (!dayLimit(e)) this.tickFault('line', e);
     } finally {
       this.reads.charge('walk');
     }
@@ -743,7 +747,13 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    const tags = this.ctx.getTags(ws);
+    let tags: string[];
+    try {
+      tags = this.ctx.getTags(ws);
+    } catch {
+      // We closed it ourselves and it has already been let go: its spirit was sent away then, and it has no name any more.
+      return;
+    }
     if (tags.includes('chat')) this.presenceBroadcast(ws);
     if (tags.includes('walk')) this.walked(ws, null);
     if (tags.includes('arena')) {
@@ -877,6 +887,7 @@ export class World extends DurableObject<Env> {
     // The only async read: the public push key, made once on first use when no VAPID secrets are set.
     if (op === 'vapidKey') return { status: 200, body: { key: (await this.vapid()).pub } };
     if (!this.spared(op, cx)) return { status: 503, body: { ...RESTING, limit: 'saving' } };
+    if (odd(body)) return { status: 400, body: { error: 'bad_request', message: 'The request has fields that cannot be read.' } };
     try {
       if (op === 'pushTest') return { status: 200, body: await this.pushTest(cx) };
       if (op === 'keyShow') return { status: 200, body: await this.showKey(cx, body.id) };

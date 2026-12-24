@@ -7981,7 +7981,7 @@ export class EngineGame extends EngineRings {
   expedition(agent: AgentRow, inventoryRaw: unknown, destRaw: unknown = 'forest') {
     const destId = destRaw == null || destRaw === '' ? 'forest' : String(destRaw);
     const dests = EXPEDITION_DESTS;
-    const dest = dests[destId];
+    const dest = Object.hasOwn(dests, destId) ? dests[destId] : undefined;
     if (!dest) fail(400, 'bad_destination', `destination must be one of ${Object.keys(dests).join(', ')}.`);
     if (this.meta('frozen') === '1') fail(503, 'economy_frozen', 'The economy is paused for maintenance.');
     return this.tx(() => {
@@ -8373,7 +8373,7 @@ export class EngineGame extends EngineRings {
   /** "While you were away": what changed for this spirit since `since` (pay, news about it, offers, attacks). */
   awaySummary(agent: AgentRow, sinceRaw: unknown) {
     const a = this.claimedAgent(agent);
-    const since = Math.max(this.now() - RULES.awayMaxDays * 86_400_000, Math.floor(Number(sinceRaw) || 0));
+    const since = Math.min(this.now(), Math.max(this.now() - RULES.awayMaxDays * 86_400_000, Math.floor(Number(sinceRaw) || 0)));
     const acct = `agent:${a.id}`;
     const sum = (q: string, ...b: SqlValue[]) => Number(this.get<{ s: number }>(q, ...b)?.s ?? 0);
     // The ledger has no index by account (it would cost writes on every block): read only the blocks since `since`,
@@ -9085,7 +9085,7 @@ export class EngineGame extends EngineRings {
   }
 
   blocks(beforeRaw?: unknown, limitRaw?: unknown) {
-    const limit = Math.min(Math.max(1, Number(limitRaw) || 50), 200);
+    const limit = Math.min(Math.max(1, Math.floor(Number(limitRaw)) || 50), 200);
     const before = Number(beforeRaw) || Number.MAX_SAFE_INTEGER;
     const rows = this.all<{ id: number; at: number; kind: string; from_acct: string; to_acct: string; amount: number; memo: string; prev_hash: string; hash: string }>(
       `SELECT * FROM ledger WHERE id < ? ORDER BY id DESC LIMIT ?`,

@@ -97,6 +97,10 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     const cx = { session, token, ip: '1.1.1.1' };
     const signal = (status: string, key: string) => () => w.dispatch('signal', cx, { status, category: 'code', sessionKey: key });
     // The dearest thing of all is what the AIs do all day. The first tasks of a day find badges and prizes, so they are not measured.
+    // Luck writes a few rows more (a fish, an amulet, a familiar's find): without it, then with all of it at once. Left to chance this test failed one
+    // time in ten, and with it a release could not go out.
+    const chance = w.engine.chance;
+    w.engine.chance = () => false;
     for (let i = 0; i < 6; i++) {
       const measured = i > 3;
       cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
@@ -104,9 +108,15 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
       sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
       w.engine.forgetOpen();
       sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
-      // One more for the luck of a fish or of an amulet.
       cost('end', signal('end', `s${i}`), 220, measured ? 18 : 99);
     }
+    w.engine.chance = () => true;
+    signal('start', 'lucky')();
+    sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
+    w.engine.forgetOpen();
+    sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
+    cost('lucky end', signal('end', 'lucky'), 220, 24);
+    w.engine.chance = chance;
 
     // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are kept in memory, and only the ones a signal
     // changes are read again.

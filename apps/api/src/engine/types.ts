@@ -1,6 +1,7 @@
 /** Types, errors and small pure helpers shared by the engine modules (split out of engine.ts). */
 import {
   CAPSULE_ODDS, type Rarity, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, type Look, BEARDS, workshopOf,
+  isTrade,
 } from '@towncoded/shared';
 import { type Row } from './db.js';
 import { randomBytes, randomInt, sha256Hex } from './util.js';
@@ -279,15 +280,19 @@ export function trimCounts(cats: Record<string, number>, total: number): Record<
   return Object.fromEntries(parts.filter((p) => p.n > 0).map((p) => [p.k, p.n]));
 }
 
+/** Never a word that is not a trade: everything made in a workshop is counted under this name. */
+const chosen = (a: { workshop_trade?: string | null }) => (isTrade(a.workshop_trade) ? a.workshop_trade! : null);
+
 /** The spirit's trade: the workshop its human picked, or else the category its AI works in most. */
 export function tradeOf(a: { categories: string; workshop_trade?: string | null }): string | null {
-  return a.workshop_trade ?? workshopOf(safeJson<Record<string, number>>(a.categories, {}))?.trade ?? null;
+  return chosen(a) ?? workshopOf(safeJson<Record<string, number>>(a.categories, {}))?.trade ?? null;
 }
 
 /** The workshop shown on the island: levels from every task, trade as tradeOf(). */
 export function shopOf(a: { categories: string; workshop_trade?: string | null }) {
   const w = workshopOf(safeJson<Record<string, number>>(a.categories, {}));
-  return w && a.workshop_trade ? { ...w, trade: a.workshop_trade } : w;
+  const trade = chosen(a);
+  return w && trade ? { ...w, trade } : w;
 }
 
 export function hexBytes(b: Uint8Array): string {

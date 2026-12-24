@@ -45,7 +45,7 @@ export function workshopOf(categories: Record<string, number>): Workshop | null 
   let best = 0;
   let tasks = 0;
   for (const [k, v] of Object.entries(categories)) {
-    if (!(k in TRADES) || !(v > 0)) continue;
+    if (!Object.hasOwn(TRADES, k) || !(v > 0)) continue;
     tasks += v;
     if (v > best) [trade, best] = [k, v];
   }
@@ -66,5 +66,5 @@ export const MATERIALS: Record<string, { icon: string; en: string; it: string }>
 };
 
 export function isTrade(v: unknown): v is string {
-  return typeof v === 'string' && v in TRADES;
+  return typeof v === 'string' && Object.hasOwn(TRADES, v);
 }
