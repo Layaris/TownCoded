@@ -18,6 +18,13 @@ export interface Thing {
   acquired_at: number;
   story: string | null;
 }
+/** The table a query writes, or null when it only reads. A spirit that earns or works does not count: only what the rankings show of it. */
+export function writes(q: string): string | null {
+  const m = /^\s*(?:\/\*.*?\*\/\s*)?(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+(\w+)/i.exec(q);
+  if (!m) return null;
+  if (m[1] === 'agents' && /^\s*(?:\/\*.*?\*\/\s*)?UPDATE/i.test(q) && !/\b(?:handle|name|revoked|merged_into|owner_id)\s*=/.test(q.slice(0, q.lastIndexOf('WHERE') + 1 || undefined))) return null;
+  return m[1]!;
+}
 type ThingRow = [number, string, number | null, number | null, number | null, number, number, number, string | null];
 
 /**
@@ -78,7 +85,44 @@ export abstract class EngineCore {
     const cursor = this.sql.exec<T>(q, ...b), rows = cursor.toArray();
     this.rowsRead += cursor.rowsRead ?? 0;
     this.rowsWritten += cursor.rowsWritten ?? 0;
+    const table = this.boards.size ? writes(q) : null;
+    if (table) for (const [key, b] of this.boards) if (b.on.includes(table)) this.boards.delete(key);
     return rows;
+  }
+  /**
+   * Answers kept until one of their tables is written: `kept('fights:12', ['fights', 'agents'], ...)`. For boards and rankings, that many ask
+   * for and few change. `agents` counts as written only when a spirit is born, changes name or goes away (`writes()`), not at every Ki it earns.
+   * Never for what depends on the hour, unless the hour is in the key. Who asks must not change the answer.
+   */
+  private readonly boards = new Map<string, { on: readonly string[]; answer: unknown }>();
+  protected kept<T>(key: string, on: readonly string[], ask: () => T): T {
+    const known = this.boards.get(key);
+    if (known) return known.answer as T;
+    const answer = ask();
+    if (this.boards.size >= 400) this.boards.clear();
+    this.boards.set(key, { on, answer });
+    return answer;
+  }
+  /**
+   * The first `limit` rows whose spirit is still in the town, with its names. The spirits are read by their number and only as far as needed: with
+   * a JOIN the one of every row is read before the ranking is cut.
+   */
+  protected standing<T extends { agent_id: number }>(rows: readonly T[], limit = Infinity): (T & { handle: string; name: string })[] {
+    const out: (T & { handle: string; name: string })[] = [];
+    for (let i = 0; i < rows.length && out.length < limit; ) {
+      const some = rows.slice(i, i + Math.min(90, limit - out.length));
+      i += some.length;
+      const found = this.all<{ id: number; handle: string; name: string }>(
+        `SELECT id, handle, name FROM agents WHERE id IN (${some.map(() => '?').join(', ')}) AND revoked = 0 AND merged_into IS NULL`,
+        ...some.map((r) => r.agent_id),
+      );
+      const who = new Map(found.map((a) => [Number(a.id), a]));
+      for (const r of some) {
+        const a = who.get(Number(r.agent_id));
+        if (a) out.push({ ...r, handle: a.handle, name: a.name });
+      }
+    }
+    return out;
   }
   /** Rows read and written since the last call. */
   takeRows(): [read: number, written: number] {
@@ -201,13 +245,14 @@ export abstract class EngineCore {
     if (!old) this.run(`DELETE FROM bests WHERE game = ? AND week < ?`, game, week - RULES.bestsKeepWeeks);
     return true;
   }
-  /** The board of a week: reads only the rows of that game and week. */
+  /** The board of a week: reads only the rows of that game and week. Put in order here: an ORDER BY without an index counts every row twice. */
   protected bests(game: string, week: number, limit: number): BestRow[] {
-    return this.all<{ handle: string; name: string; score: number }>(
-      `SELECT a.handle, a.name, b.score FROM bests b JOIN agents a ON a.id = b.agent_id
-        WHERE b.game = ? AND b.week = ? AND a.merged_into IS NULL AND a.revoked = 0 ORDER BY b.score DESC, b.at LIMIT ?`,
-      game, week, limit,
-    ).map(({ handle, name, score }) => ({ handle, name, score: Number(score) }));
+    return this.kept(`bests:${game}:${week}:${limit}`, ['bests', 'agents'], () =>
+      this.standing(
+        this.all<{ agent_id: number; score: number; at: number }>(`SELECT agent_id, score, at FROM bests WHERE game = ? AND week = ?`, game, week).sort((a, b) => b.score - a.score || a.at - b.at),
+        limit,
+      ).map(({ handle, name, score }) => ({ handle, name, score: Number(score) })),
+    );
   }
   protected bumpMeta(key: string, by: number): void {
     this.setMeta(key, Number(this.meta(key) ?? 0) + by);
@@ -216,6 +261,7 @@ export abstract class EngineCore {
   /** Writes were rolled back: what was remembered in the middle of them never was. */
   protected undone(): void {
     this.toldAt = -1;
+    this.boards.clear();
   }
 
   /** Called when a transaction is about to end (or to open another inside): what was kept to be written once is written now. */

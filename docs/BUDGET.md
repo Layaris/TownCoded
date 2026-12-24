@@ -45,6 +45,9 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
     kept while the list is made (`shop()`): the shop asked for the clan of the buyer 67 times. An answer that comes from the database alone goes in
     `still()` of `core.ts`: it holds until a row changes. Names of spirits come from `namesOf()`: with a `JOIN` the same few spirits are read again for each row.
     `ORDER BY` without an index and `GROUP BY` read every row twice: sort and count short lists in the code.
+12. **A ranking is read whole once, not at every look.** `kept(key, tables, ask)` of `core.ts` keeps an answer until one of its tables is written (`agents`
+    counts only when a spirit is born, renamed or gone, not at each Ki it earns); `standing()` then reads the names of the first few only. In a town of 96
+    spirits the board of the games on foot read 6,240 rows at every opening: now about 750 after a game, and 10 when nobody has played since.
 
 ### What checks them
 

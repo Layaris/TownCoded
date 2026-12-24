@@ -149,7 +149,14 @@ describe('shrine games: the lottery', () => {
     const a = spirit(ctx, 'Ticket Holder');
     const b = spirit(ctx, 'Second Ticket', 'gemini');
     for (const s of [a, b]) grown(ctx, s);
+    const paid = a.agent().balance;
     ctx.engine.playGame(a.agent(), 'lottery', { tickets: 2 }, false);
+    expect(a.agent().balance).toBe(paid - 2 * G.lotteryTicket);
+    // Two tickets, one payment: the pot and the offering, each a single block.
+    expect(ctx.storage.sql.exec(`SELECT kind, amount FROM ledger WHERE memo = 'lottery' ORDER BY id`).toArray()).toEqual([
+      { kind: 'game_cut', amount: 2 * (G.lotteryTicket - net(G.lotteryTicket)) },
+      { kind: 'bet', amount: 2 * net(G.lotteryTicket) },
+    ]);
     // Other games filled the rest of the day: one more ticket goes over the daily cap.
     ctx.storage.sql.exec(`UPDATE game_daily SET staked = ? WHERE agent_id = ?`, G.dailyCap - G.lotteryTicket + 1, a.agent().id);
     expect(code(() => ctx.engine.playGame(a.agent(), 'lottery', { tickets: 1 }, false))).toBe('game_daily_cap');

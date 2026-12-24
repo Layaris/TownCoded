@@ -378,7 +378,11 @@ function setup(start = Date.UTC(2026, 11, 22, 11, 0, 0)) {
   const a = spirit('Player One'), b = spirit('Player Two');
   t = start;
   engine.tick();
-  const sql = (q: string, ...v: (string | number | null)[]) => storage.sql.exec(q, ...v);
+  const sql = (q: string, ...v: (string | number | null)[]) => {
+    // Behind the back of the engine: what it remembers of the tables is forgotten.
+    (engine as unknown as { undone(): void }).undone();
+    return storage.sql.exec(q, ...v);
+  };
   return { engine, sql, a, b, now: () => t, set: (v: number) => (t = v), advance: (ms: number) => (t += ms) };
 }
 const code = (f: () => unknown) => {

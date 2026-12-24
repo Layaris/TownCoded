@@ -22,6 +22,7 @@ export interface IsleDue {
   next: number | null;
 }
 type Row = { [K in keyof IsleRow]: IsleRow[K] } & { id: number };
+type Sum = { agent_id: number; points: number; wins: number; played: number; at: number };
 
 /** Games on foot: tokens and their shop, the ranking and the crown of the week, the secret times of the day. The games run in `Playground`, in memory. */
 export abstract class EngineIsle extends EngineFights {
@@ -108,22 +109,30 @@ export abstract class EngineIsle extends EngineFights {
   // -------------------------------------------------------------------------
   // The ranking and the crown
 
-  private isleRows(week: number, game?: IsleGameKind): Row[] {
-    return this.all<Row>(
-      `SELECT a.id, a.handle, a.name, SUM(s.points) AS points, SUM(s.wins) AS wins, SUM(s.played) AS played
-         FROM isle_scores s JOIN agents a ON a.id = s.agent_id
-        WHERE s.week = ? ${game ? 'AND s.game = ?' : ''} AND a.revoked = 0 AND a.merged_into IS NULL
-        GROUP BY a.id ORDER BY points DESC, wins DESC, MAX(s.at) LIMIT 200`,
-      week, ...(game ? [game] : []),
-    );
+  /** Everybody's points of a week: the ranking of all the games and the best of each. The week is read once. */
+  private isleRanks(week: number): { sums: Map<number, Sum>; all: Row[]; games: Map<IsleGameKind, Row[]> } {
+    return this.kept(`isle:${week}`, ['isle_scores', 'agents'], () => {
+      const sums = new Map<number, Sum>(), games = new Map<IsleGameKind, Sum[]>();
+      for (const { game, ...s } of this.all<Sum & { game: IsleGameKind }>(`SELECT agent_id, game, points, wins, played, at FROM isle_scores WHERE week = ?`, week)) {
+        if (!games.get(game)?.push(s)) games.set(game, [s]);
+        const t = sums.get(s.agent_id);
+        sums.set(s.agent_id, t ? { ...t, points: t.points + s.points, wins: t.wins + s.wins, played: t.played + s.played, at: Math.max(t.at, s.at) } : s);
+      }
+      // With the same points who won more, then who got there first.
+      const rank = (rows: Iterable<Sum>) =>
+        this.standing([...rows].sort((a, b) => b.points - a.points || b.wins - a.wins || a.at - b.at || a.agent_id - b.agent_id), RULES.isle.board).map(({ agent_id, ...r }) => ({ ...r, id: agent_id }));
+      return { sums, all: rank(sums.values()), games: new Map([...games].map(([g, rows]) => [g, rank(rows)])) };
+    });
   }
 
-  /** Read for every spirit of every snapshot, so the answer is kept for the week. */
-  private crown: { week: number; id: number | null } | null = null;
+  /** Asked for every spirit of every view. Who has the crown is written once a week (`isleWeek`), so nobody adds up the points of a week again. */
   protected isleChampion(): number | null {
     const week = weekNumber(this.now(), this.tz);
-    if (this.crown?.week !== week) this.crown = { week, id: this.isleRows(week - 1)[0]?.id ?? null };
-    return this.crown.id;
+    return this.kept(`crown:${week}`, ['isle_scores', 'agents'], () => {
+      const [of, id] = (this.meta('isle_crown') ?? '').split('|');
+      if (Number(of) === week && (!id || this.standing([{ agent_id: Number(id) }]).length)) return id ? Number(id) : null;
+      return this.isleRanks(week - 1).all[0]?.id ?? null;
+    });
   }
 
   /** Once a week: the crown changes head, and the island hears about it. */
@@ -133,8 +142,8 @@ export abstract class EngineIsle extends EngineFights {
     if (Number(known) === week) return;
     this.setMeta('isle_week', week);
     this.run(`DELETE FROM isle_scores WHERE week < ?`, week - RULES.isle.keepWeeks);
-    this.crown = null;
-    const id = this.isleChampion();
+    const id = this.isleRanks(week - 1).all[0]?.id ?? null;
+    this.setMeta('isle_crown', `${week}|${id ?? ''}`);
     if (known == null || id == null) return;
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id)!;
     this.event(this.islandOfAgent(a), 'isle_champion', id, {});
@@ -146,13 +155,14 @@ export abstract class EngineIsle extends EngineFights {
     return dayKey(now, this.tz).slice(0, 7);
   }
   /** Who has the most points in a month: with the same points who won more, then who got there first. */
-  private monthLead(month: string): AgentRow & { points: number } | null {
-    return this.get<AgentRow & { points: number }>(
-      `SELECT a.*, m.points AS points FROM isle_months m JOIN agents a ON a.id = m.agent_id
-        WHERE m.month = ? AND m.points > 0 AND a.revoked = 0 AND a.merged_into IS NULL
-        ORDER BY m.points DESC, m.wins DESC, m.at LIMIT 1`,
-      month,
-    ) ?? null;
+  private monthLead(month: string): { agent_id: number; handle: string; name: string; points: number } | null {
+    return this.kept(`month:${month}`, ['isle_months', 'agents'], () =>
+      this.standing(
+        this.all<{ agent_id: number; points: number; wins: number; at: number }>(`SELECT agent_id, points, wins, at FROM isle_months WHERE month = ? AND points > 0`, month)
+          .sort((a, b) => b.points - a.points || b.wins - a.wins || a.at - b.at),
+        1,
+      )[0] ?? null,
+    );
   }
   /** Once a month: the winner of the games gets the statue of the square, in the clothes of that day. */
   protected isleMonth(now: number): void {
@@ -160,12 +170,13 @@ export abstract class EngineIsle extends EngineFights {
     if (known === month) return;
     this.setMeta('isle_month', month);
     if (known == null) return;
-    const a = this.monthLead(known);
+    const lead = this.monthLead(known);
     this.run(`DELETE FROM isle_months WHERE month < ?`, month);
     // A month without games: the last champion stays.
-    if (!a) return;
+    if (!lead) return;
+    const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, lead.agent_id)!;
     this.run(`INSERT OR IGNORE INTO statues (month, agent_id, points, look) VALUES (?, ?, ?, ?)`,
-      known, a.id, a.points, JSON.stringify({ look: parseLookSafe(a.look), outfit: a.outfit, head: a.head }));
+      known, a.id, lead.points, JSON.stringify({ look: parseLookSafe(a.look), outfit: a.outfit, head: a.head }));
     this.event(this.islandOfAgent(a), 'isle_statue', a.id, { month: known });
     this.notify(a.owner_id, 'isle_statue', { month: known });
     this.markDirty(0);
@@ -174,9 +185,11 @@ export abstract class EngineIsle extends EngineFights {
   protected statueView(): StatueView {
     const month = this.isleMonthKey(this.now());
     const lead = this.monthLead(month);
-    const won = this.get<{ month: string; handle: string; name: string; points: number; look: string }>(
-      `SELECT s.month, a.handle, a.name, s.points, s.look FROM statues s JOIN agents a ON a.id = s.agent_id
-        WHERE a.revoked = 0 AND a.merged_into IS NULL ORDER BY s.month DESC LIMIT 1`,
+    const won = this.kept('statue', ['statues', 'agents'], () =>
+      this.get<{ month: string; handle: string; name: string; points: number; look: string }>(
+        `SELECT s.month, a.handle, a.name, s.points, s.look FROM statues s JOIN agents a ON a.id = s.agent_id
+          WHERE a.revoked = 0 AND a.merged_into IS NULL ORDER BY s.month DESC LIMIT 1`,
+      ),
     );
     const seen = safeJson<Partial<Pick<NonNullable<StatueView['champion']>, 'look' | 'outfit' | 'head'>>>(won?.look, {});
     return {
@@ -190,15 +203,15 @@ export abstract class EngineIsle extends EngineFights {
     const now = this.now();
     const week = weekNumber(now, this.tz);
     const row = ({ handle, name, points, wins, played }: Row): IsleRow => ({ handle, name, points, wins, played });
-    const all = this.isleRows(week);
-    const mine = all.find((r) => r.id === agent.id);
+    const { sums, all, games } = this.isleRanks(week);
+    const mine = sums.get(agent.id);
     const top = this.isleChampion();
     const who = top == null ? undefined : this.get<{ handle: string; name: string }>(`SELECT handle, name FROM agents WHERE id = ?`, top);
     return {
       tokens: this.tokensOf(agent.owner_id!),
-      board: all.slice(0, RULES.isle.board).map(row),
-      games: Object.fromEntries(ISLE_GAMES.map((g) => [g, this.isleRows(week, g).slice(0, RULES.isle.board).map(row)])) as IsleBoardView['games'],
-      me: mine ? row(mine) : null,
+      board: all.map(row),
+      games: Object.fromEntries(ISLE_GAMES.map((g) => [g, (games.get(g) ?? []).map(row)])) as IsleBoardView['games'],
+      me: mine ? row({ ...mine, id: agent.id, handle: agent.handle, name: agent.name }) : null,
       endsAt: weekStartAfter(now, 1, this.tz),
       champion: who ? { handle: who.handle, name: who.name } : null,
       shop: this.tokenShop(agent),
@@ -290,7 +303,7 @@ export abstract class EngineIsle extends EngineFights {
     if (what === 'notice') this.isleSet({ night: now + RULES.isle.night.noticeMs - 1000, told: false, done: [] });
     if (what === 'crown') {
       this.tx(() => this.run(`UPDATE isle_scores SET week = week - 1`));
-      this.crown = null;
+      this.setMeta('isle_crown', '');
       this.markDirty(0);
     }
     if (what === 'statue') {

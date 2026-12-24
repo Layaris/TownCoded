@@ -128,7 +128,7 @@ npm run dev                              # build web + wrangler dev on :8787
   `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;
   pages left open show a "reload" banner when `/version.json` changes after a deploy.
 - **The database must never run out** (it did on 2026-12-22 and the town was shut). Before adding a query, a table, a timer or a page read
-  [docs/BUDGET.md](docs/BUDGET.md): eleven rules, and the tests that check them. A new action goes in the list of `crescita.test.ts`.
+  [docs/BUDGET.md](docs/BUDGET.md): twelve rules, and the tests that check them. A new action goes in the list of `crescita.test.ts`.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 

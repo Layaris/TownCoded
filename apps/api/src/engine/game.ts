@@ -119,9 +119,11 @@ export class EngineGame extends EngineRings {
    * One small row per player, so it is read whole and sorted here.
    */
   gameBoard(viewer: AgentRow | null) {
-    const rows = this.all<{ agent_id: number; handle: string; name: string; bets: number; staked: number; won: number; wins: number; best: number; at: number }>(
-      `SELECT t.agent_id, a.handle, a.name, t.bets, t.staked, t.won, t.wins, t.best, t.at FROM game_totals t
-        JOIN agents a ON a.id = t.agent_id WHERE a.merged_into IS NULL AND a.revoked = 0 AND t.bets > 0`,
+    const rows = this.kept('gamblers', ['game_totals', 'agents'], () =>
+      this.all<{ agent_id: number; handle: string; name: string; bets: number; staked: number; won: number; wins: number; best: number; at: number }>(
+        `SELECT t.agent_id, a.handle, a.name, t.bets, t.staked, t.won, t.wins, t.best, t.at FROM game_totals t
+          JOIN agents a ON a.id = t.agent_id WHERE a.merged_into IS NULL AND a.revoked = 0 AND t.bets > 0`,
+      ),
     ).map((r) => ({
       handle: r.handle,
       name: r.name,
@@ -3776,17 +3778,32 @@ export class EngineGame extends EngineRings {
     const [from, to] = RULES.familiarOutingHours;
     if (hour < from! || hour >= to!) return;
     const day = dayKey(now, this.tz);
-    const keys = this.all<{ id: number }>(
-      `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
-        WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
-          AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?
-          AND NOT EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id)`,
-      RULES.familiarStages[0]!,
-      day,
-      now - RULES.giftMinAgeDays * 86_400_000,
-    );
-    for (const k of keys) if (this.chance(RULES.familiarOutingChance, 'outing')) this.sendFamiliarOuting(k.id);
+    // Who may leave is read once an hour, not at every turn of the clock: it is every AI of the town. Who the dice choose is looked at again.
+    const upTo = Math.floor(now / 3_600_000);
+    if (this.restingKeys?.hour !== upTo) {
+      this.restingKeys = {
+        hour: upTo,
+        ids: this.all<{ id: number }>(
+          `SELECT k.id FROM agent_keys k JOIN agents a ON a.id = k.agent_id
+            WHERE k.revoked = 0 AND k.minutes >= ? AND (k.outing_day IS NULL OR k.outing_day <> ?)
+              AND a.owner_id IS NOT NULL AND a.merged_into IS NULL AND a.revoked = 0 AND a.claimed_at <= ?`,
+          RULES.familiarStages[0]!,
+          day,
+          now - RULES.giftMinAgeDays * 86_400_000,
+        ).map((k) => Number(k.id)),
+      };
+    }
+    for (const id of this.restingKeys.ids) {
+      if (!this.chance(RULES.familiarOutingChance, 'outing')) continue;
+      const busy = this.get(
+        `SELECT 1 FROM agent_keys k WHERE k.id = ? AND (k.outing_day = ? OR EXISTS (SELECT 1 FROM work_sessions w WHERE w.agent_id = k.agent_id AND w.key_id = k.id))`,
+        id,
+        day,
+      );
+      if (!busy) this.sendFamiliarOuting(id);
+    }
   }
+  private restingKeys: { hour: number; ids: number[] } | null = null;
 
   /**
    * Sends the familiar of one AI to the home of a random friend of its spirit (a friend with a plot, another human,
@@ -3858,7 +3875,8 @@ export class EngineGame extends EngineRings {
         host.owner_id,
       ).filter((r) => {
         const item = ITEM_BY_ID.get(r.item);
-        return !!item?.tradable && item.slot !== 'pet' && !this.away(r.id);
+        // Only pets are ever away, and pets are never taken.
+        return !!item?.tradable && item.slot !== 'pet';
       });
       if (!loot.length) return { stolen: null, foiled: false };
       const model = this.get<{ model: string }>(`SELECT model FROM agent_keys WHERE id = ?`, o.key_id)?.model ?? 'other';
@@ -4218,8 +4236,11 @@ export class EngineGame extends EngineRings {
   protected gardenNotices(now: number): void {
     const ready = this.all<{ id: number; owner_id: number; handle: string; name: string; garden_at: number; garden_total: number; garden_boost: number; garden_grow: number | null }>(
       `SELECT id, owner_id, handle, name, garden_at, garden_total, garden_boost, garden_grow FROM agents
-       WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ? ORDER BY garden_at LIMIT 50`,
+       WHERE garden_at IS NOT NULL AND garden_notified = 0 AND garden_at <= ?
+         AND (garden_grow IS NULL OR garden_at + garden_grow - MIN(garden_boost, garden_grow * ?) <= ?) ORDER BY garden_at LIMIT 50`,
       now - this.shortestGrowMs() * (1 - RULES.gardenMaxBoost),
+      RULES.gardenMaxBoost,
+      now,
     );
     for (const a of ready) {
       if (this.gardenReadyAt(a)! > now) continue;
@@ -4715,8 +4736,9 @@ export class EngineGame extends EngineRings {
       this.transfer('order', 'mint', `agent:${a.id}`, ki, `${n} ${trade}`);
       if (done) {
         for (const d of this.all<{ agent_id: number }>(`SELECT agent_id FROM order_deliveries WHERE island_id = ? AND week = ? AND pieces > 0`, islandId, o.week)) {
-          this.transfer('order', 'mint', `agent:${d.agent_id}`, RULES.orderDoneKi, 'island order complete');
-          this.notifyAgentOwner(d.agent_id, 'order_done', { ki: RULES.orderDoneKi });
+          const to = this.activeId(d.agent_id);
+          this.transfer('order', 'mint', `agent:${to}`, RULES.orderDoneKi, 'island order complete');
+          this.notifyAgentOwner(to, 'order_done', { ki: RULES.orderDoneKi });
         }
         this.event(islandId, 'order_done', a.id, {});
         this.diary(islandId, (d) => {
@@ -4922,13 +4944,14 @@ export class EngineGame extends EngineRings {
   /**
    * Checks every safety rule for a stake and takes it: the cut to the island treasury, the rest to the game's
    * pot (lottery, race) or burned (instant games pay fresh Ki on a win). Returns the stake after the cut.
+   * `times` equal stakes (the tickets of the lottery) move together: two blocks of the ledger, not two for each.
    */
-  protected takeStake(a: AgentRow, game: string, stake: number, byAi: boolean, pooled: boolean): number {
-    this.countStake(a, stake, byAi);
-    const net = this.gameNet(stake);
+  protected takeStake(a: AgentRow, game: string, stake: number, byAi: boolean, pooled: boolean, times = 1): number {
+    this.countStake(a, stake * times, byAi);
+    const net = this.gameNet(stake) * times;
     const plot = this.plotOf(a.owner_id);
-    if (Number(a.balance) < stake) fail(402, 'insufficient_ki', 'Not enough Ki.');
-    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake - net, game);
+    if (Number(a.balance) < stake * times) fail(402, 'insufficient_ki', 'Not enough Ki.');
+    this.transfer('game_cut', `agent:${a.id}`, plot ? `island:${plot.island_id}` : 'burn', stake * times - net, game);
     this.transfer('bet', `agent:${a.id}`, pooled ? `pot:${game}` : 'burn', net, game);
     return net;
   }
@@ -4982,10 +5005,8 @@ export class EngineGame extends EngineRings {
           const mine = Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM bets WHERE game = 'lottery' AND round = ? AND agent_id = ?`, round, a.id)!.n);
           if (!Number.isInteger(n) || n < 1) fail(400, 'bad_tickets', 'tickets must be a whole number of at least 1.');
           if (mine + n > g.lotteryMaxTickets) fail(409, 'lottery_max', `At most ${g.lotteryMaxTickets} tickets a week (you have ${mine}).`);
-          for (let i = 0; i < n; i++) {
-            this.takeStake(this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, a.id)!, game, g.lotteryTicket, byAi, true);
-            record(round, '', g.lotteryTicket, null);
-          }
+          this.takeStake(a, game, g.lotteryTicket, byAi, true, n);
+          for (let i = 0; i < n; i++) record(round, '', g.lotteryTicket, null);
           return { game, tickets: mine + n, drawAt: round, ...this.balanceOf(a.id) };
         }
         case 'race': {
