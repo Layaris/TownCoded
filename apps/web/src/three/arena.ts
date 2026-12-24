@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { RULES, type ArenaAsk, type ArenaBody, type ArenaMessage, type ArenaNo, type ArenaPlayer, type FightClassNews, type FightMessage, type GuestMade, type StrollStep } from '@towncoded/shared';
 import { stepOf } from '../components/WalkHud';
+import { watchLine } from '../line';
 import { play } from '../sfx';
 import { forgetFights, hearFight, keepFights, myFight, steerFighter } from './fights';
 import { forgetWalkers, hearWalker, walkers } from './walkers';
@@ -43,9 +44,14 @@ export function useArena(hello: Hello | null, first: { room: string | null; ask:
     let come: typeof first | null = first;
     let retry: ReturnType<typeof setTimeout> | undefined, beat: ReturnType<typeof setTimeout>;
     const connect = () => {
+      clearTimeout(retry);
+      // A line left for a new one (the network came back): its goodbye must not be taken for the end of the new one.
+      if (wire.current) wire.current.onopen = wire.current.onmessage = wire.current.onclose = null;
+      wire.current?.close();
       const ws = (wire.current = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/duel/live`));
       ws.onopen = () => ws.send(JSON.stringify({ ...hello, ...(key ? { key, mine: room } : {}), ...(come?.room ? { room: come.room } : {}), ...(come?.ask ? { ask: come.ask } : {}) }));
       ws.onmessage = (e) => {
+        live.heard();
         if (closed || e.data === 'pong') return;
         let m: ArenaMessage | FightMessage | FightClassNews | { type: 'walk'; handle: string; at: StrollStep | null };
         try {
@@ -101,6 +107,8 @@ export function useArena(hello: Hello | null, first: { room: string | null; ask:
         retry = setTimeout(connect, dueling ? 300 * fails : 1000 * 2 ** (fails - 1));
       };
     };
+    // Only a page that is waiting for the line or has one: whoever plays from another tab, or was not let in, is left alone.
+    const live = watchLine(() => wire.current, () => /^(open|opening|lost)$/.test(now.current.line) && connect());
     connect();
     const step = () => {
       beat = setTimeout(step, RULES.fight.sendMs);
@@ -114,14 +122,14 @@ export function useArena(hello: Hello | null, first: { room: string | null; ask:
       ws.send(text);
     };
     step();
-    const ping = setInterval(() => wire.current?.readyState === WebSocket.OPEN && wire.current.send('ping'), 50_000);
     const look = setInterval(() => key && !myFight() && document.visibilityState === 'visible' && wire.current?.readyState === WebSocket.OPEN && wire.current.send('{"here":1}'), LOOK_MS);
     const sweep = setInterval(() => forgetWalkers(false), 5000);
     return () => {
       closed = true;
+      live.stop();
       clearTimeout(retry);
       clearTimeout(beat);
-      for (const id of [ping, look, sweep]) clearInterval(id);
+      for (const id of [look, sweep]) clearInterval(id);
       steerFighter(handle, null);
       wire.current?.close();
       forgetWalkers();
