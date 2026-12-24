@@ -1223,6 +1223,36 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE work_sessions ADD COLUMN effort_at INTEGER`,
     `ALTER TABLE agents ADD COLUMN ended TEXT NOT NULL DEFAULT ''`,
   ],
+  // 81: fewer rows written by a finished task. The totals of the Ki live in the last block (they were rows of `meta`, two writes at every movement).
+  [
+    `ALTER TABLE ledger ADD COLUMN minted INTEGER`,
+    `ALTER TABLE ledger ADD COLUMN burned INTEGER`,
+    `ALTER TABLE ledger ADD COLUMN built INTEGER`,
+    `UPDATE ledger SET
+       minted = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'minted'),
+       burned = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'burned'),
+       built = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'built')
+     WHERE id = (SELECT MAX(id) FROM ledger)`,
+    `DELETE FROM meta WHERE key IN ('minted', 'burned', 'built', 'ledger_head')`,
+    // The hits on the yokai of the week: on the row of the spirit, which every pay writes, and the strongest on that of the yokai. `raid_hits` stays as it was.
+    `ALTER TABLE agents ADD COLUMN raid_id INTEGER`,
+    `ALTER TABLE agents ADD COLUMN raid_dmg INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE raids ADD COLUMN top TEXT NOT NULL DEFAULT '[]'`,
+    `UPDATE agents SET (raid_id, raid_dmg) = (SELECT raid_id, damage FROM raid_hits WHERE raid_id = (SELECT MAX(id) FROM raids) AND agent_id = agents.id)
+      WHERE id IN (SELECT agent_id FROM raid_hits WHERE raid_id = (SELECT MAX(id) FROM raids))`,
+    // The numbers of a clan (missions, events, who helped) in the row of the clan instead of a row each in three tables, which stay as they were.
+    `ALTER TABLE clans ADD COLUMN book TEXT NOT NULL DEFAULT '{}'`,
+    `UPDATE clans SET book = COALESCE((SELECT json_group_object(period, json(entries)) FROM
+       (SELECT period, json_group_object(key, json(entry)) AS entries FROM
+         (SELECT period, key, json_object('v', SUM(v), 'd', MAX(d), 'h', json(COALESCE(MAX(h), '{}'))) AS entry FROM
+           (SELECT period, key, value AS v, done AS d, NULL AS h FROM clan_progress WHERE clan_id = clans.id
+            UNION ALL SELECT period, key, 0, 0, json_group_object(agent_id, value) FROM clan_help WHERE clan_id = clans.id GROUP BY period, key)
+          GROUP BY period, key)
+        GROUP BY period)), '{}')`,
+    `UPDATE raids SET top = (SELECT json_group_array(json_array(agent_id, damage)) FROM
+       (SELECT agent_id, damage FROM raid_hits WHERE raid_id = raids.id ORDER BY damage DESC, agent_id LIMIT 10))
+      WHERE id = (SELECT MAX(id) FROM raids)`,
+  ],
 ];
 
 export function migrate(storage: Storage): void {

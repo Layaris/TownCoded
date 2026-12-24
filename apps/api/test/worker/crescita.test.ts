@@ -100,22 +100,24 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     // Luck writes a few rows more (a fish, an amulet, a familiar's find): without it, then with all of it at once. Left to chance this test failed one
     // time in ten, and with it a release could not go out.
     const chance = w.engine.chance;
+    const fourMinutesLater = () => {
+      sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
+      w.engine.forgetOpen();
+      sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
+    };
     w.engine.chance = () => false;
     for (let i = 0; i < 6; i++) {
       const measured = i > 3;
       cost('start', signal('start', `s${i}`), 40, measured ? 2 : 99);
-      if (i === 4) cost('ping', signal('ping', 's4'), 40, 2);
-      sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
-      w.engine.forgetOpen();
-      sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
-      cost('end', signal('end', `s${i}`), 220, measured ? 18 : 99);
+      if (i === 4) cost('ping', signal('ping', 's4'), 40, 1);
+      fourMinutesLater();
+      // One row each: session, spirit, day, block of the ledger, AI, yokai of the week, missions of the week. It was 12 until 2026-12-24.
+      cost('end', signal('end', `s${i}`), 100, measured ? 7 : 99);
     }
     w.engine.chance = () => true;
     signal('start', 'lucky')();
-    sql.exec(`UPDATE work_sessions SET started_at = started_at - 240000`);
-    w.engine.forgetOpen();
-    sql.exec(`UPDATE agents SET working_since = working_since - 240000 WHERE working_since IS NOT NULL`);
-    cost('lucky end', signal('end', 'lucky'), 220, 24);
+    fourMinutesLater();
+    cost('lucky end', signal('end', 'lucky'), 130, 18);
     w.engine.chance = chance;
 
     // An owner with forty sessions open at once (2026-12-23: 40 signals a minute, 114 rows each): they are kept in memory, and only the ones a signal
@@ -158,6 +160,14 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
       click('sessionAct', b);
     click('sessionAct', { action: 'path', season: 1, step: 1 }, 230);
     for (const [o, b] of [['dailyClaim', {}], ['purchase', { item: 'fan' }], ['chatPost', { text: 'ciao a tutti' }], ['cheer', { handle: to }], ['clanCreate', { name: 'Mori Kumo', tag: 'MK' }], ['noticesRead', {}]] as const) click(o, b);
+    // A member of a clan of the highest level: missions, story, yokai of the week and evening count the same minutes, all in the row of the clan.
+    sql.exec(`UPDATE clans SET level = 6, minutes_total = 200000`);
+    w.engine.chance = () => false;
+    for (const [i, most] of [99, 99, 10].entries()) {
+      signal('start', `hall${i}`)();
+      fourMinutesLater();
+      cost('end in a clan', signal('end', `hall${i}`), 110, most);
+    }
   });
   expect(over.join('\n')).toBe('');
 });

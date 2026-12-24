@@ -1220,7 +1220,7 @@ export const it: Dict = {
       rank_up: (d) => `${d.name} è salito al grado ${d.levelTitle ?? d.level}!`,
       islet: (d) => `🏝️ Accanto alla casa di ${d.name} ora fluttua un isolotto: 4 posti in più per decorazioni e animali.`,
       badge: (d) => `${d.name} ha ottenuto ${d.badgeName}`,
-      raid_win: (d) => `${d.name} ha aiutato a sconfiggere ${d.yokaiName}: +${d.reward} Ki`,
+      raid_win: (d) => `${d.name} ha aiutato a sconfiggere ${d.yokaiName}${d.reward === 0 ? '' : `: +${d.reward} Ki`}`,
       quest: (d) => `${d.name} ha completato una missione: ${d.questName} (+${d.reward} Ki)`,
       consistency: (d) => `${d.name}: ${d.days} giorni attivi questa settimana, +${d.reward} Ki`,
       gift: (d) => `${d.from} ha fatto un regalo a ${d.name}${d.ki ? `: ${d.ki} Ki` : `: ${d.itemName}`}`,

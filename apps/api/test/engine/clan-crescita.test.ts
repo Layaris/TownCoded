@@ -16,14 +16,19 @@ function setup(start = T0, storage = nodeStorage()) {
 }
 type Ctx = ReturnType<typeof setup>;
 
+/** Ki made for the test, through the ledger so that the audit of the supply holds. */
+const mint = (ctx: Ctx, to: string, ki: number) => {
+  const e = ctx.engine as unknown as { tx: (f: () => void) => void; transfer: (...a: unknown[]) => void };
+  e.tx(() => e.transfer('test', 'mint', to, ki));
+};
+
 function spirit(ctx: Ctx, name: string, model = 'claude') {
   const reg = ctx.engine.register({ name, model });
   const claimed = ctx.engine.claim({ code: reg.claimUrl.split('/claim/')[1]!, name, look: {}, ownerId: null });
   const sql = ctx.storage.db;
   // Starting Ki for the tests, counted as minted so the supply audit holds.
   const had = (sql.prepare(`SELECT balance FROM agents WHERE handle = ?`).get(reg.handle) as { balance: number }).balance;
-  sql.prepare(`UPDATE agents SET balance = 3000 WHERE handle = ?`).run(reg.handle);
-  sql.prepare(`UPDATE meta SET value = CAST(value AS INTEGER) + ? WHERE key = 'minted'`).run(3000 - had);
+  mint(ctx, `agent:${ctx.engine.agentByToken(reg.token)!.id}`, 3000 - had);
   return { token: reg.token, handle: reg.handle, ownerId: claimed.ownerId, agent: () => ctx.engine.agentByToken(reg.token)! };
 }
 type Spirit = ReturnType<typeof spirit>;
@@ -122,8 +127,8 @@ describe('roles', () => {
     expect(ctx.engine.clanDecide(vice!.agent(), { handle: fan.handle, accept: true }).accepted).toBe(true);
     expect(code(() => ctx.engine.clanRequests(tres!.agent()))).toBe('not_leader');
     // Building needs level 4 and the leader or treasurer.
-    q(ctx, `UPDATE clans SET level = 4, treasury = 2000 WHERE id = ?`, id);
-    q(ctx, `UPDATE meta SET value = CAST(value AS INTEGER) + 2000 WHERE key = 'minted'`);
+    q(ctx, `UPDATE clans SET level = 4 WHERE id = ?`, id);
+    mint(ctx, `clan:${id}`, 2000);
     expect(code(() => ctx.engine.clanBuild(vice!.agent(), 'pond'))).toBe('not_treasurer');
     expect(ctx.engine.clanBuild(tres!.agent(), 'pond').buildings).toEqual(['pond']);
     expect(code(() => ctx.engine.clanBuild(lead!.agent(), 'onsen'))).toBe('no_slot');
@@ -244,8 +249,7 @@ describe('missions, swaps, board and tournament', () => {
     const m = clanDailyMission(id, day);
     const kind = m.kind;
     // Fill it almost, then finish it with real activity.
-    q(ctx, `INSERT INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, ?, ?)`, id, `d:${day}`, m.id, m.goal - 1);
-    q(ctx, `INSERT INTO clan_help (clan_id, period, key, agent_id, value) VALUES (?, ?, ?, ?, 1)`, id, `d:${day}`, m.id, members[1]!.agent().id);
+    q(ctx, `UPDATE clans SET book = ? WHERE id = ?`, JSON.stringify({ [`d:${day}`]: { [m.id]: { v: m.goal - 1, h: { [members[1]!.agent().id]: 1 } } } }), id);
     const b1 = balance(ctx, members[1]!);
     if (kind === 'minutes') work(ctx, members[0]!, 5);
     else if (kind === 'fish') {
@@ -348,7 +352,7 @@ describe('clan events', () => {
   it('fireworks night after enough evening work', () => {
     const ctx = setup(Date.UTC(2026, 11, 9, 17, 0, 0)); // 18:00 Rome
     const { members, id } = clan(ctx, 2);
-    q(ctx, `INSERT INTO clan_progress (clan_id, period, key, value) VALUES (?, ?, 'evening', ?)`, id, 'f:2026-12-09', RULES.clanFireworksMinutes - 10);
+    q(ctx, `UPDATE clans SET book = ? WHERE id = ?`, JSON.stringify({ 'f:2026-12-09': { evening: { v: RULES.clanFireworksMinutes - 10 } } }), id);
     work(ctx, members[0]!, 15);
     expect(ctx.engine.clan('GURU').fireworks.done).toBe(true);
   });

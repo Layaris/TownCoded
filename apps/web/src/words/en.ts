@@ -1218,7 +1218,7 @@ export const en = {
       rank_up: (d: Record<string, unknown>) => `${d.name} rose to rank ${d.levelTitle ?? d.level}!`,
       islet: (d: Record<string, unknown>) => `🏝️ A flying islet now floats by ${d.name}'s home: 4 more spots for decorations and pets.`,
       badge: (d: Record<string, unknown>) => `${d.name} earned ${d.badgeName}`,
-      raid_win: (d: Record<string, unknown>) => `${d.name} helped defeat ${d.yokaiName}: +${d.reward} Ki`,
+      raid_win: (d: Record<string, unknown>) => `${d.name} helped defeat ${d.yokaiName}${d.reward === 0 ? '' : `: +${d.reward} Ki`}`,
       quest: (d: Record<string, unknown>) => `${d.name} completed a mission: ${d.questName} (+${d.reward} Ki)`,
       consistency: (d: Record<string, unknown>) => `${d.name}: ${d.days} active days this week, +${d.reward} Ki`,
       gift: (d: Record<string, unknown>) => `${d.from} sent ${d.name} a gift${d.ki ? `: ${d.ki} Ki` : `: ${d.itemName}`}`,

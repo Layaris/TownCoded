@@ -189,14 +189,20 @@ export abstract class EngineCore {
   /** Writes were rolled back: what was remembered in the middle of them never was. */
   protected undone(): void {}
 
+  /** Called when a transaction is about to end (or to open another inside): what was kept to be written once is written now. */
+  protected settle(): void {}
+
   /** Runs `fn` atomically. Any thrown error rolls back every write. */
   tx<T>(fn: () => T): T {
     const before = new Set(this.dirty), outer = this.later;
+    if (outer) this.settle();
     // A transaction inside another keeps its own settings, handed to the outer one only if it goes well.
     this.later = new Map(outer ?? []);
     try {
       return this.storage.transactionSync(() => {
-        const had = this.changes, r = fn(), mine = this.later!;
+        const had = this.changes, r = fn();
+        this.settle();
+        const mine = this.later!;
         this.later = outer;
         for (const [key, value] of mine) if (outer?.get(key) !== value) this.setMeta(key, value);
         // Nothing written, nothing to tell: the view of the island that everybody shares stays good.
@@ -236,6 +242,18 @@ export abstract class EngineCore {
     return surpriseOf(dayKey(at, this.tz)) === what ? RULES.surpriseTimes : 1;
   }
 
+  /**
+   * The last block: its hash is the head of the chain, and it carries the Ki minted, burned and built since the first one. In a row each of
+   * `meta` those numbers cost two writes more at every movement of Ki, and the database allows few of them.
+   */
+  protected ledgerTail(): { id: number; hash: string; minted: number; burned: number; built: number } {
+    const t = this.get<{ id: number; hash: string; minted: number | null; burned: number | null; built: number | null }>(
+      `SELECT id, hash, minted, burned, built FROM ledger ORDER BY id DESC LIMIT 1`,
+    );
+    if (!t) return { id: 0, hash: this.meta('genesis_hash')!, minted: 0, burned: 0, built: 0 };
+    return { id: Number(t.id), hash: t.hash, minted: Number(t.minted), burned: Number(t.burned), built: Number(t.built) };
+  }
+
   /** `also`: more columns of the spirit that gets the Ki, changed by the same write of its row. */
   protected transfer(kind: string, from: Account, to: Account, amount: number, memo = '', also?: { set: string; values: SqlValue[] }): number {
     amount = Math.floor(amount);
@@ -245,15 +263,17 @@ export abstract class EngineCore {
     const at = this.now();
     if (to.startsWith('island:')) this.islandIncome(Number(to.split(':')[1]), kind, amount, at);
     if (from.startsWith('island:')) this.islandIncome(Number(from.split(':')[1]), `out:${kind}`, amount, at);
-    const prev = this.meta('ledger_head')!;
-    // Writes are serialized by the Durable Object, so MAX(id)+1 is the next id.
-    const id = Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) + 1 AS n FROM ledger`)!.n);
-    const hash = blockHash(prev, id, at, kind, from, to, amount, memo);
+    // Writes are serialized by the Durable Object, so the next id is one more than the last.
+    const last = this.ledgerTail();
+    const id = last.id + 1;
+    const hash = blockHash(last.hash, id, at, kind, from, to, amount, memo);
     this.rows(
-      `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, at, kind, from, to, amount, memo, prev, hash],
+      `INSERT INTO ledger (id, at, kind, from_acct, to_acct, amount, memo, prev_hash, hash, minted, burned, built) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id, at, kind, from, to, amount, memo, last.hash, hash,
+        last.minted + (from === 'mint' ? amount : 0), last.burned + (to === 'burn' ? amount : 0), last.built + (to.startsWith('work:') ? amount : 0),
+      ],
     );
-    this.setMeta('ledger_head', hash);
     return id;
   }
 
@@ -268,10 +288,7 @@ export abstract class EngineCore {
   }
 
   protected debit(acct: Account, amount: number): void {
-    if (acct === 'mint') {
-      this.bumpMeta('minted', amount);
-      return;
-    }
+    if (acct === 'mint') return;
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
       if (this.run(`UPDATE agents SET balance = balance - ? WHERE id = ? AND balance >= ?`, amount, Number(a), amount) !== 1)
@@ -296,10 +313,7 @@ export abstract class EngineCore {
   }
 
   protected credit(acct: Account, amount: number, also?: { set: string; values: SqlValue[] }): void {
-    if (acct === 'burn') {
-      this.bumpMeta('burned', amount);
-      return;
-    }
+    if (acct === 'burn') return;
     const [kind, a, b] = acct.split(':');
     if (kind === 'agent') {
       this.run(`UPDATE agents SET balance = balance + ?${also ? ', ' + also.set : ''} WHERE id = ?`, amount, ...(also?.values ?? []), Number(a));
@@ -325,7 +339,6 @@ export abstract class EngineCore {
         b!,
         amount,
       );
-      this.bumpMeta('built', amount);
       return;
     }
     fail(500, 'bad_account', `Cannot credit ${acct}`);

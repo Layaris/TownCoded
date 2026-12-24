@@ -72,6 +72,9 @@ export interface AgentRow extends Row {
   /** Sessions ended in the last day, see `endedNote`. */
   ended: string;
   stretch_pinged: number;
+  /** The yokai of the week it hit last, and how much. */
+  raid_id: number | null;
+  raid_dmg: number;
   flag_reason: string | null;
   flag_appeal_at: number | null;
   workshop_trade: string | null;
