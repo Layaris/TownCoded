@@ -1,3 +1,5 @@
+import { whyNot } from '../why';
+import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
 import { useEffect, useRef, useState } from 'react';
 import { EMBLEM_ICON, RANKS, RULES, type ClanEmblem } from '@towncoded/shared';
@@ -21,12 +23,12 @@ export default function ClansPage({ tag }: { tag?: string }) {
 function ClanList() {
   const { t, lang } = useLang();
   const [clans, setClans] = useState<ClanSummary[] | null>(null);
-  useEffect(() => {
-    api
-      .get<{ clans: ClanSummary[] }>('/clans')
-      .then((r) => setClans(r.clans))
-      .catch(() => setClans([]));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    void api.get<{ clans: ClanSummary[] }>('/clans').then((r) => setClans(r.clans), () => setFailed(true));
+  };
+  useEffect(load, []);
   return (
     <div className="container page">
       <div className="page-head">
@@ -37,7 +39,7 @@ function ClanList() {
           </p>
         </div>
       </div>
-      {!clans && <p className="dim">{t.common.loading}</p>}
+      {!clans && (failed ? <Failed onRetry={load} /> : <p className="dim">{t.common.loading}</p>)}
       {clans && clans.length === 0 && <div className="panel empty">
         <b>{t.clans.none}</b>
         <p style={{ margin: '8px auto 0', maxWidth: 620 }}>{t.clans.how}</p>
@@ -110,7 +112,7 @@ function ClanView({ tag }: { tag: string }) {
         if (e instanceof ApiError && e.status === 404) {
           setClan(null);
           setError(t.clans.notFound);
-        } else setError((prev) => prev ?? t.common.error);
+        } else setError((prev) => prev ?? whyNot(e, t));
       });
   };
   useEffect(() => {

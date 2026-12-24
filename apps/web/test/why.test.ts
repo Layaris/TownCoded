@@ -28,6 +28,6 @@ describe('why something could not be done', () => {
     expect(whyNot(e, italian)).toBe('Ki insufficienti.');
     expect(whyNot(e, italian, { insufficient_ki: 'Qui no.' })).toBe('Qui no.');
     expect(whyNot(new ApiError(409, 'new_thing', 'Said by the server.'), en)).toBe('Said by the server.');
-    expect(whyNot(new TypeError('Failed to fetch'), italian)).toBe(italian.common.error);
+    expect(whyNot(new TypeError('Failed to fetch'), italian)).toBe(italian.common.failed);
   });
 });

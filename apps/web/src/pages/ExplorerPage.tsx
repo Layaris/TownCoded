@@ -6,6 +6,7 @@ import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@townco
 import { api, type Candle, type Listing, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
 import { whyNot } from '../why';
+import { Failed } from '../components/Failed';
 
 export default function ExplorerPage({ tab }: { tab: 'ledger' | 'market' }) {
   const { t } = useLang();
@@ -38,8 +39,13 @@ function Ledger() {
     setMore(r.blocks.length === 50);
   };
 
+  const [failed, setFailed] = useState(false);
+  const first = () => {
+    setFailed(false);
+    loadMore().catch(() => setFailed(true));
+  };
   useEffect(() => {
-    loadMore().catch(() => setMore(false));
+    first();
     api
       .get<WorldSnapshot>('/world')
       .then((w) => setStats(w.stats))
@@ -59,6 +65,7 @@ function Ledger() {
           <GameIcon name="preview"/> {t.explorer.verify}
         </button>
       </div>
+      {failed && <Failed onRetry={first} />}
       {verify && <p className={verify.chain.ok ? 'ok' : 'error'}>{verify.chain.ok ? `✅ ${t.explorer.verified(verify.chain.blocks)}` : `⚠️ ${t.explorer.broken(verify.chain.brokenAt ?? 0)}`}</p>}
       {stats && (
         <div className="stats">
@@ -127,7 +134,7 @@ function Ledger() {
       </div>
       {more && blocks.length > 0 && (
         <p className="center">
-          <button className="btn" onClick={() => loadMore(blocks[blocks.length - 1]!.id)}>
+          <button className="btn" onClick={() => void loadMore(blocks[blocks.length - 1]!.id).catch(() => undefined)}>
             {t.explorer.more}
           </button>
         </p>
@@ -144,14 +151,14 @@ function Market() {
   const [average, setAverage] = useState<number | null>(null);
   const [candles, setCandles] = useState<Candle[] | null>(null);
   // The signed-in human's first active spirit buys and makes offers (one spirit per human).
-  const [me, setMe] = useState<{ handle: string; tag: string } | null>(null);
+  const [me, setMe] = useState<{ handle: string; tag: string } | null | undefined>();
+  const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const loadListings = () =>
-    api
-      .get<{ listings: Listing[] }>('/market')
-      .then((r) => setListings(r.listings))
-      .catch(() => setListings([]));
+  const loadListings = () => {
+    setFailed(false);
+    return api.get<{ listings: Listing[] }>('/market').then((r) => setListings(r.listings), () => setFailed(true));
+  };
   useEffect(() => {
     void loadListings();
     api
@@ -160,7 +167,8 @@ function Market() {
         const a = s.signedIn === false ? null : s.agents.find((x) => !x.revoked);
         setMe(a ? { handle: a.handle, tag: s.ownerTag } : null);
       })
-      .catch(() => setMe(null));
+      // Not known: "sign in" would be false.
+      .catch(() => undefined);
   }, []);
   const act = async (body: Record<string, unknown>, ok: string) => {
     if (!me) return;
@@ -202,8 +210,9 @@ function Market() {
       <div className="grid-2">
         <div className="panel card">
           <h3>{t.explorer.listings}</h3>
-          {!me && <p className="faint" style={{ fontSize: 13 }}>{m.signIn}</p>}
+          {me === null && <p className="faint" style={{ fontSize: 13 }}>{m.signIn}</p>}
           {msg && <p className="dim">{msg}</p>}
+          {!listings && failed && <Failed onRetry={() => void loadListings()} />}
           {listings && listings.length === 0 && <p className="dim">{t.explorer.noListings}</p>}
           {listings && listings.length > 0 && (
             <table className="tbl market-tbl">

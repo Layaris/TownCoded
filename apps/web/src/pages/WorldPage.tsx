@@ -16,6 +16,7 @@ import { useWorld } from '../useWorld';
 import { api, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { ChatDock } from '../components/ChatDock';
+import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
 import { detailedGraphics } from '../three/graphics';
 import type { IslandView } from '../three/WorldScene';
@@ -964,9 +965,12 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
   const b = t.board;
   const [data, setData] = useState<Leaderboard | null>(null);
   const [tab, setTab] = useState<'weekly' | 'allTime' | 'ki' | 'prestige'>('weekly');
-  useEffect(() => {
-    api.get<Leaderboard>('/leaderboard').then(setData).catch(() => setData({ weekly: [], allTime: [], byTasks: [], byKi: [], weekEndsAt: 0 }));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    void api.get<Leaderboard>('/leaderboard').then(setData, () => setFailed(true));
+  };
+  useEffect(load, []);
   const hours = (m: number) => `${fmt(Math.floor(m / 60), lang)} h ${String(m % 60).padStart(2, '0')}`;
   const rows = data ? (tab === 'ki' || tab === 'prestige' ? null : data[tab]) : null;
   const money = tab === 'prestige' ? (data?.byPrestige ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.prestige })) : (data?.byKi ?? []).map((a) => ({ handle: a.handle, name: a.name, n: a.ki }));
@@ -982,7 +986,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
       <p className="faint" style={{ margin: '0 0 8px', fontSize: 12 }}>
         {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
       </p>
-      {!data && <p className="dim">{t.common.loading}</p>}
+      {!data && (failed ? <Failed onRetry={load} /> : <p className="dim">{t.common.loading}</p>)}
       {rows && rows.length === 0 && <p className="faint">{b.empty}</p>}
       {rows && rows.length > 0 && (
         <div className="tbl-wrap">
@@ -1054,24 +1058,32 @@ function IslesModal({ world, onClose, onPick }: { world: WorldSnapshot; onClose:
   const { t, lang } = useLang();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<{ handle: string; name: string; island: number | null; working: boolean }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
   useEffect(() => {
+    setFailed(false);
     if (q.trim().length < 2) {
       setResults(null);
       return;
     }
+    // What was typed before may answer after.
+    let current = true;
     const id = setTimeout(() => {
       api
         .get<{ results: { handle: string; name: string; island: number | null; working: boolean }[] }>(`/search?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => setResults(r.results))
-        .catch(() => setResults([]));
+        .then((r) => current && setResults(r.results), () => current && setFailed(true));
     }, 300);
-    return () => clearTimeout(id);
-  }, [q]);
+    return () => {
+      current = false;
+      clearTimeout(id);
+    };
+  }, [q, turn]);
   const islandName = (id: number | null) => world.islands.find((i) => i.id === id)?.name ?? '';
   return (
     <Modal title={t.world.islandsBtn(world.islands.length)} onClose={onClose}>
       <input className="input" autoFocus placeholder={t.world.search} value={q} onChange={(e) => setQ(e.target.value)} />
-      {results && (
+      {failed && <Failed onRetry={() => setTurn((n) => n + 1)} />}
+      {results && !failed && (
         <div className="stack" style={{ marginTop: 10, gap: 6 }}>
           {results.length === 0 && <p className="dim">{t.world.noResults}</p>}
           {results.map((r) => (
@@ -1112,12 +1124,15 @@ function OnlineModal({ onClose, onPick }: { onClose: () => void; onPick: (handle
     online: { handle: string; name: string; island: number | null; working: boolean }[];
     recent: { handle: string; name: string; island: number | null; lastSeen: number }[];
   } | null>(null);
-  useEffect(() => {
-    api.get<typeof data>('/online').then(setData).catch(() => setData({ count: 0, online: [], recent: [] }));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    void api.get<typeof data>('/online').then(setData, () => setFailed(true));
+  };
+  useEffect(load, []);
   return (
     <Modal title={t.online.title} onClose={onClose}>
-      {!data && <p className="faint">{t.common.loading}</p>}
+      {!data && (failed ? <Failed onRetry={load} /> : <p className="faint">{t.common.loading}</p>)}
       {data && (
         <div className="stack" style={{ gap: 10 }}>
           <div>

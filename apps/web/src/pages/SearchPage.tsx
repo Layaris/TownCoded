@@ -1,3 +1,4 @@
+import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
 import { useEffect, useState } from 'react';
 import { ITEMS } from '@towncoded/shared';
@@ -15,19 +16,24 @@ export default function SearchPage() {
   const s = t.searchUi;
   const [q, setQ] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const [found, setFound] = useState<Found | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
   const query = q.trim();
   useEffect(() => {
     if (query.length < 2) return setFound(null);
     // A short pause while typing keeps requests few (the search is rate limited).
+    // What was typed before may answer after.
+    let current = true;
+    setFailed(false);
     const id = setTimeout(() => {
-      api
-        .get<Found>(`/search?q=${encodeURIComponent(query)}`)
-        .then(setFound)
-        .catch(() => setFound({ results: [] }));
+      void api.get<Found>(`/search?q=${encodeURIComponent(query)}`).then((r) => current && setFound(r), () => current && setFailed(true));
       history.replaceState(null, '', `${location.pathname}?q=${encodeURIComponent(query)}`);
     }, 300);
-    return () => clearTimeout(id);
-  }, [query]);
+    return () => {
+      current = false;
+      clearTimeout(id);
+    };
+  }, [query, turn]);
   const items = query.length < 2 ? [] : ITEMS.filter((i) => i.name[lang].toLowerCase().includes(query.toLowerCase())).slice(0, 12);
   const none = query.length >= 2 && found && found.results.length === 0 && (found.clans?.length ?? 0) === 0 && items.length === 0;
   return (
@@ -37,7 +43,7 @@ export default function SearchPage() {
       </div>
       <input className="input" type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.placeholder} aria-label={s.placeholder} />
       {query.length > 0 && query.length < 2 && <p className="faint">{s.tooShort}</p>}
-      {none && <p className="dim">{s.none}</p>}
+      {failed ? <Failed onRetry={() => setTurn((n) => n + 1)} /> : none && <p className="dim">{s.none}</p>}
       {found && found.results.length > 0 && (
         <section className="panel card" style={{ marginTop: 12 }}>
           <h3 style={{ marginTop: 0 }}>{s.spirits}</h3>

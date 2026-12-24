@@ -36,3 +36,38 @@ describe('writes on their way', () => {
     expect([await next, sent.mock.calls.length, openPosts()]).toEqual(['again', 2, 0]);
   });
 });
+
+/** A phone in a tunnel: a read asks again by itself, a write never does. */
+describe('the line drops for a moment', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const answers = (...all: (Response | Error)[]) => {
+    vi.useFakeTimers();
+    const sent = vi.fn(async () => {
+      const a = all.shift()!;
+      if (a instanceof Error) throw a;
+      return a;
+    });
+    vi.stubGlobal('fetch', sent);
+    return sent;
+  };
+  const page = () => new Response('<h1>Sign in to the Wi-Fi</h1>', { status: 200 });
+
+  it('a read gets its answer at the third time, also behind a page that is not ours', async () => {
+    const sent = answers(new TypeError('Failed to fetch'), page(), new Response('{"clans":[]}'));
+    const got = api.get('/clans');
+    await vi.runAllTimersAsync();
+    expect([await got, sent.mock.calls.length]).toEqual([{ clans: [] }, 3]);
+  });
+
+  it('a no of the town is a no, and what is bought is never bought again', async () => {
+    const no = answers(new Response('{"error":"clan_not_found","message":"No"}', { status: 404 }));
+    await expect(api.get('/clans/XX')).rejects.toMatchObject({ code: 'clan_not_found' });
+    expect(no.mock.calls.length).toBe(1);
+    const buy = answers(new TypeError('Failed to fetch'));
+    await expect(api.post('/session/act', { action: 'buy' })).rejects.toThrow('Failed to fetch');
+    expect(buy.mock.calls.length).toBe(1);
+  });
+});

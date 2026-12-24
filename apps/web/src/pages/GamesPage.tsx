@@ -263,7 +263,7 @@ export default function GamesPage() {
         // Arrived from a profile's "challenge" link: jump to the challenge box once it is drawn.
         if (location.hash === '#duel') requestAnimationFrame(() => document.getElementById('duel')?.scrollIntoView({ block: 'start' }));
       })
-      .catch(() => setMsg(t.common.error));
+      .catch((e) => setMsg(whyNot(e, t)));
   useEffect(() => {
     api
       .get<SessionInfo & { signedIn?: false }>('/session')

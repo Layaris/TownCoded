@@ -1,3 +1,4 @@
+import { watchLine } from '../line';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type AloneNews, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -52,6 +53,8 @@ const SEND_MS = 160;
 const STAND_MS = 9000;
 /** With nobody else on the island. */
 const ALONE_MS = 1000;
+/** Between two tries when the line has been down for a while. */
+const FAR_MS = 60_000;
 /** Tiles from another player at which the duel is offered. */
 const NEAR = 3.6;
 /** In a duel the other side must hear often that this spirit is still there. */
@@ -75,9 +78,15 @@ function useBroadcast(handle: string, off: boolean) {
     let alone = false;
     // In a duel and in the games every step counts.
     const swift = () => !!myFight() || !!myGame() || inDescent();
+    let elsewhere = false;
     const connect = () => {
+      clearTimeout(retry);
+      // A line left for a new one (the network came back): its goodbye must not take the hands off the new one.
+      if (ws) ws.onopen = ws.onmessage = ws.onclose = null;
+      ws?.close();
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/walk/live`);
       ws.onopen = () => {
+        line.heard();
         fails = 0;
         last = '';
         alone = false;
@@ -99,6 +108,7 @@ function useBroadcast(handle: string, off: boolean) {
       };
       // Only the pagoda, the paper crane and the hidden kitten speak here: what is for this walk alone.
       ws.onmessage = (e) => {
+        line.heard();
         try {
           const m = JSON.parse(e.data as string) as AbyssMessage | CraneNews | KittenNews | AloneNews;
           if (m.type === 'crane' || m.type === 'crane_gift') hearCrane(m);
@@ -116,10 +126,14 @@ function useBroadcast(handle: string, off: boolean) {
         const dueling = swift();
         if (!closed) steerFighter(handle, null);
         // 4000: walking from another tab or device. That one drives now.
-        if (closed || e.code === 4000 || ++fails > 5) return forgetAbyss();
-        retry = setTimeout(connect, dueling || isFighting(handle) ? 300 * fails : 1000 * 2 ** fails);
+        if (e.code === 4000) elsewhere = true;
+        if (closed || elsewhere) return forgetAbyss();
+        // After a minute without a line the descent is lost. The walk is not: who comes out of a tunnel is seen by the others again.
+        if (++fails === 6) forgetAbyss();
+        retry = setTimeout(connect, fails > 5 ? FAR_MS : dueling || isFighting(handle) ? 300 * fails : 1000 * 2 ** fails);
       };
     };
+    const line = watchLine(() => ws, () => elsewhere || connect());
     connect();
     let timer: ReturnType<typeof setTimeout>;
     const beat = () => {
@@ -144,6 +158,7 @@ function useBroadcast(handle: string, off: boolean) {
       steerFighter(handle, null);
       clearTimeout(timer);
       clearTimeout(retry);
+      line.stop();
       ws?.close();
       forgetAbyss();
       forgetCrane();

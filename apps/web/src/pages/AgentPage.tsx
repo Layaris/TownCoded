@@ -29,7 +29,7 @@ export default function AgentPage({ handle }: { handle: string }) {
     api
       .get<Profile>(`/agents/${handle}`)
       .then((d) => current && setData(d))
-      .catch((e) => current && setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+      .catch((e) => current && setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : whyNot(e, t)));
     return () => {
       current = false;
     };

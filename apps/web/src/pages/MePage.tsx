@@ -1,4 +1,5 @@
 import { Today } from '../components/Today';
+import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
 import { askConfirm } from '../components/ConfirmHost';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -36,6 +37,7 @@ export default function MePage() {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   const tools = useGuide(!!session);
   const [again, setAgain] = useState(0);
+  const [why, setWhy] = useState<string | null>(null);
   const [cfg, setCfg] = useState<ClientConfig | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export default function MePage() {
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) return setSession(null);
         // Offline, too many requests, the town at rest: it must not look like a sign-out. The first time it is asked again.
+        setWhy(whyNot(e, t));
         setAgain((n) => n + 1);
       });
 
@@ -73,7 +76,8 @@ export default function MePage() {
     return () => clearTimeout(wait);
   }, [again, session]);
 
-  if (session === undefined) return <div className="loading">{t.common.loading}</div>;
+  if (session === undefined)
+    return again ? <div className="container page"><Failed why={why} onRetry={() => void load()} /></div> : <div className="loading">{t.common.loading}</div>;
 
   if (!session) {
     const signIn = async (e: React.FormEvent) => {

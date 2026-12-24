@@ -2973,7 +2973,7 @@ export const it: Dict = {
     reload: 'Ricarica', part: 'Questa parte non si è aperta. Chiudi e riprova; se succede ancora, ricarica la pagina.',
   },
   confirmUi: { title: 'Sei sicuro?', yes: 'Confermo', no: 'Annulla' },
-  common: { lost: 'Questa pagina non c’è', lostHint: 'Il link è sbagliato oppure la pagina è stata spostata.', loading: 'Caricamento…', error: 'Qualcosa è andato storto', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
+  common: { lost: 'Questa pagina non c’è', lostHint: 'Il link è sbagliato oppure la pagina è stata spostata.', loading: 'Caricamento…', error: 'Qualcosa è andato storto', failed: 'Non è arrivata risposta: controlla la connessione.', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },
   feed: {
     island_founded: (d) => `L’isola ${d.island} è emersa dalle nuvole`,
     moved_in: () => 'si è trasferito sull’isola',

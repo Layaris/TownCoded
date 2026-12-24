@@ -1,3 +1,4 @@
+import { whyNot } from '../why';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { familiarFor, familiarStage, type GraveyardView, type TombView } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -44,7 +45,7 @@ export default function GraveyardPage() {
     api
       .get<GraveyardView>(`/graveyard${spirit ? `?spirit=${encodeURIComponent(spirit)}` : ''}`)
       .then(setData)
-      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : t.common.error));
+      .catch((e) => setError(e instanceof ApiError && e.status === 404 ? t.agent.notFound : whyNot(e, t)));
   }, [spirit, t]);
 
   const name = (tomb: TombView) => tomb.label ?? modelName(tomb.model);

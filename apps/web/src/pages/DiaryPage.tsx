@@ -1,3 +1,4 @@
+import { whyNot } from '../why';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ALBUM_BY_ID, WORK_BY_ID, YOKAI } from '@towncoded/shared';
 import { api } from '../api';
@@ -42,7 +43,7 @@ export default function DiaryPage({ island }: { island: number }) {
     api
       .get<Diary>(`/islands/${island}/diary`)
       .then((d) => current && setData(d))
-      .catch(() => current && setError(t.common.error));
+      .catch((e) => current && setError(whyNot(e, t)));
     return () => {
       current = false;
     };

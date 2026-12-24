@@ -2944,7 +2944,7 @@ export const en = {
     reload: 'Reload', part: 'This part did not open. Close it and try again; if it happens again, reload the page.',
   },
   confirmUi: { title: 'Are you sure?', yes: 'Confirm', no: 'Cancel' },
-  common: { lost: 'This page is not here', lostHint: 'The link is wrong, or the page has moved.', loading: 'Loading…', error: 'Something went wrong', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
+  common: { lost: 'This page is not here', lostHint: 'The link is wrong, or the page has moved.', loading: 'Loading…', error: 'Something went wrong', failed: 'No answer came: check the connection.', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },
   feed: {
     island_founded: (d: Record<string, unknown>) => `The island ${d.island} rose from the clouds`,
     moved_in: () => 'moved onto the island',

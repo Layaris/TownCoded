@@ -1,3 +1,4 @@
+import { watchLine } from './line';
 import { useEffect, useRef, useState } from 'react';
 import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
@@ -27,7 +28,6 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
     let ws: WebSocket | null = null;
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let ping: ReturnType<typeof setInterval> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let gotSnapshot = false;
     let polling = false;
@@ -77,6 +77,10 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
 
     const connect = () => {
       if (closed) return;
+      clearTimeout(retry);
+      // A line left for a new one (the network came back) has nothing more to say.
+      if (ws) ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      ws?.close();
       setStatus('connecting');
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/api/v1/live?island=${island}`);
@@ -85,9 +89,10 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         polling = false;
         clearTimeout(poll);
         setStatus('live');
-        ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('ping'), 50_000);
+        line.heard();
       };
       ws.onmessage = (e) => {
+        line.heard();
         if (closed || e.data === 'pong') return;
         try {
           const msg = JSON.parse(e.data as string) as { type: string; data: WorldSnapshot; online?: number; handle?: string; at?: [number, number, number, number] | null };
@@ -121,7 +126,6 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
         }
       };
       ws.onclose = () => {
-        clearInterval(ping);
         if (closed) return;
         failures.current += 1;
         if (failures.current >= 4) {
@@ -134,6 +138,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       ws.onerror = () => ws?.close();
     };
 
+    const line = watchLine(() => ws, connect);
     // The WebSocket sends a snapshot as soon as it opens. Only if it is slow
     // do we fetch one over HTTP, so a normal visit costs a single request.
     const slow = setTimeout(() => {
@@ -161,7 +166,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       clearTimeout(retry);
       clearTimeout(poll);
       clearTimeout(slow);
-      clearInterval(ping);
+      line.stop();
       clearInterval(sweep);
       forgetWalkers();
       forgetIndoors();
