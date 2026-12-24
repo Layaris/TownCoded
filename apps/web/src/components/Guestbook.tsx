@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { RANKS, RULES, STICKERS } from '@towncoded/shared';
-import { api, ApiError, type SessionInfo } from '../api';
+import { api, type SessionInfo } from '../api';
 import { timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { Hint } from './Hint';
 
 interface Book {
@@ -40,7 +41,7 @@ export function Guestbook({ handle, level }: { handle: string; level: number }) 
       setMsg(ok);
       await load();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const canMentor = me && me.level < RULES.mentorGoalLevel && level >= RULES.mentorMinLevel;

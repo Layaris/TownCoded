@@ -1,8 +1,9 @@
 import { GameIcon } from '../components/GameIcon';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, BEARDS, DEFAULT_LOOK, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, checkName, type Look } from '@towncoded/shared';
-import { api, ApiError, type ClientConfig, type SessionInfo } from '../api';
+import { api, type ClientConfig, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { resetSessionProbe } from '../signedIn';
 import { modelName } from '../modelName';
 
@@ -126,7 +127,7 @@ export default function ClaimPage({ code }: { code: string }) {
       resetSessionProbe();
       setResult(r);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.common.error);
+      setError(whyNot(err, t));
       if (cfg.turnstileSiteKey) window.turnstile?.reset();
     } finally {
       setBusy(false);
@@ -139,7 +140,7 @@ export default function ClaimPage({ code }: { code: string }) {
     try {
       setLinked(await api.post<{ handle: string; name: string }>(`/claim/${code}`, { link: true }));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.common.error);
+      setError(whyNot(err, t));
     } finally {
       setBusy(false);
     }

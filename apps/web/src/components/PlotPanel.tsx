@@ -8,6 +8,7 @@ import { PET_CHARMS, charmLevel, type PetStory, COLLECTIONS, EXPEDITION_DESTS, I
 import { petVoice } from '../petVoice';
 import { api, ApiError } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { RARITY } from './feed';
 import { askConfirm, askNumber } from './ConfirmHost';
 
@@ -76,7 +77,7 @@ export function PlotPanel({ agent, onChange }: { agent: AgentView; onChange: () 
       await load();
       onChange();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
       // An offer or a swap that is gone goes from the list too.
       if (e instanceof ApiError) void load();
     } finally {

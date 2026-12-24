@@ -1,7 +1,8 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { api, ApiError, type SessionInfo } from '../api';
+import { api, type SessionInfo } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { claudeCloudScript, codexCloudScript, codexRule } from '../cloudScripts';
 
 type Cloud = 'codex' | 'claude';
@@ -71,7 +72,7 @@ export function CloudSetup({ initial }: { initial: Cloud | null }) {
       setKey(r.token);
       setKeyId(r.id);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t.common.error);
+      setErr(whyNot(e, t));
     }
   };
 

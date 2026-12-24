@@ -1,8 +1,8 @@
 import { RelicArt } from './RelicArt';
 import { useState } from 'react';
 import { RELICS, ALBUM_BY_ID, CROPS, FISH, HYBRIDS, RULES, cultivar, type CoastView, type Recipe } from '@towncoded/shared';
-import { ApiError } from '../api';
 import { duration, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { albumArt as art } from '../albumArt';
 import './coast.css';
 
@@ -45,7 +45,7 @@ export function CoastPanel({ coast, pantry, now, post, refresh }: Props) {
         setFeedback(c.success);
       }
     } catch (e) {
-      setFeedback(e instanceof ApiError ? t.tradeErrors[e.code] ?? t.common.error : t.common.error);
+      setFeedback(whyNot(e, t));
       await refresh();
     } finally {
       setBusy(false);

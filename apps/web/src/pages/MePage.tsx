@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type 
 import { homeName, nextRank, RANKS, RULES, checkName, type Look } from '@towncoded/shared';
 import { api, ApiError, type Activities, type ClanDetail, type ClientConfig, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { navigate, useHash } from '../router';
 import { modelName } from '../modelName';
 import { resetSessionProbe } from '../signedIn';
@@ -89,7 +90,7 @@ export default function MePage() {
         }
         await load();
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : t.common.error);
+        setError(whyNot(err, t));
       }
     };
     return (
@@ -135,7 +136,7 @@ export default function MePage() {
               api
                 .post<{ recoveryCode: string }>('/session/recovery/new')
                 .then((r) => setRecovery(r.recoveryCode))
-                .catch((err) => setError(err instanceof ApiError ? err.message : t.common.error))
+                .catch((err) => setError(whyNot(err, t)))
             }
           >
             {t.recoveryNew.button}
@@ -474,7 +475,7 @@ function NameAndLook({ agent, stage, visible, onChange }: { agent: Agent; stage:
       await fn();
       onChange();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.common.error);
+      setError(whyNot(err, t));
     }
   };
   return (
@@ -563,7 +564,7 @@ function ClanManager({ handle, tag }: { handle: string; tag: string }) {
         setRequests(r.requests);
       }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
     }
   };
   useEffect(() => {
@@ -581,10 +582,12 @@ function ClanManager({ handle, tag }: { handle: string; tag: string }) {
   const act = async (body: Record<string, unknown>) => {
     setError(null);
     try {
-      await api.post('/session/clan', { as: handle, ...body });
+      const r = await api.post<{ accepted?: boolean; reason?: string }>('/session/clan', { as: handle, ...body });
+      // A request that could no longer be accepted has gone away: say why.
+      if (r.reason) setError(t.tradeErrors[r.reason] ?? null);
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
     }
   };
   return (
@@ -648,7 +651,7 @@ function MergePanel({ agents, onDone }: { agents: SessionInfo['agents']; onDone:
             api
               .post('/session/merge', { from: o.handle, into: main.handle })
               .then(onDone)
-              .catch((e) => setError(e instanceof ApiError ? e.message : t.common.error))
+              .catch((e) => setError(whyNot(e, t)))
           }
         >
           {t.ais.mergeBtn(o.name, main.name)}

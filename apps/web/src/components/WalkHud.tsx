@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefOb
 import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { ready } from '../audio/mixer';
 import { play } from '../sfx';
 import { WalkRest, WalkSign } from './WalkSign';
@@ -433,7 +434,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     try {
       await isleAct(handle, { step: 'start', game: kind });
     } catch (e) {
-      setIsleNote(e instanceof ApiError ? t.isle.errors[e.code] ?? t.common.error : t.common.error);
+      setIsleNote(whyNot(e, t, t.isle.errors));
     }
   };
   // The keys of the hill are those of the duels: shown the first time only.

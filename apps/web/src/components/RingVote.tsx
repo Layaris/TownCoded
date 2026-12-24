@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { RING_THEMES, RING_WORKS, type IslandView, type RingTheme, type RingVote as Vote } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { RingArt } from './RingArt';
 import './ring-vote.css';
 
@@ -28,7 +29,7 @@ export function RingVote({ vote, work, me, mine: saved }: { vote: Vote; work: Is
       setVotes(done.votes);
       setMsg({ text: r.saved(r.names[done.mine]) });
     } catch (e) {
-      setMsg({ text: e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error ?? '', bad: true });
+      setMsg({ text: whyNot(e, t) ?? '', bad: true });
     } finally {
       setBusy(false);
     }

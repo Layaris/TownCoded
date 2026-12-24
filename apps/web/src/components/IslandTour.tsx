@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { TourStep, WorldSnapshot } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { plotToWorld } from '../three/layout';
 import { doorsOf, type Steering } from '../three/walkGround';
@@ -139,7 +140,7 @@ export function IslandTour({ handle, world, tools, steering, covered, action, on
     try {
       setMsg(await fn());
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.helper.errors[e.code] ?? t.common.error : t.common.error);
+      setMsg(whyNot(e, t, t.helper.errors));
       setRefused(true);
     }
     busy.current = false;

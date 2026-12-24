@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   ITEM_BY_ID, MOUNT_KINDS, RULES, TACK, nextStageHours, saddleOf, type MountKind, type MountView, type StableView, type Tack,
 } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { shopThumbPath } from '../shopThumbs';
 import { Modal } from './Modal';
@@ -41,7 +42,7 @@ export function StablePanel({ handle, onChange }: { handle: string; onChange?: (
       setData(await work());
       onChange?.();
     } catch (e) {
-      setError(e instanceof ApiError ? s.errors[e.code] ?? t.tradeErrors[e.code] ?? t.common.error : t.common.error);
+      setError(whyNot(e, t, s.errors));
     } finally {
       setBusy(false);
     }

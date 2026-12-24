@@ -3,8 +3,9 @@ import { GameIcon } from '../components/GameIcon';
 import { askConfirm, askNumber } from '../components/ConfirmHost';
 import { Fragment, useEffect, useState } from 'react';
 import { ITEMS, ITEM_BY_ID, type LedgerBlock, type WorldSnapshot } from '@towncoded/shared';
-import { api, ApiError, type Candle, type Listing, type SessionInfo } from '../api';
+import { api, type Candle, type Listing, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
 
 export default function ExplorerPage({ tab }: { tab: 'ledger' | 'market' }) {
   const { t } = useLang();
@@ -169,7 +170,7 @@ function Market() {
       setMsg(ok);
       await loadListings();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
       // The listing changed or went: show the market as it is now.
       void loadListings();
     }

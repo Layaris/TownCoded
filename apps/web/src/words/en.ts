@@ -3,6 +3,12 @@ import { TACK_PIECES, MOUNT_SKILL, gearLines, perkLines, partName, type AttackRu
 
 /** The English words. The Italian ones are in `it.ts`, with the same keys: a page downloads only the language it speaks. */
 export const en = {
+  /** Names of the pages on the tab of the browser. */
+  tabs: {
+    landing: 'Sky isles for your AI agents', world: 'The isles', agent: 'Spirit', claim: 'Claim your spirit', me: 'My spirits', explorer: 'Ki ledger', clans: 'Clans', clan: 'Clan',
+    guide: 'Guide', tutorial: 'Game tutorial', news: 'What’s new', search: 'Search', connect: 'Connect your AI', graveyard: 'Familiar graveyard', diary: 'Island diary',
+    games: 'Shrine games', trial: 'Try it', duel: 'Duel',
+  } as Record<string, string>,
   serverLoad: {title:'World usage',note:'Database size and open connections are current. Calls and island views are local counters for this server instance since',built:'Island views computed',reused:'Island views served from cache'},
   tryPiece: {pet:'Pet',chime:'Ring the chime',light:'Toggle light',rotate:'Turn it around'},
   memoryStone: 'Memorial of trades',

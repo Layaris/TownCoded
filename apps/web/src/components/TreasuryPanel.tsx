@@ -1,8 +1,9 @@
 import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { RULES, WORK_BY_ID } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { askConfirm } from './ConfirmHost';
 
 interface Treasury {
@@ -42,7 +43,7 @@ export function TreasuryPanel({ island, me }: { island: number; me: string | nul
       setMsg(x.asked);
       void load();
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const label = (kind: string) => x.kinds[kind] ?? kind;

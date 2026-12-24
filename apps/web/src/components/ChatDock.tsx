@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAT_MAX, CHAT_PACE, STICKERS, STICKER_BY_ID } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { sessionDaily } from '../signedIn';
 import { hush, say } from '../three/speech';
 
@@ -256,7 +257,7 @@ export function ChatDock({ inToolbar = false, inBar = false, walking = false }: 
         } catch (e) {
           // Another tab of the same human wrote a moment ago: its turn comes.
           if (e instanceof ApiError && e.code === 'slow_down' && left > 1) continue;
-          setError(e instanceof ApiError ? (c.errors[e.code] ?? e.message) : t.common.error);
+          setError(whyNot(e, t, c.errors));
           // Never lose what was written.
           if ('text' in body) setText((now) => now || body.text);
         }

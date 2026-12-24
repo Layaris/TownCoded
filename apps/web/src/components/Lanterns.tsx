@@ -1,8 +1,9 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { LANTERN_MAX } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { play } from '../sfx';
 import { askConfirm } from './ConfirmHost';
 import { Modal } from './Modal';
@@ -47,7 +48,7 @@ export function LanternWriter({ handle, onDone }: { handle: string; onDone: () =
       setMsg(l.sent);
       onDone();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
     setBusy(false);
   };

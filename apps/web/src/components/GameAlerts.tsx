@@ -1,8 +1,9 @@
 import { WalkSign } from './WalkSign';
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { Modal } from './Modal';
 import { usePlaying } from '../playing';
 import { sessionDaily } from '../signedIn';
@@ -124,7 +125,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       const r = await api.post<Record<string, unknown>>('/session/act', { handle: d.handle, action: 'duelAnswer', duel_id: d.id, accept, pick });
       setResult(accept ? `⚔️ ${x.duelResult(String(r.result), showMoves(d.game, String(r.shown)), Number(r.payout), d.from.name)}` : x.duelDeclined);
     } catch (e) {
-      setResult(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+      setResult(whyNot(e, t));
     } finally {
       setBusy(false);
       // Reloads this button and the games page if it is open (its list of challenges).
@@ -152,7 +153,7 @@ export function GameAlerts({ island = false }: { island?: boolean }) {
       setNudgeDone(x.lotteryNudgeDone(Number(r.tickets)));
       window.dispatchEvent(new Event('tc-games'));
     } catch (e) {
-      setNudgeDone(e instanceof ApiError ? (t.tradeErrors[e.code] ?? e.message) : t.common.error);
+      setNudgeDone(whyNot(e, t));
     } finally {
       setBusy(false);
     }

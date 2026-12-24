@@ -11,8 +11,9 @@ import {
   type Passport,
   type Standing,
 } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { GameIcon } from './GameIcon';
 import './fair.css';
 
@@ -145,7 +146,7 @@ export function FairPanel({ pass, pantry, fish, handle, post, refresh }: Props) 
       await post({ action: 'fair', step, value, day: pass.day, island: pass.island });
       tell(step === 'vote' ? f.voted : f.earned);
     } catch (e) {
-      tell(e instanceof ApiError ? (t.tradeErrors[e.code] ?? t.common.error) : t.common.error);
+      tell(whyNot(e, t));
       await refresh();
     } finally {
       setBusy(false);

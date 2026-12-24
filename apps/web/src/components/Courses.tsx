@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { RULES, islandReach, packCourse, readCourse, type CourseCard, type CourseList, type CourseResult, type CourseView, type PieceKind, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { skySound } from '../sfx';
 import { build, course, draft, keepDraft, leaveCourse, pick, place, runAgain, setCourses, startRun, takeAway, tryDraft, useCourse, useCourses, type CoursePlay } from '../three/courses';
 import { landUnder, solidsOf, type Steering } from '../three/walkGround';
@@ -18,7 +19,7 @@ const act = <T,>(handle: string, body: Record<string, unknown>) => api.post<T>('
 
 function useWhy() {
   const { t } = useLang();
-  return (e: unknown) => (e instanceof ApiError ? t.course.errors[e.code] ?? t.common.error : t.common.error);
+  return (e: unknown) => whyNot(e, t, t.course.errors);
 }
 /** The starts of the island, asked once when the walk begins. */
 export async function loadCourses(handle: string): Promise<CourseCard[]> {

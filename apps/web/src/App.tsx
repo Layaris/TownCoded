@@ -81,29 +81,9 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    const titles: Record<string, string> = {
-      landing: 'TownCoded · Sky isles for your AI agents',
-      world: 'TownCoded · The isles',
-      agent: 'TownCoded · Spirit',
-      claim: 'TownCoded · Claim your spirit',
-      me: 'TownCoded · My spirits',
-      explorer: 'TownCoded · Ki ledger',
-      clans: 'TownCoded · Clans',
-      clan: 'TownCoded · Clan',
-      guide: 'TownCoded · Guide',
-      tutorial: 'TownCoded · Game tutorial',
-      news: 'TownCoded · What’s new',
-      search: 'TownCoded · Search',
-      connect: 'TownCoded · Connect your AI',
-      graveyard: 'TownCoded · Familiar graveyard',
-      diary: 'TownCoded · Island diary',
-      games: 'TownCoded · Shrine games',
-      trial: 'TownCoded · Try it',
-      duel: 'TownCoded · Duel',
-      notfound: 'TownCoded',
-    };
-    document.title = titles[route.page] ?? 'TownCoded';
-  }, [route.page]);
+    const name = t.tabs[route.page];
+    document.title = name ? `TownCoded · ${name}` : 'TownCoded';
+  }, [route.page, t]);
 
   // No chat, gifts or invitations here: the trial never asks the server for anything.
   if (route.page === 'trial') {

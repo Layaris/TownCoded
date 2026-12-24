@@ -8,8 +8,9 @@ import { askConfirm } from './ConfirmHost';
 import { Hint } from './Hint';
 import { useEffect, useState } from 'react';
 import { HOME_FLOORS, HOME_PART_BY_ID, HOME_ROOMS, ITEM_BY_ID, RANKS, RULES, homeName, type Perk } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { shopThumbPath } from '../shopThumbs';
 
 interface ShopItem {
@@ -105,7 +106,7 @@ export function ShopPanel({ agent, wearing, onChange }: { agent: AgentView; wear
       await load();
       onChange();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
 

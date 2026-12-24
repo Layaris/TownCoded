@@ -7,11 +7,12 @@ import { aiNames } from '../modelName';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type RingTheme, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { setPlaying } from '../playing';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
 import { useWorld } from '../useWorld';
-import { api, ApiError, type Activities, type Leaderboard, type SessionInfo } from '../api';
+import { api, type Activities, type Leaderboard, type SessionInfo } from '../api';
 import { Hint } from '../components/Hint';
 import { ChatDock } from '../components/ChatDock';
 import { GameIcon } from '../components/GameIcon';
@@ -1174,7 +1175,7 @@ function WorkActions({ world }: { world: WorldSnapshot }) {
     try {
       setMsg(ok(await api.post<Record<string, unknown>>('/session/act', { handle: me, ...body })));
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
   const left = isl.work ? isl.work.cost - isl.work.funded : 0;
@@ -1230,7 +1231,7 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
       const r = await api.post<{ ki?: number; item?: string }>('/session/act', { handle: spirit, action: 'event', event_id: event.id });
       setMsg(r.ki ? e.gotKi(r.ki) : e.gotItem(ITEM_BY_ID.get(r.item ?? '')?.name[lang] ?? r.item ?? ''));
     } catch (err) {
-      setMsg(err instanceof ApiError ? err.message : t.common.error);
+      setMsg(whyNot(err, t));
     } finally {
       setBusy(false);
     }

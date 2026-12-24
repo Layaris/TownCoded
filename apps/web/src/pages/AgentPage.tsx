@@ -5,6 +5,7 @@ import { RankProgress } from '../components/RankProgress';
 import { SpiritCardButton } from '../components/SpiritCard';
 import { api, ApiError, type Profile, type SessionInfo } from '../api';
 import { fmt, timeAgo, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { workshopLine } from '../components/workshop';
 import { CheerButton } from './WorldPage';
 import { SocialButtons } from '../components/Guide';
@@ -321,7 +322,7 @@ function HomeActions({ handle, island }: { handle: string; island: number }) {
       setMsg(ok);
       return true;
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
       return false;
     }
   };

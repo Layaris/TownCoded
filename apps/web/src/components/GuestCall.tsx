@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { ArenaCall } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { useLang } from '../i18n';
+import { whyNot } from '../why';
 import { navigate } from '../router';
 import { play } from '../sfx';
 import './fight.css';
@@ -43,7 +44,7 @@ export function GuestCall() {
       setCall(null);
       if (yes) navigate(`/duel?ask=${call.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? t.fight.errors[e.code] ?? t.common.error : t.common.error);
+      setError(whyNot(e, t, t.fight.errors));
     } finally {
       setBusy(false);
     }

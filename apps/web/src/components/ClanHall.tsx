@@ -1,8 +1,9 @@
 import { GameIcon } from './GameIcon';
 import { useEffect, useState } from 'react';
 import { PRINTS, raidPhase, raidHelp, CLAN_BUILDING_ICON, CLAN_BUILDINGS, CLAN_COLORS, CLAN_EMBLEMS, EMBLEM_ICON, ITEM_BY_ID, MATERIALS, RULES, type ClanEmblem } from '@towncoded/shared';
-import { api, ApiError, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
+import { api, type ClanDetail, type ClanMine, type ClanMissionView, type ClanTourneyView, type SessionInfo } from '../api';
 import { duration, fmt, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { ClanCourtyardSlot } from '../three/ClanCourtyardSlot';
 
 /** A progress bar with its numbers. */
@@ -69,7 +70,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       await loadMine(me);
       onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setError(whyNot(e, t));
       void loadMine(me).catch(() => undefined);
       onChange();
     } finally {
@@ -84,7 +85,7 @@ export function ClanHall({ clan, onChange }: { clan: ClanDetail; onChange: () =>
       if (r.tag && r.tag !== clan.tag) location.href = `/clans/${r.tag}`;
       else onChange();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.common.error);
+      setError(whyNot(e, t));
     }
   };
 

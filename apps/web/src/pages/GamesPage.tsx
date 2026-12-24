@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
 import { duration, fmt, useLang, type Lang } from '../i18n';
+import { whyNot } from '../why';
 import { askConfirm } from '../components/ConfirmHost';
 import { GameIcon, type GameIconName } from '../components/GameIcon';
 import { Modal } from '../components/Modal';
@@ -305,7 +306,7 @@ export default function GamesPage() {
       // Reloads this page and the floating challenge button (an answered challenge must leave it at once).
       window.dispatchEvent(new Event('tc-games'));
     } catch (e) {
-      const text = e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error;
+      const text = whyNot(e, t);
       setMsg(text);
       setPopup(text);
       // A race closed or a lock changed meanwhile: show the current options.
@@ -355,7 +356,7 @@ export default function GamesPage() {
       setMsg(cap > 0 ? x.aiOn(cap) : x.aiOff);
       void load(handle);
     } catch (e) {
-      setMsg(e instanceof ApiError ? t.tradeErrors[e.code] ?? e.message : t.common.error);
+      setMsg(whyNot(e, t));
     }
   };
 

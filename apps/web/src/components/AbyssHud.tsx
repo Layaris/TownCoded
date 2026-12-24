@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ABYSS_FLOORS, FIGHT_CLASSES, ITEM_BY_ID, RULES, YOKAI, abyssWeek, classOf, familiarFor, familiarName, palKind, sayAbyss, type AbyssBoss, type AbyssCard, type AbyssRow, type FightClass, type Ofuda } from '@towncoded/shared';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { ready } from '../audio/mixer';
 import { classSound } from '../classSfx';
 import { abyssSound, usePitSounds } from '../pitSfx';
 import { duration, useLang } from '../i18n';
+import { whyNot } from '../why';
 import { shopThumbPath } from '../shopThumbs';
 import { heroSpot, joinGate, onPit, useCalls, useParty, usePit, type Descent, type FoeSeen } from '../three/abyss';
 import { onFight, onRefused, sayWord } from '../three/fights';
@@ -124,7 +125,7 @@ export function AbyssPanel({ handle, onClose }: { handle: string; onClose: () =>
   const [hard, setHard] = useState(false);
   const [tab, setTab] = useState<'go' | 'prizes' | 'shop' | 'best'>('go');
   const [busy, setBusy] = useState(false);
-  const why = (e: unknown) => setNote(e instanceof ApiError ? w.errors[e.code] ?? t.common.error : t.common.error);
+  const why = (e: unknown) => setNote(whyNot(e, t, w.errors));
   useEffect(() => {
     let on = true;
     act<Card>(handle, { step: 'view' }).then((c) => on && setCard(c)).catch((e) => on && why(e));
