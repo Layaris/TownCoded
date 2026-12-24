@@ -76,9 +76,9 @@ export function HomeWalk(props: HomeWalkProps) {
       <Release />
       <DeepPicture on={!lite} />
       <RoomSky night={night} />
-      <hemisphereLight args={night ? ['#c4d3f1', '#948b90', 1.14] : ['#fff2dc', '#b2b9b1', 1.5]} />
-      <Sun key={floor} f={f} color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'} intensity={night ? 0.86 : 1.7} />
-      <pointLight ref={glow} intensity={lamp === 'lantern' ? 16 : night ? 7 : 6} distance={12} color={lamp === 'moon' ? '#9abfff' : '#ffcf7a'} />
+      <hemisphereLight args={lamp === 'moon' ? ['#c4d3f1', '#948b90', 1.14] : night ? ['#c3c2d6', '#96806f', 0.92] : ['#fff2dc', '#b2b9b1', 1.5]} />
+      <Sun key={floor} f={f} color={lamp === 'lantern' ? '#ffca93' : night ? '#c1d4f7' : '#ffffff'} intensity={lamp === 'moon' ? 0.86 : night ? 0.62 : 1.7} />
+      <pointLight ref={glow} intensity={lamp === 'lantern' ? 24 : lamp === 'moon' ? 7 : night ? 20 : 6} distance={lamp === 'moon' ? 12 : 15} color={lamp === 'moon' ? '#9abfff' : night ? '#ffbd76' : '#ffcf7a'} />
       <GraphicAsset key={floor} fallback={<Shell plan={plan} f={f} room={room} plain />}>
         <Shell plan={plan} f={f} room={room} />
         {f.rooms.map((r) => <Room key={r.id ?? 'main'} r={r} data={data} night={night} />)}
@@ -232,7 +232,7 @@ function frame(f: PlanFloor): Part[] {
       else parts.push([s.x - half, -y - 0.09, z, half * 2, 0.09, deep + 0.04, PLANKS[i % 4]!], [s.x - half, -PIT, z, half * 2, Math.max(0, PIT - 0.1 - y), deep, '#4b2f22']);
     }
     if (!s.up) {
-      for (const side of [-1, 1]) parts.push([s.x + side * (half + 0.03) - 0.05, -PIT, f.z + BACK, 0.1, PIT, FRONT - BACK - 0.2, '#5b3a29']);
+      for (const side of [-1, 1]) parts.push([s.x + side * (half + 0.09) - 0.13, -PIT, f.z + BACK, 0.26, PIT - 0.02, FRONT - BACK - 0.1, '#5b3a29']); // as far as under the rooms: no day between them
       parts.push([s.x - half, -PIT, f.z + BACK - 0.1, half * 2, PIT, 0.13, '#3d271d']);
     }
     parts.push([s.x - half - 0.1, -0.12, s.foot - 0.02, half * 2 + 0.2, 0.12, f.z + FRONT + 0.02 - s.foot, RAIL]);

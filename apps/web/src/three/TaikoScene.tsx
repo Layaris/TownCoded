@@ -13,7 +13,7 @@ import { paintMaterial } from './painted';
 import type { Part } from './voxel';
 import { Landmark } from './Landmarks';
 import { landMaterial } from './lawn';
-import { treeParts } from './models';
+import { leafy, treeParts } from './models';
 import { Sparks } from './pitLook';
 import { CloudBanks, SkyDome } from './SkyDome';
 import { skyLight } from './skyLight';
@@ -115,10 +115,16 @@ function stageShape() {
   }
   // The skirt: striped cloth of the festival between posts.
   for (const [x, z, long, turn] of [[0, deep / 2 - 0.12, wide, 0], [0, -deep / 2 - 0.08, wide, 0], [-wide / 2 + 0.02, -0.1, deep, PI / 2], [wide / 2 - 0.02, -0.1, deep, PI / 2]] as const) {
-    const n = Math.round(long / 0.46);
+    const n = Math.round(long / 0.46), drop = FLOOR - 0.12;
     for (let i = 0; i < n; i++) {
-      const k = -long / 2 + (i + 0.5) * (long / n), c = i % 2 ? '#f6efe0' : RED;
-      bits.push({ g: box(long / n, FLOOR - 0.12, 0.03, 0.004), c, low: new THREE.Color(c).multiplyScalar(0.74).getStyle(), at: [x + (turn ? 0 : k), (FLOOR - 0.12) / 2, z + (turn ? k : 0)], turn: [0, turn, 0] });
+      // Each stripe hangs in soft folds, wider towards the ground.
+      const c = i % 2 ? '#faf4e8' : RED, cloth = new THREE.PlaneGeometry(long / n, drop, 8, 4), p = cloth.getAttribute('position');
+      for (let v = 0; v < p.count; v++) {
+        const along = -long / 2 + (i + 0.5) * (long / n) + p.getX(v), down = 0.5 - p.getY(v) / drop;
+        p.setXYZ(v, along, p.getY(v), (0.012 + 0.03 * down) * Math.sin(along * 14.2) + 0.01 * Math.sin(along * 5.1 + down * 2));
+      }
+      cloth.computeVertexNormals();
+      bits.push({ g: cloth, c, low: new THREE.Color(c).multiplyScalar(0.8).getStyle(), at: [x, drop / 2, z], turn: [0, turn, 0] });
     }
     bits.push({ g: box(long + 0.08, 0.07, 0.07, 0.015), c: DARK, at: [x, FLOOR - 0.09, z], turn: [0, turn, 0] });
   }
@@ -408,7 +414,7 @@ function Grove({ season, night, lite }: { season: SeasonTheme; night: number; li
   }, [lite]);
   return (
     <>
-      {trees.map((t, i) => <Vox key={i} model={`tree:${t.kind}:${season}`} parts={() => treeParts(t.kind, season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
+      {trees.map((t, i) => <Vox key={i} model={`tree:${leafy(t.kind, season)}:${season}`} parts={() => treeParts(leafy(t.kind, season), season, 'medium')} position={[t.x, 0, t.z]} scale={t.s} rotation={[0, i * 1.9, 0]} />)}
       <group position={[0, 0, -6.6]} scale={1.15}><Landmark id="great_torii" fallback={null} night={night} snowy={snowy} /></group>
     </>
   );
