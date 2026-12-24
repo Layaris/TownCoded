@@ -354,7 +354,14 @@ export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0)
     vertexShader: 'varying vec2 vAt; varying vec3 vSpot; void main() { vAt = uv; vSpot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
       uniform vec3 uTone, uOther, uHaze, uLac; uniform sampler2D uNoise; uniform float uTime, uAngry, uScene; varying vec2 vAt; varying vec3 vSpot;
-      float bar(float x, float w) { float f = fwidth(x); return 1. - smoothstep(w, w + f * 1.5, min(fract(x), 1. - fract(x))); }
+      // A piece of wood this far from its middle: how much of it, and the light along its edge.
+      vec2 rod(float d, float w, float f) { d = abs(d); float on = 1. - smoothstep(w - f * .3, w + f * .9, d); return vec2(on, on * smoothstep(w * .35, w * .85, d)); }
+      // Hemp leaves: triangles, and from the middle of each a slat to every corner.
+      float hemp(vec2 p, float s, float f) {
+        float v = p.y / s * 1.1547, u = p.x / s - v * .5; vec2 k = fract(vec2(u, v)); vec3 b = k.x + k.y < 1. ? vec3(k, 1. - k.x - k.y) : vec3(1. - k, k.x + k.y - 1.);
+        float lo = min(b.x, min(b.y, b.z)), hi = max(b.x, max(b.y, b.z)), mid = 1. - lo - hi, w = .013;
+        return max(1. - smoothstep(w, w + f, lo * .866 * s), 1. - smoothstep(w * .8, w * .8 + f, (mid - lo) * .5 * s));
+      }
       void main() {
         // Eight walls, each of four panels; feet of wood below, a painted band above.
         float side = floor(vAt.x * 8.), x = fract(vAt.x * 8.), y = vSpot.y;
@@ -400,8 +407,19 @@ export function wallMaterial(mood: Mood, tone: string, other: string, scene = 0)
           float horn = smoothstep(.08, -.08, abs(abs(q.x + sway) - .42 - (q.y - tall - .8) * .22) - .14 * (1. - (q.y - tall - .7) / .9)) * step(tall + .7, q.y) * step(q.y, tall + 1.6);
           paper *= 1. - .72 * max(body, max(head, horn));
         }
-        float grid = max(bar(x * 12., .035), bar(y * 1.35 + .1, .035)), frame = max(bar(x * 4., .028), max(smoothstep(.99, .992, x), smoothstep(.01, .008, x)));
-        vec3 c = mix(paper, vec3(.16, .07, .06), max(grid * .85, frame));
+        // Joinery: strong posts, hemp leaves of thin slats below and above, and few slats in the middle, where the painting is.
+        vec2 q = vec2(fract(x * 4.) * 3.25, y); float px = fwidth(y) + fwidth(vAt.x) * 104.;
+        float leaf = hemp(q - vec2(1.625, .52), .62, px) * max(step(q.y, 1.44), step(4.42, q.y));
+        vec2 slat = max(rod(q.x - 1.625, .035, px), max(rod(abs(q.x - 1.625) - .82, .022, px), max(rod(q.y - 2.44, .022, px), rod(q.y - 3.42, .022, px)))) * step(1.44, q.y) * step(q.y, 4.42);
+        vec2 post = max(rod(min(q.x, 3.25 - q.x), .13, px), max(rod(q.y - 1.47, .06, px), rod(q.y - 4.40, .06, px)));
+        if (min(x, 1. - x) < .016) post = rod(min(x, 1. - x) * 13., .20, px);
+        float vein = .82 + .36 * texture2D(uNoise, vec2(vAt.x * 90., y * .35)).g;
+        // The slats stand in front of the paper: a thin shade at their feet, light on the side of the lamp.
+        paper *= 1. - .30 * max(rod(q.x - 1.66, .06, .10).x, rod(q.y - 1.38, .08, .16).x) * step(.42, y);
+        vec3 wood = vec3(.150, .062, .050) * vein + tone * .030;
+        vec3 c = mix(paper, wood * 1.1 + paper * .10, leaf * .9);
+        c = mix(c, wood * (.85 + .7 * slat.y) + tone * .035 * slat.y, slat.x);
+        c = mix(c, (wood + uLac * .12) * (.8 + .8 * post.y) + tone * .04 * post.y, post.x);
         float skirt = 1. - smoothstep(-.1, .0, y - .4), band = smoothstep(5.05, 5.1, y);
         c = mix(c, uLac * (.8 + .4 * texture2D(uNoise, vec2(vAt.x * 60., y * .2)).g), max(skirt, band));
         // Waves in gold on the lacquer of the foot and of the band.
