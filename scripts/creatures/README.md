@@ -44,3 +44,5 @@ node scripts/creatures/pack.mjs out/*.glb           # compressed into apps/web/p
 - Never cut a groove thinner than the detail of the sculpture (it breaks into teeth): paint and emboss it, as `gill()` of `fish.py`.
 - **Monsters of the dungeons to come** (`dread.py` and the files above): `node scripts/creatures/shoot.mjs` takes them one pose at a time,
   `node scripts/creatures/play.mjs out.mp4 foes=orochi seconds=10` films them while they fight against players made of numbers.
+- **Fire**: `fire(points, radii, colors, bone)` of `beast.py`. It keeps in the picture how far each point is from the root, and the game
+  makes it flicker, whiten and fray (`BURN` in `creature.ts`). Keep the colours dark: the heat is added by the game.

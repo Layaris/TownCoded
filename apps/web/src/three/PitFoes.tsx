@@ -71,7 +71,7 @@ function Sculpted({ f, lite, rim }: { f: FoeSeen; lite: boolean; rim: string }) 
   const { scene, asset } = useLoader(GLTFLoader, look.url, enableMeshopt);
   const body = useMemo(() => new CreatureBody(scene, (asset.extras as { build: Build }).build, { tint: null, castShadow: !lite, receiveShadow: true }), [scene, asset, lite]);
   const mind = useMemo(() => new FoeMind(body, f.kind), [body, f.kind]);
-  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1, !isSmall(f.kind)), [body, rim, f.kind]);
+  const coat = useMemo(() => foeCoat(body, rim, isSmall(f.kind) ? 0.75 : 1, !isSmall(f.kind) || CHAMPIONS.includes(f.kind)), [body, rim, f.kind]);
   useEffect(() => () => {
     coat.dispose();
     body.dispose();
