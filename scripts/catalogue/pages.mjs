@@ -22,6 +22,8 @@ const PAGES = {
   'isola-notte': { at: island('hour=23&season=sakura&weather=clear'), wait: 16 }, 'isola-pioggia': { at: island('hour=14&season=sakura&weather=rain'), wait: 16 },
   'isola-neve': { at: island('hour=12&season=yuki&weather=snow'), wait: 16 }, 'isola-autunno': { at: island('hour=16&season=momiji&weather=clear'), wait: 16 }, 'isola-estate': { at: island('hour=12&season=matsuri&weather=clear'), wait: 24 },
   ...Object.fromEntries([['bambu', 'bamboo'], ['neve', 'snow'], ['vulcano', 'volcano'], ['mare', 'sea']].map(([it, ring]) => [`anello-${it}`, { at: island(`hour=13&season=sakura&weather=clear&rings=1&ring=${ring}`), wait: 20 }])),
+  'isola-temporale': { at: island('hour=17&season=momiji&weather=storm'), wait: 20 }, 'isola-aurora': { at: island('hour=23&season=yuki&weather=clear'), wait: 20 },
+  'duello-ospiti': { at: '/duel', wait: 10 }, 'telefono-duello-ospiti': { at: '/duel', wait: 10, phone: true },
   cammina: { at: '/prova', wait: 20 },
   home: { at: '/', wait: 14 }, 'home-scuro': { at: '/', wait: 14, dark: true }, profilo: { at: '/a/PROVA', wait: 18 }, mercato: { at: '/market', wait: 4 }, clan: { at: '/clans', wait: 4 }, giochi: { at: '/games', wait: 4 }, cimitero: { at: '/graveyard', wait: 9 },
   tutorial: { at: '/tutorial', wait: 4 }, 'miei-spiriti': { at: '/me', wait: 6 }, negozio: { at: '/me#shop', wait: 6 },
