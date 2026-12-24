@@ -40,9 +40,9 @@ interface ArenaLine {
   who?: Fencer;
 }
 
-/** Changes within this window are sent to viewers as one snapshot. */
 /** Before the ten seconds of quiet after which the object sleeps. */
 const QUIET_MS = 5000;
+/** Changes within this window are sent to viewers as one snapshot. */
 const BROADCAST_DELAY_MS = 1500;
 /** A cached snapshot is reused while the world version is unchanged, up to this age. */
 const SNAPSHOT_TTL_MS = 30_000;
