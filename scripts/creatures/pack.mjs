@@ -65,7 +65,7 @@ async function pack(file) {
 
   let indices = new Uint32Array(read(p.indices));
   // A large one has more triangles than anybody can see: the flattest ones go, the picture and its relief keep the detail.
-  const most = LORDS.test(basename(file)) ? 13_800 : MOST;
+  const most = LORDS.test(basename(file)) ? 16_000 : MOST;
   if (indices.length / 3 > most) {
     // Eyes, signs and blades are coloured at their corners: a corner of another colour is worth as much as an edge.
     const paint = src.COLOR_0, all = new Float32Array(src.POSITION.data.length * 2);
@@ -110,6 +110,9 @@ async function pack(file) {
   g.meshes = [mesh('skin', indices), mesh('far', far)];
   g.nodes.push({ name: 'far', skin: 0, mesh: 1 });
   g.scenes[0].nodes.push(g.nodes.length - 1);
+  // Tongues of living fire (`fire()` in beast.py) ask for a paint of their own: see `FIRE` in creature.ts.
+  const fx = src._FX.data;
+  for (let v = 0; v < fx.length; v += 4) if (fx[v] > 63 && fx[v] < 191 && fx[v + 1] === 255 && fx[v + 2] > 200 && fx[v + 3] > 4) { g.materials[0].extras = { fire: true }; break; }
   for (const im of g.images) {
     const v = g.bufferViews[im.bufferView];
     let bytes = bin.subarray(v.byteOffset, v.byteOffset + v.byteLength);

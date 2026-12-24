@@ -314,11 +314,7 @@ def rider(out):
             c.blob(q, (.012, .022, .013), rgb('#f0e2bc'), 'head', 4, 6, rough=.4)
     # Blue fire: mane, tail, hooves, neck.
     def flame(p, r, bone=None, skin=None, seed=0):
-        p = curve(p, 7)
-        V, T = tube(p, np.asarray(r), 5)
-        T = facing(V, T, lambda m_: m_ - p[np.argmin(np.linalg.norm(m_[:, None] - p[None], axis=2), 1)])
-        t_ = np.argmin(np.linalg.norm(V[:, None] - p[None], axis=2), 1) / 6
-        c.plain(V, T, mix(mix(np.tile(rgb('#d8ffff'), (len(V), 1)), rgb('#3aa8ff'), smooth(.05, .45, t_)), rgb('#4a2ad8'), smooth(.5, 1., t_)), bone, glow=.95 - .25 * t_, rough=.4, skin=skin)
+        c.fire(p, np.asarray(r) * 1.12, ('#d8ffff', '#3aa8ff', '#4a2ad8'), bone, 7, 8, skin)
     prof = lambda r: r * np.array([.55, .98, .98, .82, .58, .30, .01])
     rng = np.random.default_rng(5)
     for i in range(9):

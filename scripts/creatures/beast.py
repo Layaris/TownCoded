@@ -92,6 +92,22 @@ class Beast(Creature):
         T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
         self.plain(V, T, color, bone, **k)
 
+    def fire(self, points, radii, colors, bone=None, sides=7, n=9, skin=None):
+        """A tongue of living fire: the game makes it flicker, whitens its heart and frays its tip (`FIRE` in creature.ts knows it by
+        rough = 1 with the way from root to tip kept where the metal is). `colors`: root, middle, tip. `bone`: one, or many from root to tip."""
+        p = curve(points, n)
+        r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(radii)), radii)
+        V, T = tube(p, r, sides)
+        k = np.argmin(np.linalg.norm(V[:, None] - p[None], axis=2), 1)
+        T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
+        t = k / (n - 1)
+        if isinstance(bone, (list, tuple)):
+            skin = np.zeros((len(V), len(self.bones)))
+            for i, name in enumerate(bone):
+                skin[:, self.bones.index(name)] += np.clip(1 - np.abs(t * (len(bone) - 1) - i), 0, 1)
+        a, b, d = (np.tile(rgb(x) if isinstance(x, str) else x, (len(V), 1)) for x in colors)
+        self.plain(V, T, mix(mix(a, b, smooth(.05, .5, t)), d, smooth(.5, 1., t)), bone, rough=1., glow=.92, metal=.06 + .94 * t, skin=skin)
+
     def leaf(self, base, tip, wide, up, color, bone, n=7, bend=0., fold=.25, thick=.012, shape=None, edge=None, across=(-1, -.5, 0, .5, 1), **k):
         """A leaf, a petal, a feather: a thin closed blade from base to tip, `up` is the way it faces."""
         base, tip = np.asarray(base, float), np.asarray(tip, float)

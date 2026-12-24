@@ -39,10 +39,8 @@ def wheel(out):
     rng = np.random.default_rng(7)
     for i in range(20):
         a = i / 20 * 2 * np.pi
-        l = .20 + .16 * rng.random() + .10 * (i % 2)
-        z = .05 * (1 if i % 2 else -1)
-        q = [at(a, R + .02, z), at(a - .13, R + .06 + l * .42, z * 1.2), at(a - .36, R + .05 + l * .80, z * .8), at(a - .60, R + .05 + l * 1.0, 0)]
-        c.chain(q, [.088, .078, .045, .004], ['tail'], .040, 'fire')
+        # Only the embers are sculpted: the tongues are living fire, added below.
+        c.ball(at(a, R + .035), (.070, .060, .085), 'tail', .040, 'fire')
     # A round head: brow, cheeks, a nose like a potato, a mouth full of teeth.
     c.ball(m + [0, .015, .0], (.300, .310, .235), 'head', .05, 'skin')
     c.ball(h + [0, -.155, .090], (.215, .145, .150), 'head', .06, 'skin')
@@ -110,6 +108,12 @@ def wheel(out):
         return w * (strands(P, unit(np.stack([np.cos(a), -np.sin(a), a * 0], 1)), .018, .3) - .5) * .014 + smooth(.02, 0, c.near(P, 'hair')) * (strands(P, F, .016, .2) - .5) * .018 + (noise(P, 45) - .5) * .004
     c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=9200, sigma=.02)
     c.eye((.50, .215, .84), .066, .052, '#ffe23a', '#8f1f2a', origin=m, slit=.35, roll=16, bulge=.25, only=('skin',))
+    for i in range(34):
+        a = i / 34 * 2 * np.pi
+        l = (.24, .46, .30, .38)[i % 4] + .10 * rng.random()
+        z = (.050, -.045, .0)[i % 3]
+        c.fire([at(a, R + .02, z), at(a - .10, R + .05 + l * .36, z * 1.4), at(a - .27, R + .06 + l * .74, z * .9), at(a - .50, R + .05 + l * 1.05, z * .3)],
+               [.066, .088, .056, .003], ('#fff0a0', '#ff9a22', '#e02a14'), 'tail', 7, 8)
     mo = h + [0, -.145, .195]
     for up, n2, s, bone in ((1, 8, 1., 'head'), (-1, 7, 1.05, 'jaw')):
         for i in range(n2):

@@ -123,31 +123,37 @@ def gasha(out):
     c.dress(paint, relief, lambda c, P, N, F: c.memo_tones, triangles=10200, voxel=.0165, sigma=.03)
     teeth(c, h, s, 'head', 'jaw', gap, 9, gap=((1, 6), (-1, 1), (-1, 5)))
     # Fires: two in the eyes, one where the heart was.
-    fire = lambda at, r, bone, seed=0: [
-        c.pipe(curve([np.asarray(at) + [np.sin(j * 2.4 + seed) * r * .35, -r * .3, np.cos(j * 2.4 + seed) * r * .35], np.asarray(at) + [np.sin(j * 2.4 + seed) * r * .75, r * .7, np.cos(j * 2.4 + seed) * r * .7],
-                      np.asarray(at) + [np.sin(j * 2.4 + seed + .8) * r * .55, r * (1.7 + .35 * (j % 2)), np.cos(j * 2.4 + seed + .8) * r * .45], np.asarray(at) + [np.sin(j * 2.4 + seed + 1.2) * r * .85, r * (2.5 + .6 * (j % 3)), np.cos(j * 2.4 + seed) * r * .3]], 8),
-               [r * .30, r * .46, r * .30, .001], mix(rgb('#2fc4d8'), rgb('#7affd2'), (j % 3) / 2), bone, 6, glow=.85) for j in range(5)]
+    def fire(at, r, bone, seed=0):
+        for j in range(6):
+            turn = lambda k, wide, up: np.asarray(at) + [np.sin(j * 1.9 + seed + k) * r * wide, r * up, np.cos(j * 1.9 + seed + k) * r * wide]
+            c.fire([turn(0, .35, -.3), turn(0, .75, .7), turn(.8, .55, 1.7 + .35 * (j % 2)), turn(1.2, .75, 2.6 + .6 * (j % 3))],
+                   [r * .42, r * .62, r * .42, .002], ('#c8fff4', '#36d6dc', '#1a7fd0'), bone, 8)
     for e in (1, -1):
         o = h + np.array([.090 * e, -.002, .165]) * s
         c.blob(o, (.072, .076, .050), rgb('#25c0d6'), 'head', 9, 12, glow=.9)
         c.blob(o + [0, 0, .040], (.032, .038, .024), rgb('#f0ffff'), 'head', 7, 9, glow=1.)
-        c.pipe(curve([o + [0, .03, .03], o + [.05 * e, .15, .055], o + [.12 * e, .24, .0], o + [.10 * e, .36, -.06]], 8), [.045, .050, .030, .001], rgb('#46e0e4'), 'head', 7, glow=.85)
+        for dx, l, r_ in ((.0, 1.15, .072), (.040, .80, .050), (-.038, .68, .044)):
+            c.fire([o + [dx, .0, .020], o + [dx * 1.3 + .035 * e, .15 * l, .062], o + [dx + .095 * e, .27 * l, .0], o + [dx + .085 * e, .44 * l, -.07]],
+                   [r_ * .8, r_ * 1.1, r_ * .7, .003], ('#c8fff4', '#36d6dc', '#1a7fd0'), 'head', 8)
     heart = np.array([0, .66, .06])
     c.blob(heart, (.115, .125, .105), rgb('#1fb6cc'), 'tail', 10, 14, glow=.85)
     c.blob(heart + [0, -.01, .05], (.058, .066, .060), rgb('#eaffff'), 'tail', 8, 10, glow=1.)
     fire(heart + [0, .03, 0], .115, 'tail')
     # Hair that is still there, and the cord that held it.
-    for i in range(9):
-        a = np.pi + (i - 4) * .30
+    for i in range(17):
+        a = np.pi + (i - 8) * .165
         d = np.array([np.sin(a), 0, np.cos(a)])
         b = h + (np.array([0, .175, -.05]) + d * [.15, 0, .16]) * s
-        l = .55 + .20 * np.sin(i * 2.7)
-        c.pipe(curve([b, b + d * .13 + [0, .02, 0], b + d * .20 + DOWN * l * .5, b + d * .17 + DOWN * l + [.03 * np.sin(i), 0, 0]], 8), [.030, .040, .026, .001], rgb('#2a1f30') * (1 + .3 * (i % 2)), 'head', 6, rough=.55)
+        l, w = .52 + .24 * np.sin(i * 2.7), .035 * np.sin(i * 4.1)
+        c.pipe(curve([b, b + d * .13 + [0, .02, 0], b + d * (.21 + .02 * (i % 3)) + DOWN * l * .45 + [w, 0, 0], b + d * .20 + DOWN * l * .8 - [w, 0, 0], b + d * .15 + DOWN * l + [w * 2, 0, 0]], 13),
+               [.020, .030, .026, .015, .001], rgb('#2a1f30') * (1 + .45 * (i % 3) / 2), 'head', 6, rough=.5)
     top = h + np.array([0, .245, -.06]) * s
     cord(c, [top + [0, -.02, 0], top + [0, .06, -.02]], [.062, .050], '#c8303a', 'head', 1.5, 8, '#6a1020')
-    for i in range(6):
-        a = i * 1.05
-        c.pipe(curve([top + [0, .05, -.02], top + [np.sin(a) * .05, .19, np.cos(a) * .05 - .03], top + [np.sin(a) * .16, .21 + .03 * np.sin(i * 3), np.cos(a) * .15 - .09], top + [np.sin(a) * .21, .10, np.cos(a) * .20 - .12]], 7), [.026, .036, .026, .001], rgb('#2a1f30') * (1 + .3 * (i % 2)), 'head', 6, rough=.55)
+    for i in range(13):
+        a, l = i * 2.4, .85 + .3 * ((i * 5) % 7) / 7
+        x_, z_ = np.sin(a), np.cos(a)
+        c.pipe(curve([top + [0, .04, -.02], top + [x_ * .045, .17 * l, z_ * .045 - .03], top + [x_ * .13, .225 * l, z_ * .12 - .07], top + [x_ * .20, .15 * l, z_ * .19 - .11], top + [x_ * .235, .04, z_ * .22 - .13]], 12),
+               [.020, .028, .024, .014, .001], rgb('#2a1f30') * (1 + .45 * (i % 3) / 2), 'head', 6, rough=.5)
     # Broken irons on its wrists.
     for e in (1, -1):
         w = np.array([.880 * e, .335, .405])

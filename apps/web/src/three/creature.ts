@@ -37,7 +37,7 @@ const VERSION: Record<string, number> = Object.fromEntries([
   'yokai-kappa', 'yokai-bakeneko', 'yokai-umibozu', 'yokai-nurikabe', 'wisp-legend', 'ltd_lucky_crane', 'ltd_uguisu', 'fish-kumojira', 'fish-ebi', 'fish-kame', 'fish-kirisame', 'fish-hotaru_ika',
 ].map((file) => [file, 2]));
 for (const fish of ['carp', 'koi', 'medaka', 'dragon_koi', 'raigyo', 'kirisame', 'yamame', 'amago', 'iwana', 'sakura_masu', 'wakasagi', 'ayu']) VERSION[`fish-${fish}`] = (VERSION[`fish-${fish}`] ?? 1) + 1;
-for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue', 'pit-umbrella', 'pit-lantern']) VERSION[file] = 3;
+for (const file of ['baby_dragon', 'yokai-jorogumo', 'yokai-tengu', 'pit-armour', 'pit-crow', 'pit-oni-red', 'pit-oni-blue', 'pit-umbrella', 'pit-lantern', 'pit-wisp']) VERSION[file] = 3;
 
 /** `stone` and `ghost`: how the animals look in the graveyard. */
 export type Finish = 'stone' | 'ghost';
@@ -92,8 +92,37 @@ vec3 creatureEye(vec2 q, vec3 iris, vec3 lid, float thin, float shut) {
 }
 `;
 
+/** Seconds of the fires: set by who draws them. */
+const fireClock = { value: 0 };
+/**
+ * Tongues of living fire (`fire()` in scripts/creatures/beast.py): plain parts with roughness 1 that keep in the place of the metal how far
+ * they are from the root. White at the heart, darker where they turn away from the eye, frayed and always moving at the tip.
+ */
+const FIRE = /* glsl */ `
+varying vec3 vPlace; uniform float uFireTime;
+float fireChance(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float fireNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 o = vec2(0., 1.);
+  return mix(mix(mix(fireChance(i), fireChance(i + o.yxx), f.x), mix(fireChance(i + o.xyx), fireChance(i + o.yyx), f.x), f.y),
+    mix(mix(fireChance(i + o.xxy), fireChance(i + o.yxy), f.x), mix(fireChance(i + o.xyy), fireChance(i + o.yyy), f.x), f.y), f.z);
+}
+`;
+const BURN = /* glsl */ `
+        float burns = step(.25, vFx.x) * step(vFx.x, .75) * step(.985, vFx.y) * step(.7, vFx.z) * step(.01, vFx.w), heat = 0.;
+        if (burns > .5) {
+          float way = clamp((vFx.w / .55 - .06) / .94, 0., 1.);
+          vec3 q = vPlace * 13. + vec3(way * 1.5, -uFireTime * 4.2, uFireTime * .7);
+          float lick = fireNoise(q) * .62 + fireNoise(q * 2.3 + 7.) * .38;
+          if (lick < way * way * 1.02 - .08) discard;
+          float face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          heat = clamp(face * (1.02 - way * .95) + (lick - .5) * 1.25, 0., 1.);
+          vec3 full = vOwn.rgb * mix(vec3(1.), vOwn.rgb, .55), cool = full * vOwn.rgb * .62, hot = min(vOwn.rgb * 1.25 + .16, vec3(1.));
+          surface = mix(mix(cool, full, smoothstep(.05, .45, heat)), hot, smoothstep(.55, 1., heat));
+          roughOf = 1.; metalOf = 0.; shineOf = .74;
+        }`;
+
 /** The paint of the sculpted animals. `tint`: colour of the owner's AI; `silk`: the shine of a pet its human loves (1 or 2). */
-function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string | null, silk: number, finish?: Finish) {
+function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string | null, silk: number, finish?: Finish, burning = false) {
   const material = new THREE.MeshStandardMaterial({ map, normalMap: bump, roughness: 1, metalness: 0 });
   const own = new THREE.Color(tint ?? '#ffffff');
   const thread = new THREE.Color(silk === 2 ? '#ffbc52' : '#7ee9ef');
@@ -102,7 +131,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
   const uFinish = { value: finish === 'stone' ? 1 : finish === 'ghost' ? 2 : 0 };
   material.transparent = finish === 'ghost';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTint, uSilk, uFinish });
+    Object.assign(shader.uniforms, { uTint, uSilk, uFinish, uFireTime: fireClock });
     shader.vertexShader = VERTEX + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vOwn = color; vFx = _fx; vShut = 0.;
       #ifdef USE_SKINNING
@@ -135,7 +164,7 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
           surface = creatureEye(vFx.yz * 2. - 1., vOwn.rgb, coat, vFx.w, vShut);
           roughOf = mix(.14, .85, vShut);
         }
-        surface = mix(surface, uSilk.rgb, uSilk.w * fuzzOf);
+        surface = mix(surface, uSilk.rgb, uSilk.w * fuzzOf);${burning ? BURN : ''}
         if (uFinish > .5) {
           float grey = dot(surface, vec3(.3, .55, .15));
           metalOf = 0.; roughOf = .95; fuzzOf = 0.;
@@ -161,9 +190,13 @@ function makeCoat(map: THREE.Texture, bump: THREE.Texture | null, tint: string |
           diffuseColor.a = .66 + .30 * veil;
         }
         #include <opaque_fragment>`);
+    if (burning) {
+      shader.vertexShader = 'varying vec3 vPlace;\n' + shader.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvPlace = transformed;');
+      shader.fragmentShader = FIRE + shader.fragmentShader;
+    }
     townLight(shader);
   };
-  material.customProgramCacheKey = () => 'creature';
+  material.customProgramCacheKey = () => (burning ? 'creature-fire' : 'creature');
   return material;
 }
 
@@ -178,7 +211,7 @@ function coatFor(authored: THREE.MeshStandardMaterial, tint: string | null, silk
   }
   const key = `${tint}|${silk}|${finish ?? ''}`;
   let material = kinds.get(key);
-  if (!material) kinds.set(key, material = makeCoat(map, authored.normalMap, tint, silk, finish));
+  if (!material) kinds.set(key, material = makeCoat(map, authored.normalMap, tint, silk, finish, !!authored.userData.fire));
   return material;
 }
 
@@ -292,6 +325,7 @@ export class CreatureBody implements PetFrame {
         hit.applyMatrix4(mesh.matrixWorld);
         hits.push({ distance: caster.ray.origin.distanceTo(hit), point: hit.clone(), object: mesh });
       };
+      if ((source.material as THREE.Material).userData.fire) mesh.onBeforeRender = () => { fireClock.value = (performance.now() / 1000) % 900; };
       this.root.add(mesh);
       return mesh;
     };
