@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { useState } from 'react';
 import { ITEMS, ITEM_BY_ID, RULES, isReleased, isWishable } from '@towncoded/shared';
@@ -33,7 +34,7 @@ export function WishlistPanel({ w, act }: { w: { wishlist: string[]; reserve: nu
     [list[i], list[j]] = [list[j]!, list[i]!];
     void save(list);
   };
-  const options = WISHABLE.filter((i) => isReleased(i.expansion, Date.now()) && !w.wishlist.includes(i.id));
+  const options = WISHABLE.filter((i) => isReleased(i.expansion, townNow()) && !w.wishlist.includes(i.id));
   return (
     <div className="panel stack" style={{ padding: 12, gap: 8 }}>
       <b>⭐ {x.title}</b>

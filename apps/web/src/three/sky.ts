@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { RULES, climbCourse, packPoint, springsOf, stepAt, townWeek, windsOf, type Spot, type Step, type Wind } from '@towncoded/shared';
 import type { Body, Floor, Sky, Solid } from './walkGround';
 
@@ -24,7 +25,7 @@ export interface SkyWorld extends Sky {
   rock: Solid;
 }
 
-export function makeSky(island: number, week = townWeek(Date.now())): SkyWorld {
+export function makeSky(island: number, week = townWeek(townNow())): SkyWorld {
   const { spring, lift } = RULES.sky;
   const course = climbCourse(week, island);
   const springs = springsOf(island);
@@ -143,7 +144,7 @@ function end(c: Climb): ClimbEvent {
 
 const skies = new Map<string, SkyWorld>();
 /** `week`: told by the server, when the clock of the device is wrong. */
-export function skyOf(island: number, week = weeks.said ?? townWeek(Date.now())): SkyWorld {
+export function skyOf(island: number, week = weeks.said ?? townWeek(townNow())): SkyWorld {
   const key = `${island}:${week}`;
   let sky = skies.get(key);
   if (!sky) {

@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { MATERIALS, RULES, TRADES, WORKSHOP_NAMES } from '@towncoded/shared';
@@ -26,7 +27,7 @@ export function WorkshopPanel({ w, act, reload }: { reload: () => Promise<unknow
   };
   const mat = (trade: string) => `${MATERIALS[trade]?.icon ?? '📦'} ${MATERIALS[trade]?.[lang] ?? trade}`;
   const when = (at: number) => new Date(at).toLocaleString(lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-  const helpOpen = w.order != null && Date.now() >= w.order.helpFrom;
+  const helpOpen = w.order != null && townNow() >= w.order.helpFrom;
   const owned = Object.entries(w.materials).filter(([, n]) => n > 0);
   const choose = async (trade: string) => {
     if (w.switchKi > 0 && !(await askConfirm(b.confirmSwitch(WORKSHOP_NAMES[trade]?.[lang] ?? trade, w.switchKi)))) return;

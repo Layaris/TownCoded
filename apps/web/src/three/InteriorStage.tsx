@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { LacquerPlinth } from './LacquerPlinth';
 import { RoomSky } from './RoomSky';
 import { ClanCourtyardModel } from './ClanCourtyardModel';
@@ -84,10 +85,10 @@ export function InteriorStage({
     const [x, z] = placeOf(room !== null, cols, slot, poses[slot]);
     return [x, room !== null ? 0.035 : 0, z];
   };
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   useEffect(() => {
     if (!agent) return;
-    const id = setInterval(() => setNow(Date.now()), 5000);
+    const id = setInterval(() => setNow(townNow()), 5000);
     return () => clearInterval(id);
   }, [agent]);
   const w = cols * 11.2 + 8;

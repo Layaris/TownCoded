@@ -1,3 +1,4 @@
+import { hearClock } from './townClock';
 import { lineBack, watchLine } from './line';
 import { useEffect, useRef, useState } from 'react';
 import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
@@ -44,6 +45,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       gotSnapshot = true;
       setWorld(previewRings(snap));
       setClockOffset(snap.now - Date.now());
+      hearClock(snap.now);
     };
 
     const startPolling = () => {

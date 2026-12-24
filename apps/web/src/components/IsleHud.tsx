@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
@@ -279,7 +280,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, 
       <button className="fight-close" aria-label={w.close} onClick={onClose}><WalkSign of="close" /></button>
       <h2>{w.title}</h2>
       {view && <p className="isle-purse"><i className="isle-coin" /> <b>{view.tokens.have}</b> {w.tokens} <small>{w.today(view.tokens.today, view.tokens.cap)}</small></p>}
-      {view?.nightUntil && view.nightUntil > Date.now() && <p className="isle-night">{w.nightOn(duration(view.nightUntil - Date.now(), lang))}</p>}
+      {view?.nightUntil && view.nightUntil > townNow() && <p className="isle-night">{w.nightOn(duration(view.nightUntil - townNow(), lang))}</p>}
       <div className="isle-tabs" role="tablist">
         {(['play', 'courses', 'explore', 'week', 'shop'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => {
           setTab(x);
@@ -328,7 +329,7 @@ export function IslePanel({ handle, world, steering, onStart, onBasket, onSolo, 
           </div>
           {kind && <p><small>{w.names[kind]}</small></p>}
           {rows.length ? <ol>{rows.map((r) => row(r))}{!kind && view.me && !rows.some((r) => r.handle === handle) && row(view.me)}</ol> : <p>{w.nobody}</p>}
-          <p><small>{w.points(RULES.isle.points.play, RULES.isle.points.win)} {w.ends(duration(view.endsAt - Date.now(), lang))}</small></p>
+          <p><small>{w.points(RULES.isle.points.play, RULES.isle.points.win)} {w.ends(duration(view.endsAt - townNow(), lang))}</small></p>
         </>
       )}
       {tab === 'shop' && view && (

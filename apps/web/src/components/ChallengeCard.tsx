@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import type { ChallengeRow, ChallengeView } from '../api';
 import { duration, useLang } from '../i18n';
 
@@ -21,7 +22,7 @@ export function ChallengeCard({ c, me }: { c: ChallengeView; me: string }) {
     <div className="panel stack" style={{ padding: 12, gap: 6, fontSize: 13 }}>
       <b>🏅 {x.title}: {x.kinds[c.kind] ?? c.kind}</b>
       <p className="faint" style={{ margin: 0 }}>
-        {x.about(c.prizes)} {x.ends(duration(Math.max(0, c.endsAt - Date.now()), lang))}
+        {x.about(c.prizes)} {x.ends(duration(Math.max(0, c.endsAt - townNow()), lang))}
       </p>
       <span>{x.mine(c.mine.days, c.mine.total)}</span>
       {c.friends.length > 1 && (

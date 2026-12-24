@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -352,9 +353,9 @@ function People({ plan, floor, world, data, me }: { plan: HomePlan; floor: numbe
     const id = setInterval(look, 200);
     return () => clearInterval(id);
   }, [plan, floor, all]);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 5000);
+    const id = setInterval(() => setNow(townNow()), 5000);
     return () => clearInterval(id);
   }, []);
   const f = plan.floors[floor]!;

@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { useEffect, useRef, useState } from 'react';
 import { RULES, fightPrize, type FightAsk, type FightBoard, type FightGain } from '@towncoded/shared';
@@ -163,7 +164,7 @@ export function FightPanel({ handle, onAsk, onStart, onClose }: { handle: string
       {view && (view.board.length ? (
         <>
           <ol>{view.board.map((r) => row(r))}{view.me && !view.board.some((r) => r.handle === handle) && row(view.me, view.board.length + 1)}</ol>
-          <p><small>{w.ends(duration(view.endsAt - Date.now(), lang))}</small></p>
+          <p><small>{w.ends(duration(view.endsAt - townNow(), lang))}</small></p>
         </>
       ) : <p>{w.empty}</p>)}
     </section>

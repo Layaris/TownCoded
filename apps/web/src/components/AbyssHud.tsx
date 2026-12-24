@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ABYSS_FLOORS, FIGHT_CLASSES, ITEM_BY_ID, RULES, YOKAI, abyssWeek, classOf, familiarFor, familiarName, palKind, sayAbyss, type AbyssBoss, type AbyssCard, type AbyssRow, type FightClass, type Ofuda } from '@towncoded/shared';
@@ -169,7 +170,7 @@ export function AbyssPanel({ handle, onClose }: { handle: string; onClose: () =>
                 sayWord(sayAbyss(hard ? 'open-hard' : 'open'));
                 onClose();
               }}>{w.open}</button>
-              <p><small>{w.opening} {w.ends(duration(card.endsAt - Date.now(), lang))}</small></p>
+              <p><small>{w.opening} {w.ends(duration(card.endsAt - townNow(), lang))}</small></p>
             </>
           )}
           {tab === 'prizes' && (

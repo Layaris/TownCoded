@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALBUM_BY_ID, RULES } from '@towncoded/shared';
 import { api, ApiError, type SessionInfo } from '../api';
@@ -254,7 +255,7 @@ export default function GamesPage() {
   const [bjTo, setBjTo] = useState('');
   const [attackTarget, setAttackTarget] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   const load = (h: string | null) =>
     api
       .get<Games>(h ? `/session/games/${h}` : '/games')
@@ -273,7 +274,7 @@ export default function GamesPage() {
         void load(a?.handle ?? null);
       })
       .catch(() => void load(null));
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(townNow()), 1000);
     return () => clearInterval(id);
   }, []);
   // A challenge arrived or was answered elsewhere (the floating ⚔️ button, another tab): show the current lists, so a

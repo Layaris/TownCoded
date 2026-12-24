@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RULES, TAIKO_MS, townWeek, type SoloView, type TaikoResult, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
@@ -26,7 +27,7 @@ export default function Taiko({ handle, world, onClose }: { handle: string; worl
   const w = t.taiko;
   const agent = world.agents.find((a) => a.handle === handle);
   const [view, setView] = useState<SoloView | null>(null);
-  const [week, setWeek] = useState(() => townWeek(Date.now()));
+  const [week, setWeek] = useState(() => townWeek(townNow()));
   const [d, setD] = useState<Drumming>(() => newDrumming(week));
   const [phase, setPhase] = useState<'menu' | 'load' | 'on' | 'sent' | 'done'>('menu');
   const [result, setResult] = useState<TaikoResult | null>(null);

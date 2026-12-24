@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { Today } from '../components/Today';
 import { Failed } from '../components/Failed';
 import { GameIcon } from '../components/GameIcon';
@@ -301,8 +302,8 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
     } else if (agent.island) navigate(`/world/${agent.island}#peek`);
   };
 
-  const fish = !!acts && acts.fish.left > 0 && acts.fish.nextAt <= Date.now();
-  const harvest = acts?.garden.readyAt != null && acts.garden.readyAt <= Date.now();
+  const fish = !!acts && acts.fish.left > 0 && acts.fish.nextAt <= townNow();
+  const harvest = acts?.garden.readyAt != null && acts.garden.readyAt <= townNow();
   const ready = gifts + (fish ? 1 : 0) + (harvest ? 1 : 0);
   const missions = acts?.missions.list.filter((x) => !x.done).length;
   const near = nearestRank(agent);
@@ -341,7 +342,7 @@ function Desk({ session, agent, onChange, freshCode, following, inbox, account }
             {agent.revoked && <b className="error"> · {t.me.revoked}</b>}
           </span>
           <span className={`status-tag ${agent.status}`}>
-            {agent.status === 'working' ? `⌨️ ${t.me.workingFor(duration(Date.now() - agent.since, lang))}` : t.me.idle}
+            {agent.status === 'working' ? `⌨️ ${t.me.workingFor(duration(townNow() - agent.since, lang))}` : t.me.idle}
           </span>
         </div>
         <div className="me-worth">

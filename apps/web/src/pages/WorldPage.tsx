@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from '../components/WalkSign';
 import { newSky, type SkyMode } from '../three/skyPlay';
 import { newSteering, type Door } from '../three/walkGround';
@@ -984,7 +985,7 @@ function LeaderboardModal({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <p className="faint" style={{ margin: '0 0 8px', fontSize: 12 }}>
-        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - Date.now(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
+        {tab === 'weekly' ? b.weeklyNote(data?.weekEndsAt ? duration(data.weekEndsAt - townNow(), lang) : '…') : tab === 'allTime' ? b.allTimeNote : tab === 'prestige' ? b.prestigeNote : b.kiNote}
       </p>
       {!data && (failed ? <Failed onRetry={load} /> : <p className="dim">{t.common.loading}</p>)}
       {rows && rows.length === 0 && <p className="faint">{b.empty}</p>}
@@ -1260,7 +1261,7 @@ function EventModal({ event, spirit, onClose }: { event: IslandEvent; spirit: st
   return (
     <Modal title={`${e.icons[event.kind]} ${e.names[event.kind]}`} onClose={onClose}>
       <p style={{ marginTop: 0 }}>{e.about[event.kind]?.(event.price ?? 0, ITEM_BY_ID.get(event.item ?? '')?.name[lang] ?? '')}</p>
-      <p className="faint">{e.ends(duration(event.endsAt - Date.now(), lang))}</p>
+      <p className="faint">{e.ends(duration(event.endsAt - townNow(), lang))}</p>
       {event.kind !== 'night_market' &&
         (spirit ? (
           <button className="btn primary" disabled={busy || !!msg} onClick={join}>

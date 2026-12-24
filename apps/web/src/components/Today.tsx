@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useState, useRef } from 'react';
 import { ITEMS, RULES, floorPrice, homeName, seasonAt, seasonTheme } from '@towncoded/shared';
 import { api, type Activities, type SessionInfo } from '../api';
@@ -33,7 +34,7 @@ export function Today({session, agent, go}: {
           if (live) {
             setActs(a);
             setPing(Math.round(performance.now() - began));
-            setNow(Date.now());
+            setNow(townNow());
           }
         }).catch(() => { if (live) setPing(-1); })
         .finally(() => { waiting = false; });
@@ -41,7 +42,7 @@ export function Today({session, agent, go}: {
     refreshRef.current = refresh;
     refresh();
     const timer = setInterval(refresh, 180_000);
-    const tick = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 30000);
+    const tick = setInterval(() => { if (!document.hidden) setNow(townNow()); }, 30000);
     document.addEventListener('visibilitychange',refresh);
     return () => {
       live = false;

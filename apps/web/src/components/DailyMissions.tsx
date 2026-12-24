@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useRef, useState } from 'react';
 import { play } from '../sfx';
 import { DAILY_MISSION_BY_ID } from '@towncoded/shared';
@@ -32,8 +33,8 @@ export function DailyMissions({ handle, refresh, onGo, onData }: {
   const resetsAt = data?.resetsAt ?? 0;
   useEffect(() => {
     if (!resetsAt) return;
-    const due = () => Date.now() >= resetsAt + 1000;
-    const wait = Math.min(Math.max(0, resetsAt + 1500 - Date.now()), 2 ** 31 - 1);
+    const due = () => townNow() >= resetsAt + 1000;
+    const wait = Math.min(Math.max(0, resetsAt + 1500 - townNow()), 2 ** 31 - 1);
     const id = setTimeout(() => setDayTick((n) => n + 1), wait);
     const back = () => {
       if (document.visibilityState === 'visible' && due()) setDayTick((n) => n + 1);
@@ -62,7 +63,7 @@ export function DailyMissions({ handle, refresh, onGo, onData }: {
     <div className="panel daily-missions" style={{ padding: 12 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <b>📅 {d.title}</b>
-        <span className="faint" style={{ fontSize: 12 }}>{d.resets(duration(Math.max(0, data.resetsAt - Date.now()), lang))}</span>
+        <span className="faint" style={{ fontSize: 12 }}>{d.resets(duration(Math.max(0, data.resetsAt - townNow()), lang))}</span>
       </div>
       <ul className="mission-list">
         {data.list.map((m) => {

@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { WalkSign } from './WalkSign';
 import { useEffect, useState } from 'react';
 import { MASTERS, PRACTICE_LEVELS, RULES, classOf, fiveOf, type FightBoard, type FightGain, type PracticeLevel, type PracticeView, type Rival } from '@towncoded/shared';
@@ -40,7 +41,7 @@ export function PracticeLevels({ handle, view, onStart }: { handle: string; view
     <>
       <p className="master-prize" data-free={free || undefined}>
         <b>{free ? w.free : w.prize}</b>
-        <span>{view.today ? (view.today.won ? w.wonToday : w.lostToday)(w.levels[view.today.level], duration(view.nextAt - Date.now(), lang)) : w.prizeHow}</span>
+        <span>{view.today ? (view.today.won ? w.wonToday : w.lostToday)(w.levels[view.today.level], duration(view.nextAt - townNow(), lang)) : w.prizeHow}</span>
       </p>
       <ul className="master-levels">
         {PRACTICE_LEVELS.map((level, i) => (

@@ -1,3 +1,4 @@
+import { townNow } from './townClock';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Dict } from './words/en';
 import type { Lang } from './words/kit';
@@ -81,7 +82,7 @@ export function useLang() {
   return useContext(Ctx);
 }
 
-export function timeAgo(ts: number, lang: Lang, now = Date.now()): string {
+export function timeAgo(ts: number, lang: Lang, now = townNow()): string {
   const s = Math.max(0, Math.round((now - ts) / 1000));
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' });
   if (s < 60) return rtf.format(-s, 'second');

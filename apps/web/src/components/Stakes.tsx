@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { RULES, fightPrize, type FightBetNews, type FightKiNews, type FightPurse } from '@towncoded/shared';
 import { duration, useLang } from '../i18n';
@@ -7,7 +8,7 @@ export function StakePick({ purse, value, onPick }: { purse: FightPurse; value: 
   const { t, lang } = useLang();
   const w = t.fight.stake;
   const most = Math.min(purse.ki, purse.left);
-  if (purse.lock) return <p className="fight-stake-how">{w.locked(purse.lock.tasks, purse.lock.at ? duration(purse.lock.at - Date.now(), lang) : '')}</p>;
+  if (purse.lock) return <p className="fight-stake-how">{w.locked(purse.lock.tasks, purse.lock.at ? duration(purse.lock.at - townNow(), lang) : '')}</p>;
   return (
     <>
       <div className="fight-stake" role="group" aria-label={w.title}>

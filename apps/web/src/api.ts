@@ -1,3 +1,4 @@
+import { hearClock } from './townClock';
 import type { AgentView, LedgerBlock, WorldSnapshot } from '@towncoded/shared';
 
 export class ApiError extends Error {
@@ -23,6 +24,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
     body: body !== undefined ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
   });
+  hearClock(Date.parse(res.headers.get('date') ?? ''));
   const read = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   // Fine, but it is a page of whoever stands in between (the Wi-Fi of a hotel): not an answer.
   if (res.ok && !read) throw new ApiError(502, 'error', 'Unreadable answer');

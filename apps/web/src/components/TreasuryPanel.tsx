@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { GameIcon } from './GameIcon';
 import { useState } from 'react';
 import { RULES, WORK_BY_ID } from '@towncoded/shared';
@@ -100,7 +101,7 @@ export function TreasuryPanel({ island, me }: { island: number; me: string | nul
                   <span style={{ width: `${Math.min(100, (data.appeal.raised / Math.max(1, data.appeal.goal)) * 100)}%` }} />
                 </div>
                 <span className="faint">
-                  {x.raised(Math.min(data.appeal.raised, data.appeal.goal), data.appeal.goal)} · {x.ends(duration(data.appeal.endsAt - Date.now(), lang))}
+                  {x.raised(Math.min(data.appeal.raised, data.appeal.goal), data.appeal.goal)} · {x.ends(duration(data.appeal.endsAt - townNow(), lang))}
                 </span>
               </>
             ) : (

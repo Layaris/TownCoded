@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import { FairPanel } from './FairPanel';
 import { VoyagePanel } from './VoyagePanel';
 import { CoastPanel, measures } from './CoastPanel';
@@ -57,7 +58,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   const [rod, setRod] = useState<Rod>('idle');
   const [fishOut, setFishOut] = useState<Result | null>(null);
   const [gardenOut, setGardenOut] = useState<Result | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(townNow());
   const [explore, setExplore] = useState(false);
   const [showAlbum, setShowAlbum] = useState(false);
   const [sfx, toggleSfx] = useSfx();
@@ -89,7 +90,7 @@ export function ActivitiesPanel({ handle, onChange }: { handle: string; onChange
   }, [now, resetsAt]);
   useEffect(() => {
     void load();
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(townNow()), 1000);
     return () => {
       clearInterval(id);
       clear();

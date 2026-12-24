@@ -1,3 +1,4 @@
+import { townNow } from '../townClock';
 import type { SoloView } from '@towncoded/shared';
 import { duration, useLang } from '../i18n';
 
@@ -24,7 +25,7 @@ export function SoloBoard({ view, handle, name }: { view: SoloView | null; handl
   const rows = view.board.slice(0, 5), out = view.best > 0 && !rows.some((r) => r.handle === handle), place = view.board.findIndex((r) => r.handle === handle) + 1;
   return (
     <>
-      <h3>{t.solo.board} <small>{t.isle.ends(duration(view.endsAt - Date.now(), lang))}</small></h3>
+      <h3>{t.solo.board} <small>{t.isle.ends(duration(view.endsAt - townNow(), lang))}</small></h3>
       {rows.length ? (
         <ol>
           {rows.map((r) => <li key={r.handle} className={r.handle === handle ? 'mine' : undefined}><span>{r.name}</span><b>{r.score}</b></li>)}
