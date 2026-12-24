@@ -264,7 +264,7 @@ export type AbyssMessage =
   | { type: 'abyss'; me: number; v: AbyssView; /** Said once for each floor and to whoever comes back: who is standing. */ foes?: Extract<AbyssEvent, { k: 'foe' }>[] }
   | { type: 'abyss_fx'; e: AbyssEvent[] }
   /** Players: place, x, z, height, yaw, move. */
-  | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][] }
+  | { type: 'abyss_at'; f: FoeAt[]; p: [number, ...number[]][]; /** Energy of each player: blows given and taken change it all the time. */ k?: number[] }
   | { type: 'abyss_prize'; prize: AbyssPrize }
   | { type: 'abyss_off' }
   /** The gate says no: the code of the reason. */

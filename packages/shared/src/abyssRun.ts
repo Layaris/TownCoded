@@ -371,6 +371,9 @@ export class AbyssRun {
       on: () => this.phase === 'play',
       say: (_, e) => this.heard(e),
       ranged: true,
+      early: true,
+      // The energy comes back slowly in the weeks of the veil.
+      glow: () => (this.plan.curse === 'veil' ? A.veil : 1),
       place: { land: (x, z) => this.land(x, z), walls: at.posts },
       plays: (i) => (i < HEROES ? this.heroes[i]?.state === 'up' : !!this.foes[i - HEROES] && !this.foes[i - HEROES]!.veiled),
       friends: (a, b) => a < HEROES === b < HEROES,
@@ -535,12 +538,6 @@ export class AbyssRun {
 
   /** Everything `Combat` says goes out; foes react to what reaches them. */
   private heard(e: BlowEvent) {
-    if (e.k === 'glow' && this.plan.curse === 'veil') {
-      // The energy comes back slowly this week.
-      const p = this.who[e.who]!;
-      p.ki = Math.max(0, p.ki - RULES.fight.aura.perSecond * 0.4 * (RULES.fight.aura.tellMs / 1000));
-      e = { ...e, n: Math.floor(p.ki) };
-    }
     if (e.k === 'hit' && e.who >= HEROES) {
       const f = this.foes[e.who - HEROES];
       if (!f) return this.say(e);
@@ -941,11 +938,12 @@ export class AbyssRun {
     };
   }
   /** Where foes and players are, ten times a second. */
-  places(): { f: FoeAt[]; p: [number, ...number[]][] } {
+  places(): { f: FoeAt[]; p: [number, ...number[]][]; k: number[] } {
     const c = (n: number) => Math.round(n * 100);
     return {
       f: this.standing().map((f) => [f.slot, c(f.f.x), c(f.f.z), c(f.y), c(angle(f.yaw)), FOE_POSES.indexOf(f.pose)]),
       p: this.heroes.flatMap((h, i) => (h.left || h.state === 'out' ? [] : [[i, c(h.f.x), c(h.f.z), c(h.f.y), c(h.yaw), h.moveCode]])),
+      k: this.heroes.map((h) => Math.floor(h.f.ki)),
     };
   }
 }

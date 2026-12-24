@@ -337,6 +337,16 @@ describe('Classes of the duels', () => {
     expect(d.events().filter((e) => e.k === 'move' && e.who === 0 && e.m === 'special')).toHaveLength(0);
   });
 
+  it('an ability asked again a moment before it has rested waits, and is not lost', () => {
+    const d = ring('miko', 'samurai', 6);
+    d.act(0, 'skill');
+    d.pass(F.skills.bell.restMs - 100);
+    d.p.ki = F.ki;
+    d.act(0, 'skill');
+    d.pass(200);
+    expect(d.events().filter((e) => e.k === 'skill')).toHaveLength(2);
+  });
+
   it('no class wins or loses too often', () => {
     const won = Object.fromEntries(FIGHT_CLASSES.map((c) => [c, 0])) as Record<FightClass, number>;
     for (const [i, a] of FIGHT_CLASSES.entries()) for (const b of FIGHT_CLASSES.slice(i + 1)) for (let n = 0; n < 16; n++) {

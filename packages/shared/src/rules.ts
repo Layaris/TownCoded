@@ -300,6 +300,8 @@ export const RULES = {
     near: 6, share: 0.7, crowd: 0.5,
     /** After a blow nothing else touches a player for this long. */
     safeMs: 650,
+    /** Share of the usual energy that the aura gives in the weeks of the veil. */
+    veil: 0.6,
     /** A big shot of a player bursts this far around where it lands. */
     burst: 2.2,
     /** Out of health: friends have this long to stand near and lift them, at most `lifts` times; they get up with `back` health. */
