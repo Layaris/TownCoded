@@ -518,7 +518,7 @@ def rat(out):
             p0 = rod(.93) + np.cos(v) * x1 * .115 * s_ + np.sin(v - .5) * along * .10
             b = np.linspace(0, 2 * np.pi, 13)
             o = unit(x1 * s_ * .5 + x2 * (.8 if j % 2 else -.8))
-            c.pipe(p0 + DOWN * .045 + np.cos(b)[:, None] * np.array([0, .048, 0]) + np.sin(b)[:, None] * o * .044, .0075, rgb('#d8dfe6'), 'gripL', 5, rough=.25, metal=.75)
+            c.pipe(p0 + DOWN * .048 + np.cos(b)[:, None] * np.array([0, .052, 0]) + np.sin(b)[:, None] * o * .048, .0125, rgb('#d8dfe6'), 'gripL', 5, rough=.25, metal=.75)
     # Scrolls on his back, chewed; one hangs open.
     for i, (x, y, z, r, l, tl) in enumerate(((0, .62, -.375, .062, .27, 6), (.01, .735, -.335, .055, .23, -8), (-.01, .50, -.385, .050, .24, 2))):
         ax = unit(np.array([1, np.sin(np.radians(tl)), 0]))
