@@ -183,7 +183,7 @@ const RING_GREEN: Record<SeasonTheme, string> = { sakura: '#8fb877', matsuri: '#
  * `joins`: a ring of plain land lies around it; towards the coast (from this distance on) the lawn takes the green of the ring.
  * `season`: flowers or fallen leaves of that season lie on it (litter.ts), more of them under the great tree of the island (`tree`).
  */
-export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: { season: SeasonTheme; from: number; to: number }, season?: SeasonTheme, tree = 0) {
+export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: { season: SeasonTheme; from: number; to: number }, season?: SeasonTheme, tree = 0, frays = false) {
   const strewn = season && season !== 'yuki' && !snowy ? season : null;
   const material = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .94 });
   if (!map) material.defines = { ...material.defines, USE_UV: '' };
@@ -204,6 +204,10 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
       .replace('void main() {', `varying vec3 vLand;${joins ? ' uniform vec3 ringGreen; uniform vec2 ringJoins;' : ''}\n${LAWN_TINT}\n${TURF}\n${strewn ? LITTER : ''}\n${STONE}\n${snowy ? SNOW : ''}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (${place}.x > .001) {
+          ${frays ? `// Beside a ring of sand, snow or lava the lawn ends in tongues and tufts, not along a line.
+          vec2 rim = vLand.xz; float reach = 17.32 + 1.5 * smoothstep(.36, .64, texture2D(townNoise, rim * .055).r * .7 + texture2D(townNoise, rim * .21).g * .3) + .42 * (turfAt(rim).r - .5);
+          float worn = length(rim) - reach; if (worn > 0.) discard;
+          diffuseColor.rgb *= 1. - .34 * smoothstep(-.16, 0., worn);` : ''}
           ${joins ? 'diffuseColor.rgb = mix(diffuseColor.rgb, ringGreen * 1.22, smoothstep(ringJoins.x, ringJoins.y, length(vLand.xz)));' : ''}
           ${snowy
     ? `diffuseColor.rgb = drifted(diffuseColor.rgb, vLand.xz);`
@@ -220,7 +224,7 @@ export function landMaterial(map: THREE.Texture | null, snowy: boolean, joins?: 
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
         if (${place}.x < .001) reflectedLight.indirectDiffuse += diffuseColor.rgb * townRim * (.55 + .45 * smoothstep(-2., -9., vLand.y));`);
   };
-  material.customProgramCacheKey = () => `land-${snowy}-${!map}-${!!joins}-${!!strewn}`;
+  material.customProgramCacheKey = () => `land-${snowy}-${!map}-${!!joins}-${!!strewn}-${frays}`;
   return material;
 }
 
