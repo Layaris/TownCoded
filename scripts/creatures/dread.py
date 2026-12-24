@@ -168,3 +168,36 @@ def run(all_, name):
     for n in args[1:] or all_:
         sky._NETS.clear()
         all_[n](args[0])
+
+
+def joint(c, name, up, at):
+    """One more bone, and its twin on the other side if its name ends in L."""
+    import beast
+    c.bone(name, up, at)
+    if name[-1] == 'L':
+        twin = name[:-1] + 'R'
+        c.bone(twin, beast.other(up), np.array(at, float) * [-1, 1, 1])
+        beast.TWINS[name] = twin
+
+
+def flat(c, V, bone, color, thick, normal, edge=None, inner=None, **k):
+    """A cut-out: the outline `V` (points in order, seen from `normal`) with a middle, as thick as `thick`. For crests and blades."""
+    V = np.asarray(V, float)
+    o = unit(np.asarray(normal, float))
+    m = V.mean(0) if inner is None else np.asarray(inner, float)
+    n = len(V)
+    P = np.concatenate([V + o * thick * .2, V - o * thick * .2, [m + o * thick], [m - o * thick]])
+    T = []
+    for i in range(n):
+        j = (i + 1) % n
+        T += [[2 * n, i, j], [2 * n + 1, n + j, n + i], [i, n + i, n + j], [i, n + j, j]]
+    col = np.tile(rgb(color), (len(P), 1))
+    if edge is not None:
+        col[:2 * n] = rgb(edge)
+    c.plain(P, np.array(T), col, bone, **k)
+
+
+def roll(deg):
+    """Turned like the hand of a clock, for `blob`."""
+    a = np.radians(deg)
+    return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])

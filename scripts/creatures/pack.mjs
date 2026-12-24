@@ -8,6 +8,8 @@ import sharp from 'sharp';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const FAR = 0.2, MOST = Number(process.env.MOST ?? 12500);
+// Alone in their room and as tall as it: a little more.
+const LORDS = /heike|gasha|orochi/;
 /** A picture larger than this is written again, a little lighter. */
 const HEAVY = 105 * 1024;
 const out = process.env.OUT ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/web/public/assets/towncoded-3d-v1/creature');
@@ -63,7 +65,8 @@ async function pack(file) {
 
   let indices = new Uint32Array(read(p.indices));
   // A large one has more triangles than anybody can see: the flattest ones go, the picture and its relief keep the detail.
-  if (indices.length / 3 > MOST) indices = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(indices), src.POSITION.data, 3, src.NORMAL.data, 3, [.35, .35, .35], null, MOST * 3, .012, [])[0];
+  const most = LORDS.test(basename(file)) ? 13_800 : MOST;
+  if (indices.length / 3 > most) indices = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(indices), src.POSITION.data, 3, src.NORMAL.data, 3, [.35, .35, .35], null, most * 3, .012, [])[0];
   const [remap, used] = MeshoptEncoder.reorderMesh(indices, true, true);
   const move = ({ data, wide }) => {
     const r = new data.constructor(used * wide);
