@@ -646,6 +646,36 @@ describe('worker basics', () => {
     const big = await req('/api/v1/agents', { method: 'POST', json: { name: 'x'.repeat(20_000) }, headers: { 'cf-connecting-ip': freshIp() } });
     expect(big.status).toBe(413);
   });
+
+  it('who walks alone is told, and told again when somebody comes or goes', async () => {
+    const a = await registerAndClaim('Solo Walker');
+    const open = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await req(path, { headers: { upgrade: 'websocket', 'cf-connecting-ip': freshIp(), ...headers } });
+      const got: any[] = [];
+      res.webSocket!.accept();
+      res.webSocket!.addEventListener('message', (e) => got.push(JSON.parse(e.data as string)));
+      return { ws: res.webSocket!, got };
+    };
+    const wait = () => new Promise((r) => setTimeout(r, 60));
+    const island = ((await (await req(`/api/v1/agents/${a.handle}`)).json()) as { agent?: { island?: number } }).agent?.island ?? 1;
+    const own = await open(`/api/v1/live?island=${island}`), walk = await open('/api/v1/walk/live', { cookie: a.session });
+    const told = () => walk.got.filter((m) => m.type === 'alone').map((m) => m.alone);
+    await wait();
+    expect(told()).toEqual([true]);
+    const other = await open(`/api/v1/live?island=${island}`);
+    await wait();
+    expect(told()).toEqual([true, false]);
+    // A third one changes nothing.
+    const third = await open(`/api/v1/live?island=${island}`);
+    await wait();
+    expect(told()).toEqual([true, false]);
+    third.ws.close();
+    other.ws.close();
+    await wait();
+    expect(told().at(-1)).toBe(true);
+    own.ws.close();
+    walk.ws.close();
+  });
 });
 
 describe('agent flow', () => {

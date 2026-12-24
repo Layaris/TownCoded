@@ -24,7 +24,7 @@ interface AdminData {
   audit?: { at: number; chain: boolean; supply: boolean } | null;
   backup?: { at: number; key: string | null; bytes: number; bookmark: string | null; error?: string } | null;
   errors?: { days: { day: string; total: number; ops: Record<string, number> }[]; last: { at: number; op: string } | null };
-  reads?: { days: { day: string; rows: number; wrote?: number; top: { op: string; times: number; rows: number; wrote?: number }[] }[] };
+  reads?: { days: { day: string; rows: number; wrote?: number; asked?: number; heard?: number; top: { op: string; times: number; rows: number; wrote?: number }[] }[] };
   economy?: {
     now: { supply: number; minted: number; burned: number; built: number; spirits: number; perSpirit: number; activeToday: number; earnedToday: number };
     history: { day: string; supply: number; active: number; earned: number }[];
@@ -300,7 +300,7 @@ function HealthPanel({ data }: { data: AdminData }) {
       {data.reads?.days.length ? (
         data.reads.days.slice(0, 3).map((d) => (
           <span key={d.day} style={{ fontSize: 13 }}>
-            {h.readsDay(d.day, n(d.rows), n(d.wrote ?? 0))} ({d.top.slice(0, 8).map((o) => `${o.op} ${n(o.rows)}/${n(o.wrote ?? 0)}`).join(', ')})
+            {h.readsDay(d.day, n(d.rows), n(d.wrote ?? 0), n(d.asked ?? 0), n(d.heard ?? 0))} ({d.top.slice(0, 8).map((o) => `${o.op} ${n(o.rows)}/${n(o.wrote ?? 0)}`).join(', ')})
           </span>
         ))
       ) : (

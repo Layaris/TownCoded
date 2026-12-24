@@ -2049,7 +2049,7 @@ export const en = {
     errorsNone: 'No server errors in the last 14 days.',
     errorsDay: (day: string, n: number) => `${day}: ${n}`,
     readsTitle: 'What uses the database',
-    readsDay: (day: string, n: string, w: string) => `${day} (UTC): ${n} rows read of 5 million, ${w} written of 100,000`,
+    readsDay: (day: string, n: string, w: string, asked: string, heard: string) => `${day} (UTC): ${n} rows read of 5 million, ${w} written of 100,000, ${asked} requests of 100,000 and ${heard} messages of who walks (20 count as a request)`,
     readsNone: 'Nothing counted yet.',
     backupTitle: 'Weekly backup',
     backupNone: 'No backup yet: the first one is made by the cron this week.',

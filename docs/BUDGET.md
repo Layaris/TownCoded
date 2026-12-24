@@ -49,6 +49,11 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
     counts only when a spirit is born, renamed or gone, not at each Ki it earns); `standing()` then reads the names of the first few only. In a town of 96
     spirits the board of the games on foot read 6,240 rows at every opening: now about 750 after a game, and 10 when nobody has played since.
 
+13. **Every message of a page is a part of a request.** Twenty messages on a WebSocket count as one of the 100,000 requests of the day (what leaves
+    the server is free). A spirit on foot said where it was six times a second, over a thousand requests for an hour of walking. Now the server says who is alone
+    on its island (`company()` in `world.ts`) and that page speaks once a second, always before anything else it says. A new thing that speaks by itself, again and
+    again, must be silent when nobody hears it.
+
 ### What checks them
 
 | Check | What it does |
@@ -56,7 +61,7 @@ On 2026-12-22 the rows to read ran out and the whole town was shut for two hours
 | `apps/api/test/plans.ts` (inside every engine test) | Asks SQLite how it answers every query. One that reads a long table from end to end stops the test. If it runs rarely, write when in the query: `/* whole: once a day */`. A new table that grows goes in `LONG`. |
 | `apps/api/test/worker/crescita.test.ts` | A town twelve times bigger and a year older: each action, also the clicks of the players, has a most of rows read and written. **A new action goes in its list.** |
 | `apps/api/test/worker/righe.test.ts` | The view of the island, warm and just awake. |
-| `apps/api/src/reads.ts`, `GET /api/v1/usage` | The real town: rows read and written today by action, and how much of the day is gone (`share`). Look here before guessing. |
+| `apps/api/src/reads.ts`, `GET /api/v1/usage` | The real town: rows read and written today by action, how much of the day is gone (`share`), requests (`asked`) and messages (`heard`). Look here before guessing. |
 
 ### The last defence
 
@@ -125,6 +130,8 @@ Auras and shots add no traffic to speak of: a press each, and while an aura is l
   times for one `end`. `pulseOf()` asks everything in one reading: with 8 sessions open an `end` went from 141 rows to about 90, a `start` from 27 to 17,
   an `end` heard twice from 34 to 17, and the more sessions are open the more it saves. A new question about them goes in `pulseOf()`.
 - **Who reads what** is counted by action (`apps/api/src/reads.ts`): admin console, or `GET /api/v1/usage`. Look there before guessing.
+- **The counter saves itself before the object sleeps** (2026-12-24): until then what had been counted since the last save was lost at each of the 500
+  sleeps of a day, so the numbers above are lower than those of Cloudflare.
 - When a limit is over the API answers 503 `world_resting` with the name of the limit, and the pages say when the town opens again.
 - One **snapshot per island and version**, shared by all viewers and HTTP
   requests, cached for 30 s.

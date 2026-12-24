@@ -49,6 +49,29 @@ describe('the daily allowance of the database', () => {
     expect(storage.sql.exec(`SELECT 1 FROM meta WHERE key = 'reads'`).toArray()).toHaveLength(0);
   });
 
+  it('counts the requests and the messages, and before a sleep saves what is worth a row', () => {
+    const storage = nodeStorage(), engine = new Engine(storage);
+    rows = [0, 0];
+    engine.takeRows = () => { const r = rows; rows = [0, 0]; return r; };
+    let sleep = () => {};
+    const one = new ReadTally(engine, Date.now, (work) => void (sleep = work)), saved = () => new ReadTally(new Engine(storage)).view().days[0];
+    one.count('asked');
+    sleep();
+    expect(saved()).toBeUndefined();
+    for (let i = 0; i < 30; i++) one.count('heard');
+    for (let i = 0; i < 4; i++) one.count('asked');
+    sleep();
+    expect(saved()).toMatchObject({ asked: 5, heard: 30, rows: 0, top: [] });
+    // Somebody who walks for long does not wait for a quiet moment.
+    for (let i = 0; i < 4000; i++) one.count('heard');
+    expect(saved()).toMatchObject({ asked: 5, heard: 4030 });
+    // With the allowance over the save fails: it is not tried again at every message.
+    let tries = 0;
+    engine.keepReads = () => { tries++; throw new Error('Exceeded allowed rows written in Durable Objects free tier.'); };
+    for (let i = 0; i < 8000; i++) one.count('heard');
+    expect(tries).toBe(2);
+  });
+
   it('a long table read whole stops the tests, unless the query says when', () => {
     const engine = new Engine(nodeStorage()) as unknown as { all(q: string): unknown[] };
     expect(() => engine.all(`SELECT * FROM ledger WHERE kind = 'work' AND 1 = 1`)).toThrow('docs/BUDGET.md');

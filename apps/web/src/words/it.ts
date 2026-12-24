@@ -2082,7 +2082,7 @@ export const it: Dict = {
     errorsNone: 'Nessun errore del server negli ultimi 14 giorni.',
     errorsDay: (day: string, n: number) => `${day}: ${n}`,
     readsTitle: 'Cosa usa il database',
-    readsDay: (day: string, n: string, w: string) => `${day} (UTC): ${n} righe lette su 5 milioni, ${w} scritte su 100.000`,
+    readsDay: (day: string, n: string, w: string, asked: string, heard: string) => `${day} (UTC): ${n} righe lette su 5 milioni, ${w} scritte su 100.000, ${asked} richieste su 100.000 e ${heard} messaggi di chi cammina (20 valgono una richiesta)`,
     readsNone: 'Ancora niente di contato.',
     backupTitle: 'Backup settimanale',
     backupNone: 'Ancora nessun backup: il primo lo fa il cron questa settimana.',

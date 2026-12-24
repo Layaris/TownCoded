@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as Pointer, type ReactNode } from 'react';
-import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
+import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage, type AloneNews, type CraneNews, type KittenNews, type IsleGameKind, type LapView, type WorldSnapshot } from '@towncoded/shared';
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { whyNot } from '../why';
@@ -49,6 +49,8 @@ const COUNTDOWN_MS = 3000;
 /** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
 const SEND_MS = 160;
 const STAND_MS = 9000;
+/** With nobody else on the island. */
+const ALONE_MS = 1000;
 /** Tiles from another player at which the duel is offered. */
 const NEAR = 3.6;
 /** In a duel the other side must hear often that this spirit is still there. */
@@ -69,16 +71,21 @@ function useBroadcast(handle: string, off: boolean) {
     let fails = 0;
     let last = '';
     let sent = 0;
+    let alone = false;
+    // In a duel and in the games every step counts.
+    const swift = () => !!myFight() || !!myGame() || inDescent();
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/walk/live`);
       ws.onopen = () => {
         fails = 0;
         last = '';
+        alone = false;
         steerFighter(handle, (text) => {
           if (ws?.readyState !== WebSocket.OPEN) return;
-          // Which way it slides, before the slide itself: the others see it turn at once.
-          const w = text === '{"f":"dodge"}' ? walkers.get(handle) : null;
-          if (w) {
+          // Which way it slides, before the slide itself: the others see it turn at once. And who tells it seldom says where it is
+          // before what it does there: digging, calling the kitten, casting the rod.
+          const slide = text === '{"f":"dodge"}', w = slide || (alone && !swift()) ? walkers.get(handle) : null;
+          if (w && (slide || stepOf(w) !== last)) {
             ws.send((last = stepOf(w)));
             sent = Date.now();
           }
@@ -92,16 +99,20 @@ function useBroadcast(handle: string, off: boolean) {
       // Only the pagoda, the paper crane and the hidden kitten speak here: what is for this walk alone.
       ws.onmessage = (e) => {
         try {
-          const m = JSON.parse(e.data as string) as AbyssMessage | CraneNews | KittenNews;
+          const m = JSON.parse(e.data as string) as AbyssMessage | CraneNews | KittenNews | AloneNews;
           if (m.type === 'crane' || m.type === 'crane_gift') hearCrane(m);
           else if (m.type === 'kitten') hearKitten(m, handle);
-          else hearAbyss(m);
+          else if (m.type === 'alone') {
+            // Whoever has just come sees this spirit at once.
+            if (alone && !m.alone) last = '';
+            alone = m.alone;
+          } else hearAbyss(m);
         } catch {
           // not for us
         }
       };
       ws.onclose = (e) => {
-        const dueling = !!myFight() || !!myGame() || inDescent();
+        const dueling = swift();
         if (!closed) steerFighter(handle, null);
         // 4000: walking from another tab or device. That one drives now.
         if (closed || e.code === 4000 || ++fails > 5) return forgetAbyss();
@@ -111,14 +122,14 @@ function useBroadcast(handle: string, off: boolean) {
     connect();
     let timer: ReturnType<typeof setTimeout>;
     const beat = () => {
-      // In a duel and in the games every step counts.
-      const swift = !!myFight() || !!myGame() || inDescent();
-      timer = setTimeout(beat, swift ? RULES.fight.sendMs : SEND_MS);
+      const quick = swift();
+      timer = setTimeout(beat, quick ? RULES.fight.sendMs : SEND_MS);
       const w = walkers.get(handle);
       if (!w || ws?.readyState !== WebSocket.OPEN) return;
       const now = Date.now();
+      if (alone && last && !quick && now - sent < ALONE_MS) return;
       const text = stepOf(w);
-      if (text === last && !greeted() && now - sent < (swift ? FIGHT_STAND_MS : STAND_MS)) return;
+      if (text === last && !greeted() && now - sent < (quick ? FIGHT_STAND_MS : STAND_MS)) return;
       // Still sitting or dancing: said again for whoever has just arrived.
       const pose = text === last ? heldPose(handle) : null;
       if (pose) ws.send(`{"p":"${pose}"}`);
@@ -504,6 +515,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   /** A place on foot: sit there, touch it, or open what it opens. */
   const enter = (d: Door) => {
     const me = walkers.get(handle);
+    // The card of the place before would wait on the lawn, over the next one.
+    setPanel(null);
     if (d.kind === 'sit') {
       const seat = me && freeSeat(d, me, handle);
       if (!seat) return setIsleNote(t.company.full);

@@ -143,6 +143,12 @@ export function readStep(message: unknown): StrollStep | null {
   }
 }
 
+/**
+ * Said to who walks: nobody else has this island open, or somebody has just come. Alone, a spirit tells where it is once a second instead of six
+ * times: every message counts towards the requests of the day.
+ */
+export type AloneNews = { type: 'alone'; alone: boolean };
+
 /** How fast a spirit falls, in tiles a second each second. */
 export const GRAVITY = 17;
 /** Upward speed of a plain jump. */

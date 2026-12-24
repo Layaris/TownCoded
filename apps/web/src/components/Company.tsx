@@ -67,6 +67,9 @@ export function Company({ handle, world, steering, near, rides = true, onDig, ke
     const id = setTimeout(() => setNote(''), 4500);
     return () => clearTimeout(id);
   }, [note]);
+  // The answer came: "asked, wait" would only cover it.
+  const met = poseOf(handle)?.pose === 'clap';
+  useEffect(() => setNote(''), [under, rider, met]);
   const answer = (yes: boolean) => {
     sayWord(`{"c":"${yes ? 'yes' : 'no'}"}`);
     setAsk(null);
