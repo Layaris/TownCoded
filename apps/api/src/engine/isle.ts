@@ -147,7 +147,7 @@ export abstract class EngineIsle extends EngineFights {
     if (known == null || id == null) return;
     const a = this.get<AgentRow>(`SELECT * FROM agents WHERE id = ?`, id)!;
     this.event(this.islandOfAgent(a), 'isle_champion', id, {});
-    this.notify(a.owner_id, 'isle_champion', {});
+    this.notifyAgentOwner(a.id, 'isle_champion', {});
     this.markDirty(0);
   }
 
@@ -178,7 +178,7 @@ export abstract class EngineIsle extends EngineFights {
     this.run(`INSERT OR IGNORE INTO statues (month, agent_id, points, look) VALUES (?, ?, ?, ?)`,
       known, a.id, lead.points, JSON.stringify({ look: parseLookSafe(a.look), outfit: a.outfit, head: a.head }));
     this.event(this.islandOfAgent(a), 'isle_statue', a.id, { month: known });
-    this.notify(a.owner_id, 'isle_statue', { month: known });
+    this.notifyAgentOwner(a.id, 'isle_statue', { month: known });
     this.markDirty(0);
   }
   /** The statue every island shows, and who leads this month. */

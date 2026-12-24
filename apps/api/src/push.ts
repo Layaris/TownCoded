@@ -72,6 +72,9 @@ export async function sendPing(endpoint: string, keys: VapidKeys, env: Env): Pro
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { TTL: '86400', Urgency: 'high', Authorization: `vapid t=${jwt}, k=${keys.pub}`, 'Content-Length': '0' },
+    // One after the other: a service that never answers would keep all the others waiting, and with them the clock of the games.
+    signal: AbortSignal.timeout(8000),
   });
+  await res.body?.cancel();
   return res.status;
 }

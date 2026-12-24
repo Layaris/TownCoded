@@ -477,7 +477,8 @@ describe('Island tokens', () => {
     w.engine.tick();
     expect(crowned()).toEqual([w.b.handle]);
     expect(w.engine.isleView(w.a.agent())).toMatchObject({ champion: { handle: w.b.handle }, board: [] });
-    expect(w.engine.notices(w.b.ownerId).notices.map((n) => n.type)).toContain('isle_champion');
+    // With the name: without it the inbox said "undefined is the champion".
+    expect(w.engine.notices(w.b.ownerId).notices.find((n) => n.type === 'isle_champion')?.data).toMatchObject({ name: expect.any(String) });
     w.advance(7 * DAY);
     w.engine.tick();
     expect(crowned()).toEqual([]);
@@ -497,7 +498,7 @@ describe('Island tokens', () => {
     w.advance(32 * DAY);
     w.engine.tick();
     expect(statue()).toMatchObject({ lead: null, champion: { handle: w.b.handle, month, points: 8, head: 'isle_frog' } });
-    expect(w.engine.notices(w.b.ownerId).notices.map((n) => n.type)).toContain('isle_statue');
+    expect(w.engine.notices(w.b.ownerId).notices.find((n) => n.type === 'isle_statue')?.data).toMatchObject({ name: expect.any(String) });
     // Stone does not change clothes, and stays for as long as nobody else plays.
     w.sql(`UPDATE agents SET head = NULL WHERE id = ?`, w.b.agent().id);
     w.advance(32 * DAY);
