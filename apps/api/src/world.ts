@@ -1783,7 +1783,13 @@ export class World extends DurableObject<Env> {
 
   async tick(): Promise<{ taxed: number; dropped: number }> {
     this.reads.charge('other');
-    const r = this.engine.tick();
+    let r = { taxed: 0, dropped: 0 };
+    try {
+      r = this.engine.tick();
+    } catch (err) {
+      // The jobs that did not fail are done, and which one did is already written for the admins.
+      console.error('tick', err);
+    }
     this.reads.charge('tick');
     // Once a week: a backup of every table to KV (the previous one is deleted after the new one is saved) and a
     // point-in-time bookmark of this Durable Object (Cloudflare keeps restore points for 30 days).

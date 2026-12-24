@@ -9312,96 +9312,120 @@ export class EngineGame extends EngineRings {
   // ---------------------------------------------------------------------------
   // Scheduled work (cron every few minutes)
 
+  /**
+   * The clock of the town, every ten minutes. Each job is a transaction of its own: one that fails (a bug, a row nobody expected) is noted for the
+   * admins and tried again next time, and does not stop the others. All together they stopped the pay of everybody.
+   */
   tick(): { taxed: number; dropped: number } {
-    return this.tx(() => {
-      const now = this.now();
-      this.payingKey = null;
-      this.weeklyPrizes();
-      this.isleWeek(now);
-      this.isleMonth(now);
-      // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
-      this.ensureTourney(weekNumber(now, this.tz));
-      this.rollEvents();
-      this.familiarOutings(now);
-      this.gardenNotices(now);
-      this.fishNotices(now);
-      this.expeditionNotices(now);
-      this.settleGames();
-      this.finishLonelyCommissions(now);
-      const [staleWhere, staleParams] = this.staleSql(now);
-      const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
-      let dropped = 0;
-      for (const s of stale) {
-        this.dropStaleSessions(s.agent_id, now);
-        dropped++;
-      }
-      // Table-scanning cleanup runs at most once an hour to save the row budget.
-      const hourly = now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000;
-      if (hourly) {
-        this.setMeta('last_cleanup', now);
-        this.settleCreditTrial(now);
-        // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
-        // agent ids are SQLite rowids and can be given again to the next new agent, which would otherwise
-        // inherit the old token (and the old AI could act as the new spirit).
-        const forgotten = `SELECT id FROM agents WHERE owner_id IS NULL AND created_at < ?`;
-        const old = now - 7 * 86_400_000;
-        this.run(`DELETE FROM agent_keys WHERE agent_id IN (${forgotten})`, old);
-        this.run(`DELETE FROM work_sessions WHERE agent_id IN (${forgotten})`, old);
-        this.run(`DELETE FROM ended_sessions WHERE agent_id IN (${forgotten})`, old);
-        const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
-        if (gone) this.bumpMeta('n_agents', -gone);
-        this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
-        this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
-        this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
-        this.closeHomeContest();
-        this.closeChallenges();
-        this.closeDiaries();
-        this.clanHourly(now);
-        // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
-        const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
-                  WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
-        if (healed) this.markDirty(0);
-        this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
-        this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
-        this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
-        this.run(`DELETE FROM lanterns WHERE at < ?`, now - 3 * 86_400_000);
-        this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
-        this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
-        // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
-        this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
-        // Once a day: the counters heal themselves, and what is kept for days or weeks is thinned out. Those tables have no index by
-        // time, so each of these reads all their rows: done every hour it was the dearest part of the clock.
-        if (dayKey(now, this.tz) !== this.meta('last_recount')) {
-          // Settled shrine bets are kept a month (the public history shows only the latest), finished blackjack tables and one-to-one
-          // challenges too (owner's yes, 2026-12-08): the gamblers' board keeps its own totals and an id is never given again (nextId).
-          this.run(`/* whole: once a day */ DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
-          this.run(`/* whole: once a day */ DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
-          this.run(`/* whole: once a day */ DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
-          this.run(`/* whole: once a day */ DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-          for (const runs of ['laps', 'rides']) this.run(`/* whole: once a day */ DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
-          this.run(`/* whole: once a day */ DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
-          this.run(`/* whole: once a day */ DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
-          this.run('/* whole: once a day */ DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
-          this.run(`/* whole: once a day */ DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
-          this.setMeta('last_recount', dayKey(now, this.tz));
-          this.recount();
+    const now = this.now();
+    const failed: unknown[] = [];
+    const job = (name: string, work: () => void) => {
+      try {
+        this.tx(work);
+      } catch (e) {
+        failed.push(e);
+        try {
+          this.recordError(`tick_${name}`);
+        } catch {
+          // The allowance of the day is over: the next jobs fail too.
         }
       }
-      this.ensureRaid();
-      let taxed = 0;
-      if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1') {
+    };
+    this.payingKey = null;
+    job('weeklyPrizes', () => this.weeklyPrizes());
+    job('isleWeek', () => this.isleWeek(now));
+    job('isleMonth', () => this.isleMonth(now));
+    // The month's tournament starts on time even if nobody opens the bracket (one cheap check when it exists).
+    job('tourney', () => void this.ensureTourney(weekNumber(now, this.tz)));
+    job('events', () => this.rollEvents());
+    job('outings', () => this.familiarOutings(now));
+    job('gardenNotices', () => this.gardenNotices(now));
+    job('fishNotices', () => this.fishNotices(now));
+    job('expeditionNotices', () => this.expeditionNotices(now));
+    job('games', () => void this.settleGames());
+    job('commissions', () => this.finishLonelyCommissions(now));
+    const [staleWhere, staleParams] = this.staleSql(now);
+    const stale = this.all<{ agent_id: number }>(`SELECT DISTINCT agent_id FROM work_sessions WHERE ${staleWhere}`, ...staleParams);
+    for (const s of stale) job('staleSessions', () => void this.dropStaleSessions(s.agent_id, now));
+    // Table-scanning cleanup runs at most once an hour to save the row budget.
+    const hourly = now - Number(this.meta('last_cleanup') ?? 0) >= 3_600_000;
+    if (hourly) {
+      job('hour', () => this.setMeta('last_cleanup', now));
+      job('creditTrial', () => this.settleCreditTrial(now));
+      job('cleanHour', () => this.cleanHour(now));
+      job('homeContest', () => this.closeHomeContest());
+      job('challenges', () => this.closeChallenges());
+      job('diaries', () => this.closeDiaries());
+      job('clans', () => this.clanHourly(now));
+      if (dayKey(now, this.tz) !== this.meta('last_recount')) job('cleanDay', () => this.cleanDay(now));
+    }
+    job('raid', () => this.ensureRaid());
+    let taxed = 0;
+    if (now >= Number(this.meta('next_tax_at')) && this.meta('frozen') !== '1')
+      job('tax', () => {
         taxed = this.collectTax();
         this.setMeta('next_tax_at', nextWeekly(now, RULES.taxWeekday, RULES.taxHour, this.tz));
-      }
-      // An empty treasury has nothing to give: that island is looked at once an hour, not at every turn of the clock.
+      });
+    // An empty treasury has nothing to give: that island is looked at once an hour, not at every turn of the clock.
+    job('works', () => {
       for (const { id, treasury } of this.all<{ id: number; treasury: number }>(`SELECT id, treasury FROM islands`)) if (treasury > 0 || hourly) this.fundWorks(id);
-      return { taxed, dropped };
     });
+    if (failed.length) throw failed[0];
+    return { taxed, dropped: stale.length };
+  }
+
+  /** Once an hour: what is over, and spirits left "working" by mistake. */
+  private cleanHour(now: number): void {
+    // Unclaimed agents that never got a human are forgotten after a week, with their keys and sessions:
+    // agent ids are SQLite rowids and can be given again to the next new agent, which would otherwise
+    // inherit the old token (and the old AI could act as the new spirit).
+    const forgotten = `SELECT id FROM agents WHERE owner_id IS NULL AND created_at < ?`;
+    const old = now - 7 * 86_400_000;
+    this.run(`DELETE FROM agent_keys WHERE agent_id IN (${forgotten})`, old);
+    this.run(`DELETE FROM work_sessions WHERE agent_id IN (${forgotten})`, old);
+    this.run(`DELETE FROM ended_sessions WHERE agent_id IN (${forgotten})`, old);
+    const gone = this.run(`DELETE FROM agents WHERE owner_id IS NULL AND created_at < ?`, old);
+    if (gone) this.bumpMeta('n_agents', -gone);
+    this.run(`DELETE FROM sessions WHERE expires_at < ?`, now);
+    this.run(`DELETE FROM offers WHERE created_at < ? OR listing_id NOT IN (SELECT id FROM listings)`, now - RULES.offerHours * 3_600_000);
+    this.run(`DELETE FROM swaps WHERE created_at < ?`, now - RULES.swapHours * 3_600_000);
+    // Self-heal: a spirit marked "working" with no open session at all (left over by older bugs).
+    const healed = this.run(`UPDATE agents SET working_since = NULL, parallel_ms = 0, paid_ms = 0, bonus_paid_ms = 0, effort_at = NULL, stretch_pinged = 0
+              WHERE working_since IS NOT NULL AND id NOT IN (SELECT agent_id FROM work_sessions)`);
+    if (healed) this.markDirty(0);
+    this.run(`DELETE FROM cheers WHERE at < ?`, now - RULES.cheerCooldownMinutes * 60_000);
+    this.run(`DELETE FROM ip_claims WHERE day < ?`, dayKey(now - 86_400_000, this.tz));
+    this.run(`DELETE FROM lantern_reports WHERE lantern_id IN (SELECT id FROM lanterns WHERE at < ?)`, now - 3 * 86_400_000);
+    this.run(`DELETE FROM lanterns WHERE at < ?`, now - 3 * 86_400_000);
+    this.run(`DELETE FROM chat WHERE at < ?`, now - RULES.chatKeepHours * 3_600_000);
+    this.run(`DELETE FROM chat_reports WHERE msg_id < (SELECT COALESCE(MIN(id), 0) FROM chat)`);
+    // Keep the feed bounded (one indexed MAX lookup, no OFFSET scan).
+    this.run(`DELETE FROM events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM events) - ?`, FEED_KEEP * this.islandCount());
+  }
+
+  /**
+   * Once a day: the counters heal themselves, and what is kept for days or weeks is thinned out. Those tables have no index by time, so each of
+   * these reads all their rows: done every hour it was the dearest part of the clock.
+   */
+  private cleanDay(now: number): void {
+    // Settled shrine bets are kept a month (the public history shows only the latest), finished blackjack tables and one-to-one
+    // challenges too (owner's yes, 2026-12-08): the gamblers' board keeps its own totals and an id is never given again (nextId).
+    this.run(`/* whole: once a day */ DELETE FROM ended_sessions WHERE ended_at < ?`, now - RULES.endedSessionKeepHours * 3_600_000);
+    this.run(`/* whole: once a day */ DELETE FROM familiar_outings WHERE done = 1 AND ends_at < ?`, now - 7 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM guestbook WHERE at < ?`, now - RULES.guestbookDays * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM bets WHERE payout IS NOT NULL AND at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM notices WHERE at < ?`, now - 60 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM duels WHERE status != 'open' AND done_at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM bj_tables WHERE status IN ('done', 'declined', 'expired', 'cancelled') AND done_at < ?`, now - 30 * 86_400_000);
+    this.run(`/* whole: once a day */ DELETE FROM fights WHERE week < ?`, weekNumber(now, this.tz) - RULES.fight.keepWeeks);
+    this.run(`/* whole: once a day */ DELETE FROM game_daily WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+    for (const runs of ['laps', 'rides']) this.run(`/* whole: once a day */ DELETE FROM ${runs} WHERE day < ?`, dayKey(now - RULES.stroll.keepDays * 86_400_000, this.tz));
+    this.run(`/* whole: once a day */ DELETE FROM climbs WHERE week < ?`, weekNumber(now, this.tz) - RULES.sky.keepWeeks);
+    this.run(`/* whole: once a day */ DELETE FROM boosts WHERE day < ?`, dayKey(now - 7 * 86_400_000, this.tz));
+    this.run('/* whole: once a day */ DELETE FROM fair_entries WHERE season < ?',seasonAt(now) - 1);
+    this.run(`/* whole: once a day */ DELETE FROM daily_missions WHERE day < ?`, dayKey(now - 3 * 86_400_000, this.tz));
+    this.setMeta('last_recount', dayKey(now, this.tz));
+    this.recount();
   }
 
   protected collectTax(): number {

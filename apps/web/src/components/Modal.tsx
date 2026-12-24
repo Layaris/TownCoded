@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLang } from '../i18n';
+import { Guard } from './Guard';
 
 /** Open dialogs, newest last: Escape and the focus trap belong to the topmost one only (a confirm over Activities). */
 const stack: symbol[] = [];
@@ -67,7 +68,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
-        {children}
+        <Guard fallback={<p className="error">{t.crash.part}</p>}>{children}</Guard>
       </div>
     </div>,
     document.body,

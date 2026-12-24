@@ -3,6 +3,7 @@ import { RULES, STROLL_MOVE, isMountKind, lapCourse, sayAbyss, type AbyssMessage
 import { api, ApiError } from '../api';
 import { useLang } from '../i18n';
 import { whyNot } from '../why';
+import { Guard } from './Guard';
 import { ready } from '../audio/mixer';
 import { play } from '../sfx';
 import { WalkRest, WalkSign } from './WalkSign';
@@ -936,8 +937,16 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         strike(null);
         root.current?.focus({ preventScroll: true });
       }} />}
-      {solo === 'ride' && <Suspense fallback={<i className="solo-wait" />}><Yabusame handle={handle} world={world} onClose={closeSolo} /></Suspense>}
-      {solo === 'taiko' && <Suspense fallback={<i className="solo-wait" />}><Taiko handle={handle} world={world} onClose={closeSolo} /></Suspense>}
+      {solo && (
+        <Guard key={solo} onBroken={() => {
+          closeSolo();
+          setIsleNote(t.crash.part);
+        }}>
+          <Suspense fallback={<i className="solo-wait" />}>
+            {solo === 'ride' ? <Yabusame handle={handle} world={world} onClose={closeSolo} /> : <Taiko handle={handle} world={world} onClose={closeSolo} />}
+          </Suspense>
+        </Guard>
+      )}
       {!combat && !indoors && phase !== 'done' && phase !== 'saving' && !panel && !solo && <MiniMap handle={handle} world={world} steering={steering} friends={friends} />}
       {phase === 'free' && sky.phase === 'idle' && demo?.card(() => void begin())}
       {phase === 'free' && !coursing && !combat && !gaming && (

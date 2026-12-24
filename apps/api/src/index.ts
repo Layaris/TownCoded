@@ -489,7 +489,8 @@ export default {
         // The cron fires every 10 minutes; weather only needs refreshing every 30.
         if (new Date(event.scheduledTime).getUTCMinutes() % 30 < 10) {
           const weather = await fetchWeather(env.WEATHER_LAT ?? '35.0116', env.WEATHER_LON ?? '135.7681').catch(() => null);
-          if (weather) await w.setWeather(weather);
+          // The clock matters more than the weather: it runs in any case.
+          if (weather) await w.setWeather(weather).catch((e) => console.error('weather', e));
         }
         await w.tick();
       })(),

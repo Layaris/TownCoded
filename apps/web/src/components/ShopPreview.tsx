@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { Modal } from './Modal';
 import { DECOR_SPOTS } from '../three/models';
 import { useReducedMotion } from '../three/useReducedMotion';
+import { Guard } from './Guard';
 import './fitting.css';
 
 const Avatar = lazy(() => import('../three/AvatarStage').then((m) => ({ default: m.AvatarStage })));
@@ -100,13 +101,15 @@ export function ShopPreview({ item, agent, close, list = [], onPick }: { item: s
               fitting={{ walk, jump }}
             />
           ) : world && plot ? (
-            <Garden
-              plot={home && !compare ? { ...plot, home: def.tier ?? Math.max(5,plot.home+1), build:null } : plot}
-              item={home || compare ? null : item}
-              spot={spot}
-              season={world.season.theme}
-              resident={{ name: agent.name, handle: agent.handle, working: false, atHome: true, workshop: agent.workshop }}
-            />
+            <Guard fallback={<p>{t.crash.part}</p>}>
+              <Garden
+                plot={home && !compare ? { ...plot, home: def.tier ?? Math.max(5,plot.home+1), build:null } : plot}
+                item={home || compare ? null : item}
+                spot={spot}
+                season={world.season.theme}
+                resident={{ name: agent.name, handle: agent.handle, working: false, atHome: true, workshop: agent.workshop }}
+              />
+            </Guard>
           ) : (
             <p>{failed ? t.common.error : world || agent.island == null ? t.life.noPlot : t.common.loading}</p>
           )}

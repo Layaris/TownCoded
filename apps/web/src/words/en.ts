@@ -2941,7 +2941,7 @@ export const en = {
   crash: {
     title: 'Something went wrong',
     body: 'The site was probably just updated. Reload the page to get the new version (on a computer: Ctrl+Shift+R, on a Mac: Cmd+Shift+R).',
-    reload: 'Reload',
+    reload: 'Reload', part: 'This part did not open. Close it and try again; if it happens again, reload the page.',
   },
   confirmUi: { title: 'Are you sure?', yes: 'Confirm', no: 'Cancel' },
   common: { lost: 'This page is not here', lostHint: 'The link is wrong, or the page has moved.', loading: 'Loading…', error: 'Something went wrong', retry: 'Try again', back: 'Back', ki: 'Ki', ago: 'ago', now: 'now' },

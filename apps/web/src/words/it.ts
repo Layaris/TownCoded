@@ -2970,7 +2970,7 @@ export const it: Dict = {
   crash: {
     title: 'Qualcosa non è andato',
     body: 'Probabilmente il sito è appena stato aggiornato. Ricarica la pagina per avere la versione nuova (su computer: Ctrl+Maiusc+R, su Mac: Cmd+Maiusc+R).',
-    reload: 'Ricarica',
+    reload: 'Ricarica', part: 'Questa parte non si è aperta. Chiudi e riprova; se succede ancora, ricarica la pagina.',
   },
   confirmUi: { title: 'Sei sicuro?', yes: 'Confermo', no: 'Annulla' },
   common: { lost: 'Questa pagina non c’è', lostHint: 'Il link è sbagliato oppure la pagina è stata spostata.', loading: 'Caricamento…', error: 'Qualcosa è andato storto', retry: 'Riprova', back: 'Indietro', ki: 'Ki', ago: 'fa', now: 'ora' },

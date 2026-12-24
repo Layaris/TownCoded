@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, ITEM_BY_ID, PUBLIC_WORKS, RANKS, RULES, TRADES, WORK_BY_ID, YOKAI, islandName, type AgentView, type IslandEvent, type RingTheme, type WorldSnapshot } from '@towncoded/shared';
 import { duration, fmt, timeAgo, useLang } from '../i18n';
 import { whyNot } from '../why';
+import { Guard } from '../components/Guard';
 import { setPlaying } from '../playing';
 import { workshopLine } from '../components/workshop';
 import { navigate, useQuery } from '../router';
@@ -94,6 +95,12 @@ export default function WorldPage({ island }: { island: number }) {
   const [stableOpen, setStableOpen] = useState(false);
   const [door, setDoor] = useState<Door | null>(null);
   const [finished, setFinished] = useState<{ ms: number; trace: number[] } | null>(null);
+  /** Out of a home on foot. `failed`: its rooms could not be shown. */
+  const comeOut = (failed?: boolean) => {
+    setIndoors(null);
+    setOutings((n) => n + 1);
+    if (failed) setToast(t.walk.homeError);
+  };
   const startWalking = (tour = false) => {
     setTouring(tour);
     steering.current = newSteering();
@@ -407,7 +414,10 @@ export default function WorldPage({ island }: { island: number }) {
             <button onClick={()=>setQuiet(true)}>{t.vive.photo}</button>
             <button onClick={() => changeGame('menu')}>{t.skyPlay.open}</button>
           </div>
-          {onFoot && <Suspense fallback={null}>
+          {onFoot && <Guard onBroken={() => {
+            setWalking(false);
+            setToast(t.crash.part);
+          }}><Suspense fallback={null}>
             <WalkHud handle={myHandle!} world={world} steering={steering} door={door} taken={taken} finished={finished} friends={friends} covered={covered} indoors={!!indoors} tools={tools} touring={touring} onTour={setTouring} onPlace={(place) => goPlace(place, true)}
               onRound={() => { setTaken(0); setRound((n) => n + 1); }}
               onDoor={(d) => {
@@ -419,21 +429,17 @@ export default function WorldPage({ island }: { island: number }) {
                 else navigate('/games');
               }}
               onExit={() => (indoors ? leaveHome.current?.() : setWalking(false))} />
-          </Suspense>}
+          </Suspense></Guard>}
           {onFoot && indoors && <i className="home-back" />}
-          {onFoot && indoors && <Suspense fallback={null}>
-            <HomeWalkHud key={indoors} home={indoors} me={myHandle!} world={world} steering={steering} mine={mine.some((m) => m.handle === indoors)} covered={covered} leave={leaveHome}
-              onLeave={(failed) => {
-                setIndoors(null);
-                setOutings((n) => n + 1);
-                if (failed) setToast(t.walk.homeError);
-              }}
+          {onFoot && indoors && <Guard key={indoors} onBroken={() => comeOut(true)}><Suspense fallback={null}>
+            <HomeWalkHud home={indoors} me={myHandle!} world={world} steering={steering} mine={mine.some((m) => m.handle === indoors)} covered={covered} leave={leaveHome}
+              onLeave={comeOut}
               onArrange={() => setInside(indoors)} />
-          </Suspense>}
+          </Suspense></Guard>}
           {onFoot && pit && <i className="home-back" data-pit="true" />}
-          {onFoot && pit && <Suspense fallback={null}>
+          {onFoot && pit && <Guard onBroken={() => setToast(t.crash.part)}><Suspense fallback={null}>
             <AbyssStage me={myHandle!} world={world} steering={steering} covered={covered} />
-          </Suspense>}
+          </Suspense></Guard>}
           {!quiet && !game && !covered && <AbyssCalls me={canWalk || onFoot ? myHandle : null} onGo={() => toFight.current()} />}
           {onFoot && !indoors && !pit && outings > 0 && <i key={outings} className="home-dusk" />}
           {!quiet && !game && !covered && !(onFoot && (indoors || pit)) && <FightWatch me={myHandle} onFoot={onFoot} watching={!!watching} onWatch={setWatching} />}
