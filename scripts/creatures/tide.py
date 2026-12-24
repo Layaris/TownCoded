@@ -182,7 +182,8 @@ def drowned(out):
     c.ball((.478, .815, .315), (.070, .070, .05), 'frontLb', .015, 'cuff', op=CUT, mirror=True)
     c.chain([(.45, .82, .22), (.50, .835, .42)], [.045, .036], ['frontLb'], .012, 'skin', mirror=True)
     hold, along = np.array([.525, .845, .50]), unit(np.array([.10, .62, .48]))
-    fist(c, hold, along, [.9, .1, -.3], 'frontLb', .98, 'skin', claw='#20343c')
+    joint(c, 'gripL', 'frontLb', hold)
+    fist(c, hold, along, [.9, .1, -.3], 'gripL', .98, 'skin', claw='#20343c')
     open_hand(OneSide(c), (-.505, .84, .45), (-.15, .25, .9), (.8, .3, 0), 'frontRb', 1.35, 'skin', claws='#20343c')
     # A long face, hollow under the cheekbones.
     c.ball(h, (.185, .205, .185), 'head', .05, 'skin')
@@ -274,21 +275,21 @@ def drowned(out):
     cord(c, [top + [.0, -.01, 0], top + [.0, .05, -.01]], [.055, .030], '#8a6430', 'head', 1, 7)
     c.pipe([h + [.20, .16, -.02], h + [.17, -.05, .06], h + [.09, -.24, .10], h + [0, -.275, .13]], .009, rgb('#a8322a'), 'head', 5, 12, rough=.7, mirror=True)
     # The ladle, as long as he is.
-    c.pipe([hold - along * .62, hold - along * .1, hold + along * .60], [.019, .021, .020], rgb('#8a5a34'), 'frontLb', 8, 8, rough=.7)
+    c.pipe([hold - along * .62, hold - along * .1, hold + along * .60], [.019, .021, .020], rgb('#8a5a34'), 'gripL', 8, 8, rough=.7)
     cup, up = hold + along * .66 + [0, .02, .03], unit(np.array([-.05, .75, -.55]))
     wood = rgb('#b0733f')
     stave = np.where(np.arange(18) % 3 == 0, .66, 1.)[None, :, None]
     prof = [(0, -.10), (.135, -.10), (.145, -.02), (.155, .10), (.135, .10), (.125, .0), (0, .0)]
-    q1, q2 = lathe(c, cup, up, prof, stave * np.array([.6, .7, .95, 1.15, 1.1, .5, .4])[:, None, None] * wood, 'frontLb', 18, front=along, rough=.75)
+    q1, q2 = lathe(c, cup, up, prof, stave * np.array([.6, .7, .95, 1.15, 1.1, .5, .4])[:, None, None] * wood, 'gripL', 18, front=along, rough=.75)
     a = np.linspace(0, 2 * np.pi, 19)[:-1]
     ring = lambda r, y: cup + up * y + (np.cos(a)[:, None] * q1 + np.sin(a)[:, None] * q2) * r
     for y, r in ((-.055, .144), (.055, .154)):
-        c.pipe(np.concatenate([ring(r, y), ring(r, y)[:1]]), .010, rgb('#5b4a30'), 'frontLb', 5, rough=.5)
+        c.pipe(np.concatenate([ring(r, y), ring(r, y)[:1]]), .010, rgb('#5b4a30'), 'gripL', 5, rough=.5)
     # Cursed water, brighter than it should be.
     V, T = grid(np.array([ring(.133, .06), ring(.075, .085), ring(.01, .075)]), True)
-    c.plain(V, facing(V, T, lambda m: m * 0 + up), np.repeat([[.35, .92, .92], [.75, 1, .96], [1, 1, 1]], 18, 0), 'frontLb', rough=.1, glow=.8)
+    c.plain(V, facing(V, T, lambda m: m * 0 + up), np.repeat([[.35, .92, .92], [.75, 1, .96], [1, 1, 1]], 18, 0), 'gripL', rough=.1, glow=.8)
     for i, (x, l) in enumerate(((.12, .20), (-.05, .13))):
-        c.pipe([cup + q1 * x + q2 * .10 + up * .09, cup + q1 * x + q2 * .175 + up * .05, cup + q1 * x + q2 * .185 + DOWN * l], [.030, .022, .003], rgb('#7ff0ea'), 'frontLb', 6, 8, rough=.1, glow=.65)
+        c.pipe([cup + q1 * x + q2 * .10 + up * .09, cup + q1 * x + q2 * .175 + up * .05, cup + q1 * x + q2 * .185 + DOWN * l], [.030, .022, .003], rgb('#7ff0ea'), 'gripL', 6, 8, rough=.1, glow=.65)
     weed(c, h + [.10, .20, .16], 'head', .30, .026, seed=1, out_=(.2, 0, 1))
     weed(c, (-.20, 1.09, .14), 'body', .42, .036, seed=2, out_=(-.3, 0, 1))
     weed(c, (-.27, 1.08, .06), 'body', .30, .030, '#6d5a24', seed=4, out_=(-.8, 0, .6))
@@ -317,7 +318,8 @@ def shark(out):
     # A fin on each arm.
     c.cone((.66, .74, .08), (.86, .86, -.16), .085, .010, 'frontLb', .03, 'fin', squash=(unit(np.array([.55, -.2, .35])), .30), mirror=True)
     hold, along = np.array([.66, .545, .36]), unit(np.array([.10, .60, .80]))
-    fist(c, hold, along, [.95, .15, .1], 'frontLb', 1.42, mirror=True)
+    joint(c, 'gripL', 'frontLb', hold)
+    fist(c, hold, along, [.95, .15, .1], 'gripL', 1.42, mirror=True)
     c.chain([(.19, .44, 0), (.235, .27, .05), (.235, .12, .02)], [.175, .130, .100], ['backL', 'backLb', 'backLb'], .06, 'leg', mirror=True)
     c.ball((.245, .070, .10), (.125, .070, .180), 'backLb', .05, 'foot', turn=(0, 10, 0), mirror=True)
     for dx in (-.060, .010, .080):
@@ -396,15 +398,15 @@ def shark(out):
         p = curve(p, n or 8)
         V, T = tube(p, np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(np.atleast_1d(r))), np.atleast_1d(r)), sides)
         T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
-        c.plain(V, T, mix(np.tile(rgb(iron), (len(V), 1)), rgb(rust), smooth(.42, .62, noise(V, 11))), 'frontLb', rough=.5, metal=.45, **k)
+        c.plain(V, T, mix(np.tile(rgb(iron), (len(V), 1)), rgb(rust), smooth(.42, .62, noise(V, 11))), 'gripL', rough=.5, metal=.45, **k)
     forged([rod(-.40), rod(.2), rod(.98)], [.040, .044, .058], 9)
     a = np.linspace(0, 2 * np.pi, 15)
-    c.pipe(rod(-.49) + np.cos(a)[:, None] * along * .085 + np.sin(a)[:, None] * side_ * .085, .020, rgb(rust), 'frontLb', 6, rough=.5, metal=.5)
+    c.pipe(rod(-.49) + np.cos(a)[:, None] * along * .085 + np.sin(a)[:, None] * side_ * .085, .020, rgb(rust), 'gripL', 6, rough=.5, metal=.5)
     stock = np.array([1., 0, 0]) - along * along[0]
     stock = unit(stock)
     forged([rod(-.30) - stock * .27, rod(-.30), rod(-.30) + stock * .27], [.030, .036, .030], 8)
     for s in (1, -1):
-        c.blob(rod(-.30) + stock * .28 * s, .046, rgb(rust), 'frontLb', 6, 9, rough=.5, metal=.45)
+        c.blob(rod(-.30) + stock * .28 * s, .046, rgb(rust), 'gripL', 6, 9, rough=.5, metal=.45)
         # The two arms curl back towards the hand; a spade at the end of each.
         q = [rod(1.00), rod(.96) + side_ * .22 * s, rod(.78) + side_ * .39 * s, rod(.60) + side_ * .455 * s]
         forged(q, [.066, .058, .046, .030], 9, 10)
@@ -414,11 +416,11 @@ def shark(out):
         V = np.array([t + e * .15, t + stock * .13 - e * .10, t - e * .05 + o * .05, t - stock * .13 - e * .10, t - e * .05 - o * .035])
         T = np.array([[0, 1, 2], [0, 2, 3], [0, 4, 1], [0, 3, 4], [1, 4, 2], [2, 4, 3]])
         T = facing(V, T, lambda m, V=V: m - V.mean(0))
-        c.plain(V, T, mix(np.tile(rgb('#aab4bb'), (5, 1)), rgb(rust), np.array([0, .3, .7, .3, .7])), 'frontLb', rough=.35, metal=.5)
+        c.plain(V, T, mix(np.tile(rgb('#aab4bb'), (5, 1)), rgb(rust), np.array([0, .3, .7, .3, .7])), 'gripL', rough=.35, metal=.5)
     for t, d, r in ((.55, .056, .030), (.70, -.058, .024), (.30, -.05, .022)):
-        limpet(c, rod(t) + side_ * d, side_ * np.sign(d), r, 'frontLb')
-    chainlinks(c, [rod(-.56), rod(-.66) + [.05, -.08, 0], (.70, .22, -.18), (.60, .10, -.36)], .038, .013, rgb('#6f665f'), 'frontLb', 7)
-    weed(c, rod(.86) - side_ * .06, 'frontLb', .34, .032, seed=3)
+        limpet(c, rod(t) + side_ * d, side_ * np.sign(d), r, 'gripL')
+    chainlinks(c, [rod(-.56), rod(-.66) + [.05, -.08, 0], (.70, .22, -.18), (.60, .10, -.36)], .038, .013, rgb('#6f665f'), 'gripL', 7)
+    weed(c, rod(.86) - side_ * .06, 'gripL', .34, .032, seed=3)
     # A rope for a belt, a loincloth of old sail, a glass float in its net.
     ring = body_ring(c, .47, .016, 30, ('arm', 'finger', 'hand', 'tail', 'fin'), at=(0, .02))
     cord(c, ring, .036, '#d8bd84', 'body', 16, 72, '#7a5a2c')
@@ -501,7 +503,8 @@ def shell(out):
     c.chain([(.25, .60, .22), (.45, .56, .24), (.50, .50, .30)], [.105, .105, .090], ['frontL', 'frontL', 'frontLb'], .05, 'skin', mirror=True)
     c.cone((.50, .50, .30), (.505, .44, .47), .098, .075, 'frontLb', .05, 'skin', mirror=True)
     hold, along = np.array([.505, .435, .545]), unit(np.array([-.12, 1., .28]))
-    fist(c, hold, along, [.9, .0, .1], 'frontLb', 1.25, mirror=True)
+    joint(c, 'gripL', 'frontLb', hold)
+    fist(c, hold, along, [.9, .0, .1], 'gripL', 1.25, mirror=True)
 
     fine = curve(at, 400)
     fat = np.interp(np.linspace(0, 1, 400), np.linspace(0, 1, N_), rad)
@@ -589,16 +592,16 @@ def shell(out):
     p = np.array([rod(t) for t in (-.20, .0, .25, .55, .80, .84)])
     V, T = tube(p, np.array([.034, .038, .060, .092, .100, .060]), 8)
     T = facing(V, T, lambda m: m - p[np.argmin(np.linalg.norm(m[:, None] - p[None], axis=2), 1)])
-    c.plain(V, T, mix(np.tile(rgb('#7a2f26'), (len(V), 1)), rgb('#c94a34'), smooth(.45, .6, noise(V, 12))), 'frontLb', rough=.7)
+    c.plain(V, T, mix(np.tile(rgb('#7a2f26'), (len(V), 1)), rgb('#c94a34'), smooth(.45, .6, noise(V, 12))), 'gripL', rough=.7)
     for t in (.36, .70):
         r = np.interp(t, [.25, .55, .8], [.062, .094, .102])
         a = np.linspace(0, 2 * np.pi, 13)
         x1 = unit(np.cross(along, [0, 0, 1.])); x2 = np.cross(along, x1)
-        c.pipe(rod(t) + (np.cos(a)[:, None] * x1 + np.sin(a)[:, None] * x2) * r, .017, rgb(GOLD_), 'frontLb', 6, rough=.35, metal=.7)
+        c.pipe(rod(t) + (np.cos(a)[:, None] * x1 + np.sin(a)[:, None] * x2) * r, .017, rgb(GOLD_), 'gripL', 6, rough=.35, metal=.7)
         for j in range(5):
             d = x1 * np.cos(j * 1.2566 + t * 5) + x2 * np.sin(j * 1.2566 + t * 5)
             b = rod(t + .09) + d * r * .95
-            c.pipe([b, b + d * .075 + along * .01], [.018, .001], rgb('#c9ced2'), 'frontLb', 5, rough=.3, metal=.7)
+            c.pipe([b, b + d * .075 + along * .01], [.018, .001], rgb('#c9ced2'), 'gripL', 5, rough=.3, metal=.7)
     for (i, o, r) in ((9, (.6, .6, .2), .040), (20, (-.7, .5, .3), .034), (27, (.8, .3, -.2), .028)):
         d = unit(np.array(o))
         limpet(c, at[i] + d * rad[i] * .97, d, r, 'body')

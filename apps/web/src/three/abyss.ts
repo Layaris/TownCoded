@@ -116,9 +116,9 @@ export const onPit = (f: (e: AbyssEvent, p: Descent) => void) => (hearers.add(f)
 
 const NOBODY: FighterInfo = { handle: '', name: '', aura: null, style: 'fists' };
 /** What colour flies out of their hands. */
-const SHOTS: Partial<Record<FoeKind, string>> = { crow: 'aura_thunder', kappa: 'aura_azure', bakeneko: 'aura_kitsunebi', tengu: 'aura_fireflies', umibozu: 'aura_azure' };
+const SHOTS: Partial<Record<FoeKind, string>> = { crow: 'aura_thunder', kappa: 'aura_azure', bakeneko: 'aura_kitsunebi', tengu: 'aura_fireflies', umibozu: 'aura_azure', heike: 'aura_azure', thunder: 'aura_thunder' };
 /** Wider than this it is one of the big ones. */
-export const isSmall = (k: FoeKind): k is keyof typeof RULES.abyss.foes => k in RULES.abyss.foes;
+export { isSmallFoe as isSmall } from '@towncoded/shared';
 export const mine = () => (pit ? pit.v.who[pit.me] ?? null : null);
 
 /** Whether our blows count now. */

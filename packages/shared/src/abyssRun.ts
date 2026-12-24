@@ -1,11 +1,12 @@
 import {
-  FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, type AbyssBoss, type AbyssEvent, type AbyssPhase,
-  type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type Ofuda, type ZoneShape,
+  FOE_POSES, FOE_SLOTS, HEROES, OFUDA, abyssFloor, abyssLand, abyssWeek, depthOf, isSmallFoe as small, smallFoe, type AbyssBoss, type AbyssEvent, type AbyssPhase,
+  type AbyssView, type AbyssWord, type FloorPlan, type FoeAt, type FoeKind, type FoePose, type HeroState, type NextFoe, type NextLord, type Ofuda, type ZoneShape,
   type WeekPlan, type ZoneLook,
 } from './abyss.js';
 import { bossBrain, bossFloor, bossStruck } from './abyssBoss.js';
 import { palHelps, type Pal } from './abyssPals.js';
 import { BRAINS, FLOOR_SCRIPTS } from './abyssFoes.js';
+import { HEAVY_NEXT, NEXT_BRAINS, nextSlain, nextWeigh } from './abyssNext.js';
 import {
   Combat, believable, fighter, rested, type Blow, type BlowEvent, type Fighter, type FightMove, type FighterInfo, type Harm,
 } from './combat.js';
@@ -105,11 +106,14 @@ export interface RunDoors {
   cleared(floor: number): void;
   over(won: boolean): void;
   random?(): number;
+  /** What happens in the rooms, in place of what the pagoda does: for the tests and the development pages. */
+  script?(r: AbyssRun): Script | null;
 }
 
 const NOBODY: FighterInfo = { handle: '', name: '', aura: null, style: 'fists' };
 export const SMALL = Object.keys(A.foes) as (keyof typeof A.foes)[];
-const small = (k: FoeKind): k is keyof typeof A.foes => k in A.foes;
+const isNext = (k: FoeKind): k is NextFoe => k in A.next.foes;
+const isLord = (k: FoeKind): k is NextLord => k in A.next.lords;
 /** Where each player stands when a floor begins. */
 export const startOfFloor = (plan: FloorPlan, i: number) => ({ x: plan.start.x + [0, 1.3, -1.3, 0][i % 4]!, z: plan.start.z + (i === 3 ? 1.1 : 0), yaw: plan.start.yaw });
 
@@ -273,7 +277,7 @@ export class AbyssRun {
     const slot = this.foes.findIndex((f) => !f);
     if (slot < 0) return null;
     const twin = kind === 'red' || kind === 'blue';
-    const base = small(kind) ? A.foes[kind] : twin ? A.twins : { ...A.boss, speed: 2.9 };
+    const base = small(kind) ? smallFoe(kind) : isLord(kind) ? A.next.lords[kind] : twin ? A.twins : { ...A.boss, speed: 2.9 };
     const crowd = 1 + (this.party - 1) * (small(kind) ? A.share * 0.35 : A.share);
     const max = more.hp ?? Math.round(base.hp * crowd * (this.hard ? A.hard.hp : 1) * (1 + this.deep * A.deep.hp));
     const place = HEROES + slot;
@@ -282,7 +286,7 @@ export class AbyssRun {
     const near = this.up().sort((a, b) => Math.hypot(this.who[a]!.x - x, this.who[a]!.z - z) - Math.hypot(this.who[b]!.x - x, this.who[b]!.z - z))[0];
     const yaw = near === undefined ? 0 : Math.atan2(this.who[near]!.x - x, this.who[near]!.z - z);
     const rise = more.risen ? 0 : 900;
-    const foe: Foe = { slot: place, kind, f: p, max, r: base.r, speed: base.speed, yaw, y: 0, pose: more.risen ? 'idle' : 'rise', goal: null, eyes: null, brain: null!, wake: this.now + rise, stun: 0, heavy: !small(kind) || kind === 'armour', high: false, veiled: !more.risen, exposed: 0, knock: { x: 0, z: 0 }, striking: 0, blast: null, mind: {}, like: more.like, real: more.real };
+    const foe: Foe = { slot: place, kind, f: p, max, r: base.r, speed: base.speed, yaw, y: 0, pose: more.risen ? 'idle' : 'rise', goal: null, eyes: null, brain: null!, wake: this.now + rise, stun: 0, heavy: !small(kind) || kind === 'armour' || HEAVY_NEXT.has(kind), high: false, veiled: !more.risen, exposed: 0, knock: { x: 0, z: 0 }, striking: 0, blast: null, mind: {}, like: more.like, real: more.real };
     foe.brain = this.think(foe);
     this.foes[slot] = foe;
     this.say(this.about(foe));
@@ -292,13 +296,15 @@ export class AbyssRun {
     return { k: 'foe', slot: f.slot, kind: f.kind, x: cent(f.f.x), z: cent(f.f.z), hp: f.f.hp, max: f.max, ...(f.like === undefined ? {} : { like: f.like }), ...(f.real ? { real: true as const } : {}) };
   }
   private think(f: Foe): Script {
+    if (isNext(f.kind)) return NEXT_BRAINS[f.kind](this, f);
     return small(f.kind) || f.kind === 'red' || f.kind === 'blue' ? BRAINS[f.kind](this, f) : bossBrain(this, f);
   }
   /** Stops it: what it was doing is lost. */
   daze(f: Foe, ms: number, pose: FoePose = 'stun') {
     this.hush(f);
     f.stun = Math.max(f.stun, this.now + ms);
-    f.pose = pose;
+    // A heap of bones stays a heap until it gets up.
+    f.pose = f.mind.heap ? 'down' : pose;
     f.goal = f.eyes = null;
     f.striking = 0;
     f.high = false;
@@ -331,6 +337,11 @@ export class AbyssRun {
     if (h.state !== 'up' || n <= 0 || h.f.hp >= h.max) return;
     h.f.hp = Math.min(h.max, h.f.hp + n);
     this.say({ k: 'heal', who: i, n: Math.round(n) });
+  }
+  /** The board under this point, when it can fall and leave somewhere to stand. */
+  under(x: number, z: number): number | null {
+    if (this.map.kind === 'boss' || this.map.kind === 'bridges' || this.map.slabs.length <= 4) return null;
+    return this.map.slabs.find((s) => s.id !== 0 && !this.gone.has(s.id) && abyssLand({ ...this.map, slabs: [s] }, new Set())(x, z))?.id ?? null;
   }
   /** Pieces of floor fall after a warning. */
   crack(ids: number[], ms: number, back = false) {
@@ -569,7 +580,7 @@ export class AbyssRun {
     if (this.foes[f.slot - HEROES] !== f || f.f.hp <= 0) return;
     if (!small(f.kind) && f.kind !== 'red' && f.kind !== 'blue') bossStruck(this, f, e);
     if (e.how !== 'hit' || f.heavy) return;
-    if (f.kind === 'crow' && f.high) {
+    if ((f.kind === 'crow' || f.kind === 'cloth') && f.high) {
       f.high = false;
       this.daze(f, 2600);
     } else this.daze(f, e.stun + (e.blow === 'fast' ? 0 : 250), 'hurt');
@@ -596,6 +607,10 @@ export class AbyssRun {
       const p = this.who[by]!;
       const front = Math.abs(angle(Math.atan2(p.x - f.f.x, p.z - f.f.z) - f.yaw)) < 1.25;
       if (front) return { damage: 0, stopped: true };
+    }
+    if (isNext(f.kind)) {
+      const own = nextWeigh(this, f, by, blow, n);
+      if (own) return own;
     }
     if (f.kind === 'nurikabe' && f.exposed <= this.now) {
       const p = this.who[by]!;
@@ -646,6 +661,7 @@ export class AbyssRun {
       }
       for (const o of this.standing()) if (o !== f && o.mind.down) this.remove(o, 'hit');
     }
+    if (isNext(f.kind) && nextSlain(this, f)) return;
     if (h?.ofuda.includes('leech')) this.heal(by, 3);
     if (f.kind === 'wisp') return burst(this, f, by);
     // A false face: there was only fire behind it.
@@ -724,7 +740,7 @@ export class AbyssRun {
       this.phase = 'play';
       this.until = Infinity;
       for (const h of this.heroes) h.f.seen = Math.min(h.f.seen, now);
-      this.script = this.map.kind === 'boss' ? bossFloor(this) : FLOOR_SCRIPTS[this.map.kind](this);
+      this.script = this.doors.script?.(this) ?? (this.map.kind === 'boss' ? bossFloor(this) : FLOOR_SCRIPTS[this.map.kind](this));
       this.wake = now;
       this.doors.changed();
     }
@@ -910,9 +926,8 @@ export class AbyssRun {
     }
     if (this.plan.curse === 'thin' && this.map.kind !== 'boss' && this.map.kind !== 'bridges' && this.map.slabs.length > 4 && this.now > this.nextGust) {
       this.nextGust = this.now + this.between(6000, 9000);
-      const p = this.who[this.pick(this.up())]!;
-      const s = this.map.slabs.find((s) => s.id !== 0 && !this.gone.has(s.id) && abyssLand({ ...this.map, slabs: [s] }, new Set())(p.x, p.z));
-      if (s) this.crack([s.id], 2200, true);
+      const p = this.who[this.pick(this.up())]!, id = this.under(p.x, p.z);
+      if (id !== null) this.crack([id], 2200, true);
     }
     const t = this.thread;
     if (t) {

@@ -12,7 +12,7 @@ const A = RULES.abyss;
 const w = (r: AbyssRun, ms: number) => ms / r.pace;
 
 /** Walks to a player until it is within `near`; gives back who, or null. */
-function* chase(r: AbyssRun, f: Foe, near: number, pace = 1, most = 4000): Generator<number, number | null, void> {
+export function* chase(r: AbyssRun, f: Foe, near: number, pace = 1, most = 4000): Generator<number, number | null, void> {
   for (const end = r.now + most; r.now < end; ) {
     const i = r.prey(f);
     if (i == null) {
@@ -31,7 +31,7 @@ function* chase(r: AbyssRun, f: Foe, near: number, pace = 1, most = 4000): Gener
   return null;
 }
 /** Goes round a player at a distance, waiting for its turn to strike. */
-function* circle(r: AbyssRun, f: Foe, i: number, far: number, ms: number): Script {
+export function* circle(r: AbyssRun, f: Foe, i: number, far: number, ms: number): Script {
   const side = f.mind.side ??= r.chance(0.5) ? 1 : -1;
   for (const end = r.now + ms; r.now < end; ) {
     const p = r.who[i]!, a = Math.atan2(f.f.x - p.x, f.f.z - p.z) + side * 0.5;

@@ -1,5 +1,7 @@
 import type { FoeKind, FoePose } from '@towncoded/shared';
 import { foldWings } from './creature';
+import { ARMS_ON_CHEST, DREAD_POSES, DREAD_SCALE } from './dreadMotion';
+import { calm, dizzy, ease, eight, out, twoFeet, type Angles, type Bones, type FoeTime, type Pose, type SetBone, type Stance } from './foePose';
 import type { PetFrame } from './petRig';
 
 /**
@@ -8,71 +10,7 @@ import type { PetFrame } from './petRig';
  * Right is +x, forward is +z; an arm turned by -x goes up and ahead.
  */
 
-const { sin, cos, abs, min, max, PI } = Math;
-type Angles = [number, number, number];
-/** How the whole body stands: lifted, squashed, leaning ahead, on a side, turned. */
-export interface Stance {
-  y: number;
-  z: number;
-  wide: number;
-  tall: number;
-  lean: number;
-  roll: number;
-  turn: number;
-  /** 0..1: how much of it is there. */
-  here: number;
-}
-export interface FoeTime {
-  pose: FoePose;
-  /** Seconds in this pose, seconds of its life. */
-  t: number;
-  now: number;
-  dt: number;
-  /** Tiles a second, and the steps made. */
-  speed: number;
-  stride: number;
-  /** 1 just struck, fading. */
-  hurt: number;
-  seed: number;
-}
-
-const calm = (): Stance => ({ y: 0, z: 0, wide: 1, tall: 1, lean: 0, roll: 0, turn: 0, here: 1 });
-const ease = (k: number) => { const x = max(0, min(1, k)); return x * x * (3 - 2 * x); };
-const out = (k: number) => 1 - (1 - max(0, min(1, k))) ** 3;
-
-type Bones = Map<string, { rotation: { x: number; y: number; z: number } }>;
-type Pose = (o: FoeTime, set: (bone: string, x: number, y?: number, z?: number) => void, s: Stance, f: PetFrame) => void;
-
-/** Legs, arms and head of who walks on two feet. */
-const twoFeet = (o: FoeTime, set: (b: string, x: number, y?: number, z?: number) => void, s: Stance, swing = 0.7, arms = 0.4) => {
-  const a = sin(o.stride), go = min(1, o.speed / 1.5);
-  set('backR', a * swing * go);
-  set('backL', -a * swing * go);
-  set('backRb', max(0, -a) * swing * 0.9 * go);
-  set('backLb', max(0, a) * swing * 0.9 * go);
-  set('frontR', -a * arms * go - 0.06, 0, 0.08 + sin(o.now * 1.7) * 0.03);
-  set('frontL', a * arms * go - 0.06, 0, -0.08 - sin(o.now * 1.7) * 0.03);
-  set('frontRb', -0.25);
-  set('frontLb', -0.25);
-  set('body', 0.05 * go + sin(o.now * 1.7) * 0.02, sin(o.stride) * 0.08 * go);
-  set('head', sin(o.now * 1.7 + 1) * 0.03, sin(o.now * 0.6 + o.seed) * 0.18 * (1 - go));
-  s.y = abs(cos(o.stride)) * 0.06 * go;
-};
-const dizzy = (o: FoeTime, set: (b: string, x: number, y?: number, z?: number) => void) => {
-  set('head', 0.45 + sin(o.now * 5) * 0.08, cos(o.now * 5) * 0.2, sin(o.now * 5) * 0.16);
-  set('body', 0.3, 0, sin(o.now * 2.4) * 0.06);
-  set('frontR', 0.15, 0, 0.12);
-  set('frontL', 0.15, 0, -0.12);
-};
-/** Eight legs named tail2..tail9: right ones first. */
-const eight = (o: FoeTime, set: (b: string, x: number, y?: number, z?: number) => void, rate: number, high: number) => {
-  for (let i = 0; i < 8; i++) {
-    const right = i < 4 ? 1 : -1, phase = o.stride * rate + (i % 2) * PI + (i > 3 ? PI : 0), go = min(1, o.speed / 1.2);
-    const up = max(0, sin(phase)) * high * go;
-    set(`tail${i + 2}`, 0, cos(phase) * 0.28 * go * right, (up + 0.03 * sin(o.now * 2 + i)) * right);
-    set(`tip${i + 2}`, 0, 0, -up * 0.6 * right);
-  }
-};
+const { sin, cos, abs, min, max } = Math;
 
 const lantern: Pose = (o, set, s) => {
   s.y = 0.34 + sin(o.now * 2.1 + o.seed) * 0.08;
@@ -300,12 +238,12 @@ const oni = (red: boolean): Pose => (o, set, s) => {
 };
 
 /** Kappa, bakeneko and tengu are made alike: a big head, short legs. */
-const small = (o: FoeTime, set: (b: string, x: number, y?: number, z?: number) => void, s: Stance) => {
+const small = (o: FoeTime, set: SetBone, s: Stance) => {
   twoFeet(o, set, s, 0.8, 0.5);
   s.roll = sin(o.stride) * 0.07 * min(1, o.speed / 2);
 };
 /** Left claw, then right: whichever comes now. */
-const claws = (o: FoeTime, set: (b: string, x: number, y?: number, z?: number) => void, s: Stance) => {
+const claws = (o: FoeTime, set: SetBone, s: Stance) => {
   if (o.pose === 'wind') {
     const k = out(o.t / 0.32);
     set('frontR', -2.6 * k, 0, 0.6 * k);
@@ -567,9 +505,9 @@ const umibozu: Pose = (o, set, s) => {
   else if (o.pose === 'rise') s.y = -4 * (1 - out(o.t / 0.55)) + s.y;
 };
 
-const POSES: Partial<Record<FoeKind, Pose>> = { lantern, umbrella, wisp, armour, crow, spider, red: oni(true), blue: oni(false), kappa, nurikabe, bakeneko, jorogumo, tengu, umibozu };
+const POSES: Partial<Record<FoeKind, Pose>> = { lantern, umbrella, wisp, armour, crow, spider, red: oni(true), blue: oni(false), kappa, nurikabe, bakeneko, jorogumo, tengu, umibozu, ...DREAD_POSES };
 /** Drawn this big. */
-export const FOE_SCALE: Partial<Record<FoeKind, number>> = { crow: 1.05, spider: 1.25, kappa: 1.6, nurikabe: 1.75, bakeneko: 1.6, jorogumo: 1.6, tengu: 1.65, umibozu: 2.5 };
+export const FOE_SCALE: Partial<Record<FoeKind, number>> = { crow: 1.05, spider: 1.25, kappa: 1.6, nurikabe: 1.75, bakeneko: 1.6, jorogumo: 1.6, tengu: 1.65, umibozu: 2.5, ...DREAD_SCALE };
 /** How quick the body answers: blows fall, everything else flows. */
 const QUICK: Partial<Record<FoePose, number>> = { hit: 26, hit2: 26, hit3: 22, wind: 12, wind2: 11, wind3: 11, hurt: 24, stun: 10 };
 
@@ -577,9 +515,16 @@ const QUICK: Partial<Record<FoePose, number>> = { hit: 26, hit2: 26, hit3: 22, w
 export class FoeMind {
   private readonly bones: Bones;
   private readonly aim = new Map<string, Angles>();
+  private readonly spun = new Map<string, Angles>();
+  private twist = 0;
   readonly stance = calm();
   constructor(private readonly frame: PetFrame, private readonly kind: FoeKind) {
     this.bones = new Map<string, never>([...Object.entries(frame.bones), ...frame.more] as [string, never][]) as Bones;
+    if (ARMS_ON_CHEST.includes(kind)) {
+      // attach() keeps each shoulder where it was sculpted.
+      frame.root.updateMatrixWorld(true);
+      for (const arm of ['frontR', 'frontL'] as const) frame.bones.body.attach(frame.bones[arm]);
+    }
   }
   move(o: FoeTime): Stance {
     for (const a of this.aim.values()) a.fill(0);
@@ -589,8 +534,9 @@ export class FoeMind {
       if (a) [a[0], a[1], a[2]] = [x, y, z];
       else this.aim.set(bone, [x, y, z]);
     };
-    POSES[this.kind]?.(o, set, s, this.frame);
-    if (o.pose === 'rise' && this.kind !== 'umibozu') {
+    const spin = (bone: string, x: number, y = 0, z = 0) => void this.spun.set(bone, [x, y, z]);
+    POSES[this.kind]?.(o, set, s, this.frame, spin);
+    if (o.pose === 'rise' && this.kind !== 'umibozu' && this.kind !== 'drowned') {
       // Out of the boards.
       const k = out(o.t / 0.8);
       s.here = k;
@@ -611,9 +557,17 @@ export class FoeMind {
       r.y += (a[1] - r.y) * k;
       r.z += (a[2] - r.z) * k;
     }
+    for (const [name, a] of this.spun) {
+      const r = this.bones.get(name)?.rotation;
+      if (!r) continue;
+      r.x += a[0] * o.dt;
+      r.y += a[1] * o.dt;
+      r.z += a[2] * o.dt;
+    }
     const now = this.stance;
+    this.twist += (s.twist - this.twist) * k;
     // Turns that never end are followed at once.
-    now.turn = s.turn;
+    now.turn = s.turn + this.twist;
     now.here = s.here;
     for (const key of ['y', 'z', 'wide', 'tall', 'lean', 'roll'] as const) now[key] += (s[key] - now[key]) * k;
     return now;

@@ -51,4 +51,5 @@ export * from './path.js';
 export * from './indoors.js';
 export * from './abyss.js';
 export { PALS, palKind, type Pal, type PalKind } from './abyssPals.js';
+export { lordArrives } from './abyssLords.js';
 export { AbyssRun, detour, inShape, startOfFloor, type Hero, type Foe } from './abyssRun.js';

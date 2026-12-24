@@ -96,7 +96,8 @@ def bones(out):
         c.chain([(.165 + (x - .17) * .5, .055, .02), (x, .038, .105), (x * 1.04 - .004, .020, .190)], [.022, .017, .013], ['backLb'], .008, 'bone', mirror=True)
     hold, along = np.array([.525, .665, .335]), unit(np.array([-.06, 1., .10]))
     # Hands of bone: one closed on the spear, one that looks for a throat.
-    fist(c, hold, along, [.9, 0, -.35], 'frontLb', .80, 'bone')
+    joint(c, 'gripL', 'frontLb', hold)
+    fist(c, hold, along, [.9, 0, -.35], 'gripL', .80, 'bone')
     side1 = OneSide(c)
     open_hand(side1, (-.505, .665, .285), (-.10, .35, .9), (.8, .3, 0), 'frontRb', 1.20, 'bone', claws='#e8d8b0')
 
@@ -176,22 +177,22 @@ def bones(out):
     c.plain(V, T, mix(np.tile(rgb('#8e2430'), (len(V), 1)), rgb('#2c0f1a'), smooth(.4, 1, t)), None, skin=w, rough=.95)
     # The spear: longer than him.
     rod = lambda t: hold + along * t
-    c.pipe([rod(-.58), rod(0), rod(.95)], [.017, .018, .016], rgb('#6b2a22'), 'frontLb', 8, 9, rough=.5)
+    c.pipe([rod(-.58), rod(0), rod(.95)], [.017, .018, .016], rgb('#6b2a22'), 'gripL', 8, 9, rough=.5)
     for t in (.62, .70, .78, .90):
-        lathe(c, rod(t), along, [(0, -.012), (.024, -.012), (.024, .012), (0, .012)], rgb(GOLD_), 'frontLb', 9, rough=.35, metal=.7)
-    lathe(c, rod(-.58), along, [(0, -.05), (.020, -.01), (.022, .05), (0, .05)], rgb('#8a939b'), 'frontLb', 8, rough=.35, metal=.7)
+        lathe(c, rod(t), along, [(0, -.012), (.024, -.012), (.024, .012), (0, .012)], rgb(GOLD_), 'gripL', 9, rough=.35, metal=.7)
+    lathe(c, rod(-.58), along, [(0, -.05), (.020, -.01), (.022, .05), (0, .05)], rgb('#8a939b'), 'gripL', 8, rough=.35, metal=.7)
     x1 = unit(np.cross(along, [0, 0, 1.]))
     p = [rod(.93 + .30 * t) for t in np.linspace(0, 1, 7)]
     w = np.array([.020, .046, .050, .044, .034, .020, .001])
     V, T = grid(np.array([[q + x1 * a_, q + np.cross(along, x1) * min(.012, a_ * .5), q - x1 * a_, q - np.cross(along, x1) * min(.012, a_ * .5)] for q, a_ in zip(p, w)]), True)
     E_ = np.concatenate([V, [p[0], p[-1]]])
     T = np.concatenate([T, [[len(V), (j + 1) % 4, j] for j in range(4)], [[len(V) + 1, len(V) - 4 + j, len(V) - 4 + (j + 1) % 4] for j in range(4)]])
-    c.plain(E_, T, np.concatenate([np.tile([rgb('#eef4f8'), rgb('#8f9ba8'), rgb('#eef4f8'), rgb('#8f9ba8')], (7, 1)), np.tile(rgb('#dfe8ee'), (2, 1))]), 'frontLb', rough=.2, metal=.6)
+    c.plain(E_, T, np.concatenate([np.tile([rgb('#eef4f8'), rgb('#8f9ba8'), rgb('#eef4f8'), rgb('#8f9ba8')], (7, 1)), np.tile(rgb('#dfe8ee'), (2, 1))]), 'gripL', rough=.2, metal=.6)
     # Horsehair under the blade.
     for i in range(9):
         b = i / 9 * 2 * np.pi
         d = x1 * np.cos(b) + np.cross(along, x1) * np.sin(b)
-        c.pipe([rod(.885) + d * .014, rod(.84) + d * .060, rod(.70) + d * .072 + DOWN * .02, rod(.60) + d * .050], [.012, .020, .014, .001], rgb('#d23a2e') * (.8 + .2 * (i % 2)), 'frontLb', 5, 6, rough=.9)
+        c.pipe([rod(.885) + d * .014, rod(.84) + d * .060, rod(.70) + d * .072 + DOWN * .02, rod(.60) + d * .050], [.012, .020, .014, .001], rgb('#d23a2e') * (.8 + .2 * (i % 2)), 'gripL', 5, 6, rough=.9)
     # An arrow that did not miss.
     b, d = np.array([.10, .93, .10]), unit(np.array([.35, .42, .84]))
     c.pipe([b, b + d * .40], .008, rgb('#c9a56a'), 'body', 5, rough=.7)

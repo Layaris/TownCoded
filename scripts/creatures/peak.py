@@ -417,7 +417,8 @@ def rat(out):
     c.ball((.415, .585, .385), (.085, .085, .055), 'frontLb', .015, 'cuff', op=CUT, mirror=True)
     c.chain([(.40, .585, .28), (.43, .600, .43)], [.050, .042], ['frontLb'], .012, 'fur', mirror=True)
     hold, along = np.array([.455, .605, .505]), unit(np.array([-.05, 1., .16]))
-    fist(c, hold, along, [.9, .05, -.35], 'frontLb', .92, 'skin', claw='#7d8794')
+    joint(c, 'gripL', 'frontLb', hold)
+    fist(c, hold, along, [.9, .05, -.35], 'gripL', .92, 'skin', claw='#7d8794')
     open_hand(OneSide(c), (-.435, .600, .455), (-.10, .55, .75), (.8, .2, 0), 'frontRb', 1.20, 'skin', claws='#7d8794')
     # A long head, round ears with a bite missing.
     c.ball(h, (.185, .165, .205), 'head', .06, 'fur')
@@ -499,21 +500,21 @@ def rat(out):
         c.pipe([tas + [0, -.03, .0], tas + [np.sin(a) * .022, -.085, np.cos(a) * .022], tas + [np.sin(a) * .030, -.165, np.cos(a) * .030]], [.012, .012, .007], rgb('#c9252f'), 'body', 4, rough=.9)
     # The staff of a pilgrim: six rings that nobody wants to hear at night.
     rod = lambda t: hold + along * t
-    c.pipe([rod(-.56), rod(0), rod(.78)], [.018, .019, .018], rgb('#5a2f22'), 'frontLb', 8, 8, rough=.5)
-    lathe(c, rod(-.56), along, [(0, -.05), (.018, -.02), (.026, .03), (0, .03)], rgb('#8f99a6'), 'frontLb', 8, rough=.3, metal=.7)
+    c.pipe([rod(-.56), rod(0), rod(.78)], [.018, .019, .018], rgb('#5a2f22'), 'gripL', 8, 8, rough=.5)
+    lathe(c, rod(-.56), along, [(0, -.05), (.018, -.02), (.026, .03), (0, .03)], rgb('#8f99a6'), 'gripL', 8, rough=.3, metal=.7)
     x1 = unit(np.cross(along, [0, 0, 1.])); x2 = np.cross(along, x1)
-    lathe(c, rod(.78), along, [(0, -.05), (.030, -.05), (.036, -.01), (.024, .03), (.032, .05), (0, .07)], rgb(GOLD_), 'frontLb', 10, rough=.28, metal=.75)
+    lathe(c, rod(.78), along, [(0, -.05), (.030, -.05), (.036, -.01), (.024, .03), (.032, .05), (0, .07)], rgb(GOLD_), 'gripL', 10, rough=.28, metal=.75)
     a = np.linspace(-.38 * np.pi, 1.38 * np.pi, 19)
     loop = rod(.93) + np.cos(a)[:, None] * x1 * .115 + np.sin(a)[:, None] * along * .125
-    c.pipe(loop, .017, rgb(GOLD_), 'frontLb', 7, rough=.28, metal=.75)
-    lathe(c, rod(1.075), along, [(0, -.03), (.030, 0), (.022, .03), (0, .09)], rgb('#ffe39a'), 'frontLb', 9, rough=.28, metal=.75)
+    c.pipe(loop, .017, rgb(GOLD_), 'gripL', 7, rough=.28, metal=.75)
+    lathe(c, rod(1.075), along, [(0, -.03), (.030, 0), (.022, .03), (0, .09)], rgb('#ffe39a'), 'gripL', 9, rough=.28, metal=.75)
     for s_ in (1, -1):
         for j in range(3):
             v = .15 + j * .55
             p0 = rod(.93) + np.cos(v) * x1 * .115 * s_ + np.sin(v - .5) * along * .10
             b = np.linspace(0, 2 * np.pi, 13)
             o = unit(x1 * s_ * .5 + x2 * (.8 if j % 2 else -.8))
-            c.pipe(p0 + DOWN * .045 + np.cos(b)[:, None] * np.array([0, .048, 0]) + np.sin(b)[:, None] * o * .044, .0075, rgb('#d8dfe6'), 'frontLb', 5, rough=.25, metal=.75)
+            c.pipe(p0 + DOWN * .045 + np.cos(b)[:, None] * np.array([0, .048, 0]) + np.sin(b)[:, None] * o * .044, .0075, rgb('#d8dfe6'), 'gripL', 5, rough=.25, metal=.75)
     # Scrolls on his back, chewed; one hangs open.
     for i, (x, y, z, r, l, tl) in enumerate(((0, .62, -.375, .062, .27, 6), (.01, .735, -.335, .055, .23, -8), (-.01, .50, -.385, .050, .24, 2))):
         ax = unit(np.array([1, np.sin(np.radians(tl)), 0]))

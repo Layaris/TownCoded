@@ -20,7 +20,21 @@ export type AbyssCurse = (typeof ABYSS_CURSES)[number];
 export const OFUDA = ['echo', 'trail', 'frost', 'glass', 'tea', 'leech', 'heavy', 'spark', 'shell', 'wind'] as const;
 export type Ofuda = (typeof OFUDA)[number];
 
-export type FoeKind = keyof typeof RULES.abyss.foes | 'red' | 'blue' | AbyssBoss;
+/** Monsters of the dungeons to come: whoever lives there, and its lords. */
+export type NextFoe = keyof typeof RULES.abyss.next.foes;
+export type NextLord = keyof typeof RULES.abyss.next.lords;
+/** Everybody who is not a lord nor a twin. */
+export type SmallFoe = keyof typeof RULES.abyss.foes | NextFoe;
+export type FoeKind = SmallFoe | 'red' | 'blue' | AbyssBoss | NextLord;
+const SMALL_FOES = { ...RULES.abyss.foes, ...RULES.abyss.next.foes };
+export const isSmallFoe = (k: FoeKind): k is SmallFoe => k in SMALL_FOES;
+export const smallFoe = (k: SmallFoe) => SMALL_FOES[k];
+/** Whoever lives in these places, commons first and the lord last. */
+export const NEXT_DUNGEONS = {
+  deep: ['jelly', 'drowned', 'shark', 'shell', 'heike'],
+  bone: ['bones', 'weasel', 'cloth', 'tree', 'gasha'],
+  peak: ['wheel', 'statue', 'thunder', 'rat', 'orochi'],
+} as const satisfies Record<string, readonly FoeKind[]>;
 /** What a foe is doing, for whoever draws it. */
 export const FOE_POSES = ['idle', 'walk', 'wind', 'hit', 'wind2', 'hit2', 'wind3', 'hit3', 'stun', 'hurt', 'rise', 'hide', 'down'] as const;
 export type FoePose = (typeof FOE_POSES)[number];
