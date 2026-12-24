@@ -1056,10 +1056,35 @@ table.tbl {
 }
 .loading {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
   min-height: 40vh;
   color: var(--dim);
+  /* What comes at once shows no waiting at all. */
+  animation: arriving-in 0.5s 0.25s both;
 }
+/* A small island that floats, over its shadow on the clouds: drawn also by index.html before the first script. */
+.loading::before {
+  width: 168px;
+  height: 172px;
+  background:
+    url('/arriving.svg') center top / 168px 140px no-repeat,
+    radial-gradient(closest-side, color-mix(in srgb, var(--dim) 34%, transparent), transparent) center bottom / 110px 14px no-repeat;
+  content: '';
+  animation: arriving-float 3.4s ease-in-out infinite alternate;
+}
+#root > .loading:only-child,
+.world-page > .loading,
+.world-canvas > .loading {
+  min-height: 100dvh;
+}
+@keyframes arriving-in { from { opacity: 0; } }
+@keyframes arriving-float {
+  from { background-position: center 0, center bottom; background-size: 168px 140px, 110px 14px; }
+  to { background-position: center 12px, center bottom; background-size: 168px 140px, 132px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .loading, .loading::before { animation: none; } }
 .sr-only {
   position: absolute;
   width: 1px;
