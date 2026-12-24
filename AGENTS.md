@@ -99,6 +99,10 @@ new model, draw a light voxel placeholder in code and list the model in [docs/MO
 | `apps/web/src/words/en.ts`, `it.ts`, `kit.ts` · `i18n.tsx` | English and Italian strings (keep both in sync) and the pieces they share. A page downloads only its own language: ask through `useLang()` or `strings()`, never import a language directly. |
 | `apps/web/vite.config.ts` · `apps/web/test/first-load.test.ts` | What every page downloads first. Pages made of text must not reach `three`: small sums they need live in files without it (`three/touch.ts`, `hill.ts`). |
 | `apps/web/src/three/Release.tsx` | `<Release />` is the first thing inside every `<Canvas>` (a test checks it): when a scene closes, shared models and materials forget its renderer, otherwise the whole old page stays in memory. |
+| `kept()`, `standing()`, `still()`, `namesOf()` in `core.ts` | Answers kept until one of their tables is written. A write throws them away because every query passes from `rows()`: one done elsewhere leaves them old. A job of the clock goes in the list of `tick()`, each runs by itself. |
+| `apps/web/src/line.ts`, `why.ts`, `townClock.ts` · `components/Failed.tsx`, `Guard.tsx` | When things go wrong: a live line that carries nothing (`watchLine()` for every new WebSocket), a refusal in the player's language (`whyNot()`, never `e.message`), a list that did not arrive (`Failed`), a piece of page that breaks alone (`Guard`). Hours come from `townNow()`, never `Date.now()`, when they are compared with one of the server. The end of a run is told with `api.finish`. |
+| `apps/web/src/three/Html.tsx`, `shadowInk.ts`, `thin.ts` | Rules that keep a scene light: `Html` from here and never from drei (it breaks the page when it goes away early), `ownShadow()` for bodies with bones, `forceSinglePass` on what is transparent and seen from both sides, `thinMaterial(true)` and `isleMaterial('many')` for instanced meshes. |
+| `apps/web/public/sw.js` | Notices on the phone, with their own words in both languages: a new type of notice goes there too (`push.test.ts` checks it). |
 | `apps/web/src/mended.ts` · `apps/web/test/assets.test.ts` | The site answers an unknown file with the page itself: `fetch` of a file asks again when that happens. The test looks for every file the game names: before deleting an old one, mind the names put together at run time (`pole-${i}`). |
 | `apps/web/src/news/` · `changelog.ts` | "What's new" entries shown once to players: one new file per user-facing release. |
 
@@ -128,7 +132,7 @@ npm run dev                              # build web + wrangler dev on :8787
   `apps/web/src/news/` (both languages, short; never edit `changelog.ts`). Players see it once in a "What's new" box;
   pages left open show a "reload" banner when `/version.json` changes after a deploy.
 - **The database must never run out** (it did on 2026-12-22 and the town was shut). Before adding a query, a table, a timer or a page read
-  [docs/BUDGET.md](docs/BUDGET.md): twelve rules, and the tests that check them. A new action goes in the list of `crescita.test.ts`.
+  [docs/BUDGET.md](docs/BUDGET.md): thirteen rules, and the tests that check them. A new action goes in the list of `crescita.test.ts`.
 - **Keep the free plan in mind:** viewers use WebSockets, not polling; avoid
   per-request heavy CPU (10 ms on the free plan).
 
