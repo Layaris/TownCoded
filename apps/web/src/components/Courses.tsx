@@ -209,15 +209,20 @@ function Runner({ play, handle, world, steering, onFocus }: { play: CoursePlay; 
   }, [run.phase, run]);
   useEffect(() => {
     if (run.phase !== 'done' || !card) return;
-    act<CourseResult>(handle, { step: 'finish', course: card.handle, version: card.version, ms: run.ms, trace: run.trace })
+    // On a weak line the answer may come when the next try has begun.
+    let shown = true;
+    api.finish<CourseResult>({ action: 'course', handle, course: card.handle, version: card.version, ms: run.ms, trace: run.trace })
       .then((r) => {
         if (!alive.current) return;
-        setResult(r);
+        if (shown) setResult(r);
         // The next try chases the new record.
         play.card = r.card;
         setCourses(course.list.map((c) => (c.handle === r.card.handle ? r.card : c)));
       })
-      .catch((e: unknown) => alive.current && setError(why(e)));
+      .catch((e: unknown) => alive.current && shown && setError(why(e)));
+    return () => {
+      shown = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.phase, run]);
   const again = () => {

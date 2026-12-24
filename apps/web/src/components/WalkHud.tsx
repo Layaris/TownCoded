@@ -393,7 +393,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
     }
     setPhase('saving');
     api
-      .post<LapView & { best: boolean }>('/session/act', { action: 'lap', handle, step: 'finish', day: day.current, ms: finished.ms, trace: finished.trace, ride: mounted.current })
+      .finish<LapView & { best: boolean }>({ action: 'lap', handle, day: day.current, ms: finished.ms, trace: finished.trace, ride: mounted.current })
       .then((r) => {
         if (!live.current) return;
         setBoard(r);
@@ -848,7 +848,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
             root.current?.focus({ preventScroll: true });
           }}><WalkSign of="help" /></button>
           {canFill() && <button className="walk-full" aria-pressed={full} aria-label={w.full} title={w.full} onClick={fill}><WalkSign of={full ? 'shrink' : 'fill'} /></button>}
-          {pit ? <button onClick={() => void climbOut()}>{t.abyss.leave}</button> : dueling ? <button onClick={() => void surrender()}><i className="walk-ico">🏳️</i> {t.fight.giveUp}</button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} <WalkSign of="close" /></button>}
+          {pit ? <button onClick={() => void climbOut()}>{t.abyss.leave}</button> : dueling ? <button aria-label={t.fight.giveUp} title={t.fight.giveUp} onClick={() => void surrender()}><i className="walk-ico">🏳️</i> <i className="walk-long">{t.fight.giveUp}</i></button> : gaming ? <button onClick={() => void quitGame()}>{t.isle.leave}</button> : <button onClick={onExit}>{t.vive.exit} <WalkSign of="close" /></button>}
         </span>
       </header>
       {phase === 'run' && run && (

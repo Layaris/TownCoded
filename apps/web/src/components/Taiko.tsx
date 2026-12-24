@@ -87,7 +87,7 @@ export default function Taiko({ handle, world, onClose }: { handle: string; worl
   }, []);
   const send = useCallback((done: Drumming) => {
     setPhase('sent');
-    api.post<TaikoResult>('/session/act', { action: 'taiko', handle, step: 'finish', week: done.week, strokes: done.strokes }).then((r) => {
+    api.finish<TaikoResult>({ action: 'taiko', handle, week: done.week, strokes: done.strokes }).then((r) => {
       if (!alive.current) return;
       setView(r);
       setResult(r);

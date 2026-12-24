@@ -70,4 +70,15 @@ describe('the line drops for a moment', () => {
     await expect(api.post('/session/act', { action: 'buy' })).rejects.toThrow('Failed to fetch');
     expect(buy.mock.calls.length).toBe(1);
   });
+
+  it('a run that is over is told again until the line is back, but a no stays a no', async () => {
+    const down = () => new TypeError('Failed to fetch');
+    const sent = answers(down(), down(), down(), new Response('{"best":true}'));
+    const got = api.finish({ action: 'lap', ms: 9 });
+    await vi.runAllTimersAsync();
+    expect([await got, sent.mock.calls.length]).toEqual([{ best: true }, 4]);
+    const no = answers(new Response('{"error":"lap_day","message":"No"}', { status: 409 }));
+    await expect(api.finish({ action: 'lap', ms: 9 })).rejects.toMatchObject({ code: 'lap_day' });
+    expect(no.mock.calls.length).toBe(1);
+  });
 });

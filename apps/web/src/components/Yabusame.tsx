@@ -75,7 +75,7 @@ export default function Yabusame({ handle, world, onClose }: { handle: string; w
 
   const send = useCallback((done: Gallop) => {
     setPhase('sent');
-    api.post<RideResult>('/session/act', { action: 'ride', handle, step: 'finish', week: done.ride.week, arrows: done.arrows }).then((r) => {
+    api.finish<RideResult>({ action: 'ride', handle, week: done.ride.week, arrows: done.arrows }).then((r) => {
       if (!alive.current) return;
       setView(r);
       setResult(r);

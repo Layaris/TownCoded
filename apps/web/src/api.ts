@@ -39,17 +39,18 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** The line dropped, or something between us and the town: not a no of the town. */
 const passing = (e: unknown) => !(e instanceof ApiError) || (e.status >= 502 && e.code === 'error');
-/** A read that found the line down asks twice more before anybody sees an error: asking changes nothing. */
-async function patient<T>(path: string): Promise<T> {
-  for (const wait of [600, 1800])
+/** Asked again when the line is down, before anybody sees an error: only for what can be done twice without harm. */
+async function insist<T>(ask: () => Promise<T>, waits: number[]): Promise<T> {
+  for (const wait of waits)
     try {
-      return await request<T>('GET', path);
+      return await ask();
     } catch (e) {
       if (!passing(e)) throw e;
       await pause(wait);
     }
-  return request<T>('GET', path);
+  return ask();
 }
+const patient = <T>(path: string) => insist(() => request<T>('GET', path), [600, 1800]);
 
 /** Reads on their way: several pieces of a page that open together ask the same thing, and one answer is enough for all. */
 const asking = new Map<string, Promise<unknown>>();
@@ -79,6 +80,8 @@ export const api = {
     writing.set(what, sent);
     return sent;
   },
+  /** The end of a run, a song or a climb: whoever did it can't do it again, so it waits for the line to come back. The server keeps the best. */
+  finish: <T>(body: Record<string, unknown>): Promise<T> => insist(() => api.post<T>('/session/act', { ...body, step: 'finish' }), [600, 2500, 6000, 12_000]),
 };
 
 export interface Profile {
