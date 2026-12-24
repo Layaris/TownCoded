@@ -1052,12 +1052,13 @@ export class EngineGame extends EngineRings {
     // A Claude Code that sent work signals lately but never with the current hook still runs the old one.
     const since = this.now() - RULES.oldHookDays * 86_400_000;
     const oldHooks: { handle: string; label: string | null; model: string }[] = [];
-    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? ORDER BY id`, ownerId).map((a) => {
+    // Spirits merged into another are not shown: whoever has some must not pay for looking at each of them.
+    const agents = this.all<AgentRow>(`SELECT * FROM agents WHERE owner_id = ? AND merged_into IS NULL ORDER BY id`, ownerId).map((a) => {
       const keys = this.keysOf(a.id);
       const active = new Map(this.all<{ key_id: number; since: number }>(
         `SELECT key_id, MIN(started_at) AS since FROM work_sessions WHERE agent_id = ? AND parent_hash IS NULL GROUP BY key_id`, a.id,
       ).map(row => [row.key_id, row.since]));
-      if (!a.revoked && a.merged_into == null) {
+      if (!a.revoked) {
         for (const k of keys) {
           if (k.model === 'claude' && Number(k.hook) < CLAUDE_HOOK_REQUIRED && Number(k.signal_at ?? 0) >= since) oldHooks.push({ handle: a.handle, label: k.label, model: k.model });
         }
@@ -1066,12 +1067,12 @@ export class EngineGame extends EngineRings {
         ...this.agentView(a),
         tokenHint: a.token_hint,
         revoked: !!a.revoked,
-        merged: a.merged_into != null,
+        merged: false,
         minutes: a.minutes,
         // signalAt: when this key last reported, so a setup page can tell this very key works.
         keys: keys.map((k) => ({ id: k.id, activeSince: active.get(k.id) ?? null, label: k.label, model: k.model, hint: k.hint, createdAt: k.created_at, hook: Number(k.hook), notify: Number(k.notify) !== 0, signalAt: k.signal_at == null ? null : Number(k.signal_at) })),
       };
-    }).filter((a) => !a.merged);
+    });
     return {
       ownerTag: owner!.tag,
       oldHooks,
@@ -8865,12 +8866,14 @@ export class EngineGame extends EngineRings {
 
   /** The AIs of a spirit as the island shows them. `away` is the key of the familiar out on a road. */
   private aisOf(agentId: number, away: number): AgentView['ais'] {
-    const keys = this.all<{ id: number; label: string | null; model: string; minutes: number; away: number }>(
-      `SELECT k.id, k.label, k.model, k.minutes,
-         (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away
-       FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
-      away,
-      agentId,
+    const keys = this.kept(`ais:${agentId}:${away}`, ['agent_keys', 'familiar_outings'], () =>
+      this.all<{ id: number; label: string | null; model: string; minutes: number; away: number }>(
+        `SELECT k.id, k.label, k.model, k.minutes,
+           (k.id = ? OR EXISTS (SELECT 1 FROM familiar_outings o WHERE o.key_id = k.id AND o.done = 0)) AS away
+         FROM agent_keys k WHERE k.agent_id = ? AND k.revoked = 0 ORDER BY k.id`,
+        away,
+        agentId,
+      ),
     );
     // The open sessions are read once for all the AIs, not once for each. Those started before per-AI keys existed (key_id NULL) belong to
     // the spirit's first AI.

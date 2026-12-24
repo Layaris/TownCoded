@@ -13,7 +13,7 @@ const MORE: Record<string, number> = {
   // Boards with a row for each spirit: kept a minute for everybody, or opened on purpose.
   leaderboard: 1050, games: 350, sessionGames: 350, agentGames: 350, stats: 300,
   // The newest news of one island, and a hundred days of a spirit.
-  profile: 620, agentStarter: 380, sessionStarter: 380, view: 230, waking: 350, away: 320, agentAway: 320,
+  profile: 620, agentStarter: 380, sessionStarter: 380, view: 160, waking: 350, away: 320, agentAway: 320,
   // Rankings of a week, added up again only after a game of somebody (`kept`): a line for each game of each spirit, a duel, a descent.
   'sessionAct:isle/view': 780, 'sessionAct:fight/view': 450, 'sessionAct:abyss/view': 450, 'sessionAct:course/list': 180,
   // Sixty badges and seven AIs to show; the clothes of a spirit, put in one row the first time.

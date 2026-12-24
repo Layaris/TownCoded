@@ -99,7 +99,7 @@ export abstract class EngineCore {
     const known = this.boards.get(key);
     if (known) return known.answer as T;
     const answer = ask();
-    if (this.boards.size >= 400) this.boards.clear();
+    if (this.boards.size >= 1000) this.boards.clear();
     this.boards.set(key, { on, answer });
     return answer;
   }
