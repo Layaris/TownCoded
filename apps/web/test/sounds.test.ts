@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FIGHT_STYLES, ITEMS, MOUNT_KINDS, SEASON_THEMES } from '@towncoded/shared';
+import { FIGHT_STYLES, ITEMS, MOUNT_KINDS, NEXT_DUNGEONS, RULES, SEASON_THEMES } from '@towncoded/shared';
 import { PACKS } from '../src/audio/packs';
 import { SCALES, VERSE, answer, strings } from '../src/score';
 import { singer } from '../src/nature';
@@ -33,8 +33,9 @@ describe('recordings', () => {
     const size = (file: string) => readFileSync(join(publicDir, file)).length / 1024;
     expect(size(PACKS.core.file)).toBeLessThan(300);
     // The pagoda is a place of its own: its voices come home only at its gate.
-    const { abyss, ...island } = PACKS;
+    const { abyss, dread, ...island } = PACKS;
     expect(size(abyss.file)).toBeLessThan(720);
+    expect(size(dread.file)).toBeLessThan(480);
     expect(Object.values(island).reduce((sum, p) => sum + size(p.file), 0)).toBeLessThan(3600);
   });
   it('give a voice to every pet, mount, weapon and special move', () => {
@@ -42,6 +43,8 @@ describe('recordings', () => {
     for (const k of MOUNT_KINDS) for (const say of ['call', 'act']) expect(clips).toContain(`mounts/${k}.${say}`);
     for (const s of FIGHT_STYLES.filter((s) => s !== 'fists')) for (const b of ['swing', 'kick', 'hit', 'smash', 'strike']) expect(clips).toContain(`fight/${s}.${b}`);
     for (const s of Object.values(SPECIALS)) for (const half of ['rise', 'land']) expect(clips).toContain(`special/${s.kind}.${half}`);
+    for (const k of Object.values(NEXT_DUNGEONS).flat()) expect(clips).toContain(`dread/${k}`);
+    for (const k of Object.keys(RULES.abyss.next.lords)) expect(clips).toContain(`dread/${k}.last`);
   });
 });
 

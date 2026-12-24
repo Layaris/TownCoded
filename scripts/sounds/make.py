@@ -544,6 +544,7 @@ SOUNDS['music/wind.loop'] = (-24, 1, windbed)
 # The animals have a file of their own.
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'beasts.py')).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nature.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dread.py')).read())
 
 def build(name):
     db, takes, fn = SOUNDS[name]

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { AbyssBoss, PalKind } from '@towncoded/shared';
+import { NEXT_DUNGEONS, RULES, type AbyssBoss, type FoeKind, type NextFoe, type NextLord, type PalKind } from '@towncoded/shared';
 import { ready, sfxOn, strike, takesOf, type Playing } from './audio/mixer';
 import type { Clip } from './audio/packs';
 import { setPace } from './sound';
@@ -23,6 +23,10 @@ export function palSound(kind: PalKind): void {
   abyssSound('unison', 0.6);
   void ready('pets').then(() => strike(VOICES[kind], 1, { gain: 1.4, echo: 0.3 }));
 }
+/** The monsters of the dungeons to come have voices in a pack of their own: it comes home the first time one of them is met. */
+const NEXT: ReadonlySet<string> = new Set<FoeKind>(Object.values(NEXT_DUNGEONS).flat());
+const isNext = (k: string): k is NextFoe | NextLord => NEXT.has(k), isNextLord = (k: string): k is NextLord => k in RULES.abyss.next.lords;
+const dread = (clip: Extract<Clip, `dread/${string}`>, x: number, z: number, near = hearing(x, z)) => strike(clip, near, { vary: 0.05, pan: aside(x, z), echo: 0.28 });
 const BOSSES: ReadonlySet<string> = new Set<AbyssBoss>(['kappa', 'nurikabe', 'bakeneko', 'jorogumo', 'tengu', 'umibozu']);
 
 /** What is heard of everything that is not a blow. */
@@ -39,13 +43,15 @@ function commotion() {
     } else if (e.k === 'foe') {
       if (BOSSES.has(e.kind)) {
         if (e.like === undefined) abyssSound(e.kind as AbyssBoss, 0.95);
-      } else if (e.kind === 'red' || e.kind === 'blue') at('oni', e.x, e.z);
+      } else if (isNext(e.kind)) dread(`dread/${e.kind}`, e.x, e.z, isNextLord(e.kind) ? 0.95 : undefined);
+      else if (e.kind === 'red' || e.kind === 'blue') at('oni', e.x, e.z);
       else at('foe', e.x, e.z);
     } else if (e.k === 'dead') {
       const f = p.fallen.find((o) => o.slot === e.slot);
       if (!f) return;
       if (e.how === 'burst') at('burst', f.at.x, f.at.z);
       else if (e.how === 'fall') at('fall', f.at.x, f.at.z);
+      else if (isNextLord(f.kind)) dread(`dread/${f.kind}.last`, f.at.x, f.at.z, 0.95);
       else at('gone', f.at.x, f.at.z, BOSSES.has(f.kind) ? 1.8 : 1);
     } else if (e.k === 'crack') {
       if (now - cracked < 120) return;
@@ -55,7 +61,10 @@ function commotion() {
       if (e.gone) abyssSound('fall', 0.55);
     } else if (e.k === 'phase') {
       abyssSound('open', 0.6);
-      for (const f of p.foes.values()) if (BOSSES.has(f.kind)) return abyssSound(f.kind as AbyssBoss, 0.95);
+      for (const f of p.foes.values()) {
+        if (BOSSES.has(f.kind)) return abyssSound(f.kind as AbyssBoss, 0.95);
+        if (isNextLord(f.kind)) return void dread(`dread/${f.kind}`, f.at.x, f.at.z, 0.95);
+      }
     } else if (e.k === 'word') {
       if (e.what === 'exposed') abyssSound('exposed', 0.9);
       else if (e.what === 'rage' || e.what === 'rise') abyssSound('oni', 0.9);
