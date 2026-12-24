@@ -1,5 +1,5 @@
 // Development-only page (not part of the production build): the stages that need an account, without a server.
-//   /rooms.html?show=home&floor=0..2&x=1   &show=taiko   &show=bow   &show=court   (&dark=1 for the night, &lite=1, &season=yuki)
+//   /rooms.html?show=home&floor=0..2&x=1   &show=taiko   &show=bow   &show=court   &show=graves&n=9   (&dark=1 for the night, &lite=1, &season=yuki)
 import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HOME_ROOMS, townWeek } from '@towncoded/shared';
@@ -9,6 +9,7 @@ import { HomeWalk, OPENING, preload, reachOf } from '../three/HomeWalk';
 import { homePlan } from '../three/homePlan';
 import { enterHome } from '../three/indoors';
 import { ClanCourtyard } from '../three/ClanCourtyard';
+import { GraveyardStage } from '../three/GraveyardStage';
 import { TaikoScene } from '../three/TaikoScene';
 import { YabusameScene } from '../three/YabusameScene';
 import { newDrumming } from '../three/taiko';
@@ -43,6 +44,11 @@ function Stage() {
   const [d] = useState(() => newDrumming(week)), [g] = useState(() => newGallop(week));
   if (show === 'taiko') return <TaikoScene d={d} world={world} agent={me} lite={lite} onReady={() => {}} />;
   if (show === 'bow') return <YabusameScene g={g} world={world} agent={me} lent lite={lite} onReady={() => {}} />;
+  if (show === 'graves') {
+    const ais = ['claude', 'chatgpt', 'gemini', 'copilot', 'cursor', 'grok', 'mistral', 'other'], n = Number(query.get('n') ?? 9);
+    const tombs = Array.from({ length: n }, (_, i) => ({ id: i, label: null, model: ais[i % ais.length]!, minutes: [50, 900, 9000, 90000][i % 4]!, bornAt: 0, diedAt: 1, spirit: { handle: ME, name: 'Prova' } }));
+    return <GraveyardStage tombs={tombs} selected={1} onSelect={() => {}} labels={(t) => t.model} cols={Number(query.get('cols') ?? 6)} />;
+  }
   return <ClanCourtyard visible clan={{ tag: 'PRV', color: '#3e63dd', emblem: 'crane', buildings: ['dojo', 'onsen', 'pond'], ribbons: { cup: 1 } } as never} />;
 }
 await loadWords(initialLang());

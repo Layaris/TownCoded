@@ -66,7 +66,7 @@ export function GraveyardStage({
         <SkyDome light={moonlight} night={1} still={still} moonTurn={Math.PI + .24} moonSize={2.1} />
         <fog attach="fog" args={['#3f4880', camZ + depth + 3, camZ + depth + 34]} />
         {/* A clear full moon: the stones must be readable, only the sky says it is night. */}
-        <hemisphereLight args={['#cfd8ff', '#56677a', 1.12]} />
+        <hemisphereLight args={['#c3ccff', '#4c5b78', .86]} />
         <directionalLight position={[-5, 9, 7]} intensity={1.6} color="#d3ddff" castShadow shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-14} shadow-bias={-0.0008} />
         <directionalLight position={[6, 5, -9]} intensity={1.3} color="#a9b6ff" />
@@ -77,14 +77,9 @@ export function GraveyardStage({
           <Vox key={i} model={`tree:${kind}:sakura`} parts={() => treeParts(kind, 'sakura', 'medium')} rotation={[0, i * 1.9, 0]} scale={size}
             position={[side * (width / 2 + .5), 0, back === 0 ? -.9 : -depth - back]} />
         ))}
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <Vox model="decor:stone_lantern:grave" parts={() => decorParts('stone_lantern')} position={[side * (width / 2 - 0.6), 0, 0.2]} />
-            <sprite position={[side * (width / 2 - 0.6), 0.8, 0.2]} scale={[1.9, 1.9, 1]}>
-              <spriteMaterial map={glowTexture()} color="#ffc27a" transparent opacity={0.5} depthWrite={false} />
-            </sprite>
-          </group>
-        ))}
+        {[-1, 1].map((side) => <Vox key={side} model="decor:stone_lantern:grave" parts={() => decorParts('stone_lantern')} position={[side * (width / 2 - 0.6), 0, 0.2]} />)}
+        <Candles tombs={n} cols={cols} lanterns={width / 2 - 0.6} still={still} />
+        <Mist width={width} depth={depth} still={still} />
         {tombs.map((t, i) => {
           const [x, z] = tombSpot(i, n, cols);
           return <Grave key={t.id} tomb={t} x={x} z={z} index={i} selected={selected === t.id} onSelect={onSelect} label={n <= cols * 2 || selected === t.id ? labels(t) : null} />;
@@ -120,7 +115,7 @@ function meadow(width: number, depth: number) {
     return { a, d: (c ** 3.4 + s ** 3.4) ** (-1 / 3.4) * (.97 + random() * .07) };
   });
   const edge = roundCoast(coast, 3);
-  const top = turf(edge, .15, 'graveyard:turf', '#8fb58c', 60), rock = cliffs(edge, 2.6 + Math.min(w, long) * .3, 'graveyard:cliffs', 1.15);
+  const top = turf(edge, .15, 'graveyard:turf', '#769f8c', 60), rock = cliffs(edge, 2.6 + Math.min(w, long) * .3, 'graveyard:cliffs', 1.15);
   // Moonlight is kind to the grass and hard on the stone: a shade darker, a little lilac.
   const night = rock.getAttribute('color');
   for (let i = 0; i < night.count; i++) night.setXYZ(i, night.getX(i) * .56, night.getY(i) * .55, night.getZ(i) * .66);
@@ -150,7 +145,7 @@ function garden(width: number, depth: number) {
   for (let i = 0; i < width * (depth + 4) * 12; i++) {
     const x = (random() * 2 - 1) * w, z = back + random() * (front - back + .4), tall = .1 + random() * .13;
     if (Math.abs(x) < .5 || !inside(x, z)) continue;
-    put(tuftShape(5), x, -.005, z, random() * 6, [tall * 1.3, tall, tall * 1.3], ['#8dbb80', '#a4c98d', '#7cab7c', '#b7cf97'][i % 4]!);
+    put(tuftShape(5), x, -.005, z, random() * 6, [tall * 1.3, tall, tall * 1.3], ['#76a583', '#8bb38c', '#68977f', '#9ab797'][i % 4]!);
     if (i % 17 === 0) put(flowerShape(), x + .05, .13 + random() * .05, z + .05, random() * 6, [.1, .1, .1], ['#f3eaff', '#ffd7ea', '#cfdcff'][i % 3]!);
   }
   for (let i = 0; i < 9; i++) {
@@ -236,6 +231,60 @@ function Grave({ tomb, x, z, index, selected, onSelect, label }: { tomb: TombVie
       )}
     </group>
   );
+}
+
+/** The light of the two lanterns and of a candle on each grave: the flames in one mesh, and what they lay on the grass in the same. */
+function Candles({ tombs, cols, lanterns, still }: { tombs: number; cols: number; lanterns: number; still: boolean }) {
+  const { shape, paint } = useMemo(() => {
+    const at: number[] = [], size: number[] = [], corner: number[] = [], index: number[] = [];
+    // `flat`: 1 lies on the grass, 0 looks at the eye.
+    const light = (x: number, y: number, z: number, r: number, flat: number, much: number) => {
+      const from = at.length / 3;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { at.push(x, y, z); size.push(r, flat, much, (x * 7.3 + z * 3.1) % 6.28); corner.push(u, v); }
+      index.push(from, from + 1, from + 2, from, from + 2, from + 3);
+    };
+    for (const side of [-1, 1]) { light(side * lanterns, .03, .2, 2.8, 1, .55); light(side * lanterns, .84, .2, 1.1, 0, .5); light(side * lanterns, .84, .2, .17, 0, .8); }
+    for (let i = 0; i < tombs; i++) {
+      const [x, z] = tombSpot(i, tombs, cols);
+      light(x, .035, z + .75, 1.0, 1, .42);
+      for (const side of [-.2, .2]) { light(x + side, .30, z + .70, .30, 0, .38); light(x + side, .27, z + .70, .06, 0, 1.); }
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('size', new THREE.Float32BufferAttribute(size, 4)); shape.setAttribute('corner', new THREE.Float32BufferAttribute(corner, 2));
+    shape.setIndex(index);
+    const paint = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { clock: { value: 0 } },
+      vertexShader: `attribute vec4 size; attribute vec2 corner; uniform float clock; varying vec3 it;
+        void main() {
+          float shake = .88 + .08 * sin(clock * 7. + size.w * 3.) + .06 * sin(clock * 12.7 + size.w * 5.);
+          it = vec3(corner, size.z * shake); vec3 p = position + vec3(corner.x, 0., corner.y) * size.x * size.y;
+          vec4 c = modelViewMatrix * vec4(p, 1.); c.xy += corner * vec2(1., mix(1., 1.7, step(size.x, .23))) * size.x * (1. - size.y); c.z += .12 * (1. - size.y); gl_Position = projectionMatrix * c;
+        }`,
+      fragmentShader: `varying vec3 it; void main() { float r = length(it.xy), k = max(0., 1. - r); gl_FragColor = vec4(mix(vec3(1., .50, .18), vec3(1., .84, .52), k * k * k) * k * k * it.z, 1.); }`,
+    });
+    return { shape, paint };
+  }, [tombs, cols, lanterns]);
+  useEffect(() => () => { shape.dispose(); paint.dispose(); }, [shape, paint]);
+  useFrame(({ clock }) => { if (!still) paint.uniforms.clock!.value = clock.elapsedTime; });
+  return <mesh geometry={shape} material={paint} frustumCulled={false} renderOrder={3} />;
+}
+
+/** Mist that lies low among the graves and spills over the edge: two sheets that drift. */
+function Mist({ width, depth, still }: { width: number; depth: number; still: boolean }) {
+  const paint = useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { clock: { value: 0 }, grain: { value: noiseTexture() } },
+    vertexShader: 'varying vec3 at; varying vec2 k; void main() { at = (modelMatrix * vec4(position, 1.)).xyz; k = uv * 2. - 1.; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.); }',
+    fragmentShader: `varying vec3 at; varying vec2 k; uniform float clock; uniform sampler2D grain;
+      void main() {
+        vec2 p = at.xz * .045 + at.y; float a = texture2D(grain, p + vec2(clock * .006, clock * .002)).r, b = texture2D(grain, p * 2.3 - vec2(clock * .009, 0.)).g;
+        float thick = smoothstep(.42, .86, a * .72 + b * .36) * smoothstep(1., .55, length(k));
+        gl_FragColor = vec4(mix(vec3(.46, .50, .80), vec3(.80, .85, 1.), a), thick * .24);
+        #include <colorspace_fragment>
+      }`,
+  }), []);
+  useEffect(() => () => paint.dispose(), [paint]);
+  useFrame(({ clock }) => { if (!still) paint.uniforms.clock!.value = clock.elapsedTime; });
+  return <>{[.10, .34].map((y) => <mesh key={y} material={paint} position={[0, y, -depth / 2]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}><planeGeometry args={[width + 7, depth + 9]} /></mesh>)}</>;
 }
 
 /** The flame of a hitodama: a round heart that burns white, a tail that rises and tears, a wide faint light around. */
