@@ -234,11 +234,11 @@ export class EngineGame extends EngineRings {
 
   protected islandCount(): number {
     // Islands are numbered one after the other and never taken away: the last number is how many they are, and it is one row to read.
-    return Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM islands`)!.n);
+    return this.still('islands', () => Number(this.get<{ n: number }>(`SELECT COALESCE(MAX(id), 0) AS n FROM islands`)!.n));
   }
 
   protected plotsTaken(islandId: number): number {
-    return Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM plots WHERE island_id = ?`, islandId)!.n);
+    return this.still(`plots:${islandId}`, () => Number(this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM plots WHERE island_id = ?`, islandId)!.n));
   }
 
   /** Gives the owner a plot, founding a free island if needed. Returns null when the owner must wait. */
@@ -266,7 +266,7 @@ export class EngineGame extends EngineRings {
   }
 
   protected islandRings(islandId: number): number {
-    return Number(this.get<{ r: number }>(`SELECT rings AS r FROM islands WHERE id = ?`, islandId)?.r ?? 0);
+    return this.still(`rings:${islandId}`, () => Number(this.get<{ r: number }>(`SELECT rings AS r FROM islands WHERE id = ?`, islandId)?.r ?? 0));
   }
 
   /** Plots an island holds now (it grows with its rings of land). */
@@ -378,14 +378,16 @@ export class EngineGame extends EngineRings {
   }
 
   protected voteCounts(islandId: number): Record<string, number> {
-    const out: Record<string, number> = {};
-    for (const r of this.all<{ work_id: string; n: number }>(
-      `SELECT v.work_id, COUNT(*) AS n FROM votes v JOIN agents a ON a.id = v.agent_id
-       JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? GROUP BY v.work_id`,
-      islandId,
-    ))
-      out[r.work_id] = Number(r.n);
-    return out;
+    return this.still(`votes:${islandId}`, () => {
+      const out: Record<string, number> = {};
+      // From the homes of the island to their votes (never the votes of the whole town), and counted here: a GROUP BY reads each of them twice.
+      for (const { work_id } of this.all<{ work_id: string }>(
+        `SELECT v.work_id FROM plots p CROSS JOIN agents a ON a.owner_id = p.owner_id CROSS JOIN votes v ON v.agent_id = a.id WHERE p.island_id = ?`,
+        islandId,
+      ).sort((x, y) => (x.work_id < y.work_id ? -1 : 1)))
+        out[work_id] = (out[work_id] ?? 0) + 1;
+      return out;
+    });
   }
 
   /** Moves treasury Ki into the active work, completing works as they are paid. */
@@ -4627,15 +4629,18 @@ export class EngineGame extends EngineRings {
     const week = weekNumber(this.now(), this.tz);
     const row = this.get<{ need: string; got: string; done_at: number | null }>(`SELECT need, got, done_at FROM island_orders WHERE island_id = ? AND week = ?`, islandId, week);
     if (row) return { week, need: safeJson(row.need, {}), got: safeJson(row.got, {}), done_at: row.done_at };
-    const counts = new Map<string, number>();
-    for (const r of this.all<{ categories: string; workshop_trade: string | null }>(
-      `SELECT a.categories, a.workshop_trade FROM plots p JOIN agents a ON a.owner_id = p.owner_id
-        WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
-      islandId,
-    )) {
-      const t = tradeOf(r) ?? 'other';
-      counts.set(t, (counts.get(t) ?? 0) + 1);
-    }
+    const counts = this.still(`trades:${islandId}`, () => {
+      const n = new Map<string, number>();
+      for (const r of this.all<{ categories: string; workshop_trade: string | null }>(
+        `SELECT a.categories, a.workshop_trade FROM plots p JOIN agents a ON a.owner_id = p.owner_id
+          WHERE p.island_id = ? AND a.merged_into IS NULL AND a.revoked = 0`,
+        islandId,
+      )) {
+        const t = tradeOf(r) ?? 'other';
+        n.set(t, (n.get(t) ?? 0) + 1);
+      }
+      return n;
+    });
     const need: Record<string, number> = {};
     for (const [t, n] of [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, RULES.orderTrades)) {
       need[t] = Math.max(RULES.orderMinPieces, n * RULES.orderPiecesPerWorkshop);
@@ -5242,7 +5247,7 @@ export class EngineGame extends EngineRings {
       out.push({ key: `${r.game}:${r.round}`, kind: r.game, at: Number(r.round), stake: Number(r.stake), ki: Number(r.ki), tickets: Number(r.n), winner });
     }
     for (const b of this.all<{ id: number; game: string; pick: string; stake: number; payout: number | null; at: number }>(
-      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY id DESC LIMIT 20`,
+      `SELECT id, game, pick, stake, payout, at FROM bets WHERE agent_id = ? AND by_ai = 1 AND game IN ('rps', 'dice', 'crate') AND at >= ? ORDER BY at DESC, id DESC LIMIT 20`,
       agentId,
       since,
     ))
@@ -6187,7 +6192,9 @@ export class EngineGame extends EngineRings {
 
   album(ownerId: number | null): Record<string, number> {
     if (ownerId == null) return {};
-    return Object.fromEntries(this.all<{ entry: string; count: number }>(`SELECT entry, count FROM album WHERE owner_id = ?`, ownerId).map((r) => [r.entry, Number(r.count)]));
+    return this.still(`album:${ownerId}`, () =>
+      Object.fromEntries(this.all<{ entry: string; count: number }>(`SELECT entry, count FROM album WHERE owner_id = ?`, ownerId).map((r) => [r.entry, Number(r.count)])),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -8950,15 +8957,13 @@ export class EngineGame extends EngineRings {
     const stickersSince = this.now() - RULES.guestbookDays * 86_400_000;
     const stickersOf = (ownerId: number) =>
       this.all<{ sticker: string }>(
-        `SELECT g.sticker FROM guestbook g JOIN agents a ON a.id = g.visitor_agent
-          WHERE g.host_owner = ? AND g.at > ? AND a.merged_into IS NULL ORDER BY g.at DESC, g.id DESC LIMIT 3`,
+        `SELECT sticker FROM guestbook WHERE host_owner = ? AND at > ? ORDER BY at DESC LIMIT 3`,
         ownerId,
         stickersSince,
       ).map((r) => r.sticker);
     const residents = this.all<AgentRow>(
-      `SELECT a.* FROM agents a JOIN plots p ON p.owner_id = a.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL ORDER BY a.id`,
-      islandId,
-    );
+      `SELECT a.* FROM plots p CROSS JOIN agents a ON a.owner_id = p.owner_id WHERE p.island_id = ? AND a.merged_into IS NULL`, islandId,
+    ).sort((x, y) => x.id - y.id);
     // Same first non-revoked spirit as the former per-plot garden query (ordered by id).
     const gardeners = new Map<number, AgentRow>();
     for (const a of residents) if (!a.revoked && !gardeners.has(a.owner_id!)) gardeners.set(a.owner_id!, a);
@@ -9079,15 +9084,17 @@ export class EngineGame extends EngineRings {
   }
 
   feed(islandId: number | null, limit = 30): FeedEvent[] {
-    // Two short walks along the index, then joined: asked with an OR, every event of the island was read each time.
+    // Two short walks along the index: asked with an OR, every event of the island was read each time. The second stops where the first ended,
+    // because what is older than the oldest of the first is not shown.
     const most = Math.min(Math.max(1, limit), 100);
-    const last = (where: string) => `SELECT * FROM (SELECT id, type, at, data, agent_id FROM events WHERE island_id ${where} ORDER BY id DESC LIMIT ?)`;
-    const rows = this.all<{ id: number; type: string; at: number; data: string; handle: string | null; name: string | null }>(
-      `SELECT e.id, e.type, e.at, e.data, a.handle, a.name
-         FROM (SELECT * FROM (${last('= ?')} UNION ALL ${last('IS NULL')}) ORDER BY id DESC LIMIT ?) e
-         LEFT JOIN agents a ON a.id = e.agent_id ORDER BY e.id DESC`,
-      islandId, most, most, most,
-    );
+    type Told = { id: number; type: string; at: number; data: string; agent_id: number | null };
+    const last = (where: string, from: number, ...of: SqlValue[]) =>
+      this.all<Told>(`SELECT id, type, at, data, agent_id FROM events WHERE island_id ${where} AND id > ? ORDER BY id DESC LIMIT ?`, ...of, from, most);
+    const here = islandId == null ? [] : last('= ?', 0, islandId);
+    const everywhere = last('IS NULL', here.length < most ? 0 : Number(here[most - 1]!.id));
+    const told = [...here, ...everywhere].sort((x, y) => y.id - x.id).slice(0, most);
+    const names = this.namesOf(told.map((e) => e.agent_id));
+    const rows = told.map((e) => ({ ...e, handle: names.get(Number(e.agent_id))?.handle ?? null, name: names.get(Number(e.agent_id))?.name ?? null }));
     return rows.map((r) => ({
       id: Number(r.id),
       type: r.type,

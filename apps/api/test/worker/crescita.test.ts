@@ -12,9 +12,9 @@ const MORE: Record<string, number> = {
   // Boards with a row for each spirit: kept a minute for everybody, or opened on purpose.
   leaderboard: 800, games: 350, sessionGames: 350, agentGames: 350, stats: 300,
   // The newest news of one island, and a hundred days of a spirit.
-  profile: 620, 'sessionAct:isle/view': 200, agentStarter: 380, sessionStarter: 380, view: 330, waking: 420, away: 320, agentAway: 320,
+  profile: 620, 'sessionAct:isle/view': 200, agentStarter: 380, sessionStarter: 380, view: 230, waking: 280, away: 320, agentAway: 320,
   // Sixty badges and seven AIs to show; the clothes of a spirit, put in one row the first time.
-  me: 200, sessionActivities: 240,
+  me: 160, sessionActivities: 240, agentActivities: 120,
   // The last sales of one thing.
   marketHistory: 1100, treasury: 300,
 };
@@ -92,7 +92,7 @@ it('no action costs more because the town is big and old', { timeout: 60_000 }, 
     // passed at night and failed in the morning, and with it no release could go out.
     cost('clock', () => w.engine.tick(), 480, 20);
     sql.exec(`UPDATE meta SET value = '0' WHERE key = 'last_cleanup'`);
-    cost('hourly', () => w.engine.tick(), 900, 20);
+    cost('hourly', () => w.engine.tick(), 500, 20);
 
     const cx = { session, token, ip: '1.1.1.1' };
     const signal = (status: string, key: string) => () => w.dispatch('signal', cx, { status, category: 'code', sessionKey: key });

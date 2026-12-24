@@ -138,6 +138,33 @@ export abstract class EngineCore {
   }
   /** Rows changed so far. */
   private changes = 0;
+  private told = new Map<string, unknown>();
+  private toldAt = 0;
+  /**
+   * An answer that holds until a row changes. The same small questions come several times in one view, and again from each of the views that an
+   * AI or a page opens one after the other. Only for what comes from the database alone: never something that depends on the hour.
+   */
+  protected still<T>(key: string, ask: () => T): T {
+    if (this.toldAt !== this.changes) {
+      this.told.clear();
+      this.toldAt = this.changes;
+    }
+    if (this.told.has(key)) return this.told.get(key) as T;
+    const answer = ask();
+    if (this.toldAt === this.changes) this.told.set(key, answer);
+    return answer;
+  }
+  /** Handle and name of some spirits, asked once each: with a JOIN the same few spirits are read again for every row. */
+  protected namesOf(ids: Iterable<number | null>): Map<number, { handle: string; name: string }> {
+    const known = this.still('names', () => new Map<number, { handle: string; name: string }>());
+    const missing = [...new Set(ids)].filter((id): id is number => id != null && !known.has(id));
+    for (let i = 0; i < missing.length; i += 90) {
+      const some = missing.slice(i, i + 90);
+      for (const a of this.all<{ id: number; handle: string; name: string }>(`SELECT id, handle, name FROM agents WHERE id IN (${some.map(() => '?').join(', ')})`, ...some))
+        known.set(Number(a.id), { handle: a.handle, name: a.name });
+    }
+    return known;
+  }
   /** Executes a write and returns how many rows it changed (SQLite `changes()`). */
   protected run(q: string, ...b: SqlValue[]): number {
     this.rows(q, b);
@@ -187,7 +214,9 @@ export abstract class EngineCore {
   }
 
   /** Writes were rolled back: what was remembered in the middle of them never was. */
-  protected undone(): void {}
+  protected undone(): void {
+    this.toldAt = -1;
+  }
 
   /** Called when a transaction is about to end (or to open another inside): what was kept to be written once is written now. */
   protected settle(): void {}
