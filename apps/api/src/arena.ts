@@ -1,4 +1,4 @@
-import { ARENA_PLACE, ROOM_LETTERS, Fight, RULES, readGuest, readMove, readPick, readStep, roomOf, type ArenaAsk, type ArenaBody, type ArenaNo, type ArenaPlayer, type FightClassNews, type Side } from '@towncoded/shared';
+import { ROOM_LETTERS, Fight, RULES, readGuest, readMove, readPick, readStep, readTogether, roomOf, type ArenaAsk, type ArenaBody, type ArenaNo, type ArenaPlayer, type FightClassNews, type FightMessage, type GuestsMessage, type Side } from '@towncoded/shared';
 import { GameError } from './engine/types.js';
 import { odd } from './odd.js';
 
@@ -14,6 +14,8 @@ export interface Fencer {
   key: string;
   /** A signed-in human; null for a guest. */
   owner: number | null;
+  /** Where they walk, with everybody else. */
+  island: number;
   ip: string;
 }
 /** A signed-in human with the site open: who a guest can challenge on the island. */
@@ -45,6 +47,14 @@ export interface ArenaDoors {
   fencers(): Fencer[];
   tell(id: string, message: unknown): void;
   toOwner(owner: number, message: unknown): void;
+  /** To every page looking at an island. */
+  toIsland(island: number, message: unknown): void;
+  /** Where whoever arrives finds most people on foot. */
+  meeting(): number;
+  /** What a duel must know of an island. From the view kept for the pages, never a question to the database. */
+  place(island: number): { rings: number; homes: number[] };
+  /** Remembers on its line that somebody is on another island now. */
+  moved(who: Fencer): void;
   /** From memory only: a guest must never make the database read. */
   islanders(): Islander[];
   /** In a duel, a game or the pagoda. */
@@ -52,19 +62,24 @@ export interface ArenaDoors {
   allow(key: string, max: number, ms: number): boolean;
 }
 
+/** Who loses the line outside of a duel can come back as the same guest for this long. */
+const BACK_MS = 90_000;
 const SMALL = 'abcdefghijkmnpqrstuvwxyz23456789';
 const quiet = (f: Fencer) => ({ handle: f.body.handle, name: f.body.name });
 
 /**
- * The duels of who has no spirit, against each other or against a player. It has no door towards the engine on purpose: no Ki, no
- * experience, no ranking, no bets, not a row read or written. Everything lives in memory and in the sockets.
+ * Guests on the island: who has no spirit walks among the others and duels with them or with a player. It has no door towards the engine on
+ * purpose: no Ki, no experience, no ranking, no bets, not a row read or written. Everything lives in memory and in the sockets.
  */
 export class Arena {
   private asks = new Map<number, Ask>();
   private live = new Map<number, Live>();
   /** Pairs that must wait, and players of the island who want to be left alone, until when. */
   private hush = new Map<string, number>();
-  private last = Math.floor(Math.random() * 1e6);
+  /** Never the number of a duel of the players, told on the same lines (`FightHall`). */
+  private last = 1e9 + Math.floor(Math.random() * 1e6);
+  /** Guests just gone, by their key. */
+  private left = new Map<string, { who: Fencer; until: number }>();
   private seen = '';
 
   constructor(private readonly doors: ArenaDoors) {}
@@ -83,6 +98,9 @@ export class Arena {
     return [...this.live.values()].some((l) => l.who.some((w) => w.owner === owner));
   }
   inDuel = (id: string) => !!this.of(id);
+  /** For a page that opens: who walks on its island, and the duels there. */
+  bodies = (island: number): GuestsMessage => ({ type: 'guests', all: this.doors.fencers().filter((f) => f.island === island).map((f) => f.body) });
+  current = (island: number): FightMessage[] => [...this.live.values()].filter((l) => l.fight.island === island).map((l) => ({ type: 'fight', f: l.fight.view(this.doors.now()) }));
 
   /**
    * Somebody says who they are. `member` is the spirit of a signed-in human, looked up by the world. Returns the one to write on the socket, or
@@ -94,23 +112,35 @@ export class Arena {
       const back = l.who.find((w) => (member ? w.owner === member.owner : w.owner == null && w.key === raw.key));
       if (back) return back;
     }
+    if (member && this.doors.busy(member.owner)) return 'busy';
     const guest = member ? null : readGuest(raw.guest);
     if (!member && !guest) return 'name';
+    const fencers = this.doors.fencers(), now = this.doors.now();
+    const want = roomOf(raw.room), ask = raw.ask == null ? undefined : this.asks.get(Number(raw.ask));
+    // Whoever comes for somebody arrives where they are.
+    const island = (want && fencers.find((f) => f.room === want)?.island) || (raw.with != null && fencers.find((f) => f.body.handle === raw.with)?.island) || ask?.from.island || this.doors.meeting();
+    // The network blinked: the same guest again, under the same name on the head.
+    const old = member || typeof raw.key !== 'string' ? undefined : fencers.find((f) => f.owner == null && f.key === raw.key) ?? this.left.get(raw.key)?.who;
+    if (old && old.body.name === guest!.name) {
+      this.left.delete(old.key);
+      return old;
+    }
+    for (const [k, l] of this.left) if (l.until < now) this.left.delete(k);
     const id = this.doors.word(SMALL, 10);
     const body: ArenaBody = member?.body ?? { handle: `guest~${id}`, aura: guest!.worn.aura, style: 'fists', guest: true, name: guest!.name, look: guest!.look, worn: guest!.worn };
-    const taken = new Set(this.doors.fencers().map((f) => f.room));
+    const taken = new Set(fencers.map((f) => f.room));
     let room = roomOf(raw.mine);
     // Kept from before, so an invitation already sent still works.
     while (!room || taken.has(room)) room = this.doors.word(ROOM_LETTERS, 6);
-    return { id, body, room, want: roomOf(raw.room), key: this.doors.word(SMALL, 24), owner: member?.owner ?? null, ip };
+    return { id, body, room, want, key: this.doors.word(SMALL, 24), owner: member?.owner ?? null, island, ip };
   }
-  /** The line of `me` is ready to be spoken to. `ask`: the challenge it comes to answer. */
-  entered(me: Fencer, ask: unknown): void {
-    this.doors.tell(me.id, { type: 'arena_in', me: me.body, room: me.room, key: me.key });
+  /** The line of `me` is ready to be spoken to. `ask`: the challenge it comes to answer; `with`: the guest it comes to challenge. */
+  entered(me: Fencer, { ask, with: rival }: { ask?: unknown; with?: unknown }): void {
+    this.doors.tell(me.id, { type: 'arena_in', me: me.body, room: me.room, key: me.key, island: me.island });
+    this.doors.toIsland(me.island, { type: 'guest', body: me.body } satisfies GuestsMessage);
     const at = this.of(me.id);
     if (at) {
       const now = this.doors.now();
-      this.doors.tell(me.id, { type: 'arena_rival', rival: at.live.who[at.side ? 0 : 1].body });
       at.live.fight.arrive(at.side, now);
       return;
     }
@@ -122,6 +152,10 @@ export class Arena {
       if (from) return this.start(a.id, from, me);
     }
     if (ask != null) return this.no(me.id, 'gone');
+    if (rival != null) {
+      const to = this.doors.fencers().find((f) => f.body.handle === rival && f.id !== me.id);
+      return to ? this.challenge(me, to) : this.no(me.id, 'gone');
+    }
     // A friend's word, on either side: whoever arrives second makes the challenge start.
     const all = this.doors.fencers().filter((f) => f.id !== me.id);
     const host = me.want ? all.find((f) => f.room === me.want) : undefined;
@@ -215,14 +249,17 @@ export class Arena {
     }
     const now = this.doors.now();
     const who: [Fencer, Fencer] = [a, b];
-    const both = (m: unknown) => who.forEach((f) => this.doors.tell(f.id, m));
-    const { island, rings, homes } = ARENA_PLACE;
+    const island = a.island, { rings, homes } = this.doors.place(island);
     const info = ({ body: { handle, name, aura, style, move } }: Fencer) => ({ handle, name, aura, style, ...(move ? { move } : {}) });
-    const fight = new Fight(id, island, rings, info(a), info(b), now, (f, e) => both({ type: 'fight', f, ...(e ? { e } : {}) }), homes, (side, cls) => this.doors.tell(who[side].id, { type: 'fight_class', id, cls } satisfies FightClassNews));
+    const fight = new Fight(id, island, rings, info(a), info(b), now, (f, e) => this.doors.toIsland(island, { type: 'fight', f, ...(e ? { e } : {}) } satisfies FightMessage), homes, (side, cls) => this.doors.tell(who[side].id, { type: 'fight_class', id, cls } satisfies FightClassNews));
     this.live.set(id, { fight, who });
     for (const x of [...this.asks.values()]) if (who.some((f) => f.id === x.from.id || ('id' in x.to && x.to.id === f.id))) this.close(x, 'gone');
-    this.doors.tell(a.id, { type: 'arena_rival', rival: b.body });
-    this.doors.tell(b.id, { type: 'arena_rival', rival: a.body });
+    if (b.island !== island) {
+      this.leave(b);
+      this.doors.moved(Object.assign(b, { island }));
+      this.doors.tell(b.id, { type: 'arena_isle', island });
+      this.doors.toIsland(island, { type: 'guest', body: b.body } satisfies GuestsMessage);
+    }
     fight.arrive(0, now);
     fight.arrive(1, now);
     this.tellHere();
@@ -234,10 +271,9 @@ export class Arena {
     const at = this.of(me.id);
     const step = readStep(message);
     if (step) {
-      if (!at) return;
-      const ok = at.live.fight.step(at.side, step, now);
-      this.pass(at.live, now);
-      if (ok) this.doors.tell(at.live.who[at.side ? 0 : 1].id, { type: 'walk', handle: me.body.handle, at: step });
+      const ok = !at || at.live.fight.step(at.side, step, now);
+      if (at) this.pass(at.live, now);
+      if (ok) this.doors.toIsland(me.island, { type: 'walk', handle: me.body.handle, at: step });
       return;
     }
     const move = readMove(message), cls = move ? null : readPick(message);
@@ -248,6 +284,12 @@ export class Arena {
       return this.pass(at.live, now);
     }
     if (at || message.length > 120) return;
+    // A wave, a dance, a seat: seen by everybody. What needs two (a high five, a ride) is for the players.
+    const word = readTogether(message);
+    if (word) {
+      if ('pose' in word) this.doors.toIsland(me.island, { type: 'pose', handle: me.body.handle, pose: word.pose });
+      return;
+    }
     let m: { ask?: unknown; isle?: unknown; yes?: unknown; no?: unknown; here?: unknown };
     try {
       m = JSON.parse(message) as typeof m;
@@ -276,8 +318,17 @@ export class Arena {
   gone(me: Fencer): void {
     const at = this.of(me.id);
     at?.live.fight.away(at.side, this.doors.now());
-    if (!at) for (const a of [...this.asks.values()]) if (a.from.id === me.id || ('id' in a.to && a.to.id === me.id)) this.close(a, 'gone');
+    if (!at) {
+      for (const a of [...this.asks.values()]) if (a.from.id === me.id || ('id' in a.to && a.to.id === me.id)) this.close(a, 'gone');
+      if (me.owner == null && this.left.size < 200) this.left.set(me.key, { who: me, until: this.doors.now() + BACK_MS });
+      this.leave(me);
+    }
     this.tellHere();
+  }
+  /** Not on that island any more. */
+  private leave(who: Fencer): void {
+    this.doors.toIsland(who.island, { type: 'walk', handle: who.body.handle, at: null });
+    this.doors.toIsland(who.island, { type: 'guest_gone', handle: who.body.handle } satisfies GuestsMessage);
   }
 
   tick(): void {
@@ -292,6 +343,10 @@ export class Arena {
   private pass(l: Live, now: number): void {
     l.fight.tick(now);
     // Over: nothing to write anywhere.
-    if (l.fight.phase === 'over' && this.live.delete(l.fight.id)) this.tellHere(true);
+    if (l.fight.phase !== 'over' || !this.live.delete(l.fight.id)) return;
+    // Who left in the middle and never came back goes away now.
+    const here = new Set(this.doors.fencers().map((f) => f.id));
+    for (const w of l.who) if (!here.has(w.id)) this.leave(w);
+    this.tellHere(true);
   }
 }

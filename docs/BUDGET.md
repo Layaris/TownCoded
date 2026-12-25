@@ -85,6 +85,7 @@ plan change `DAILY_ROWS`.
 | Viewer tab back after 1+ min away | 0 | 1/20 | 0 | cached |
 | Walking on the island, one minute without stopping | 0 | ~20 (incoming messages count 1/20) | 0 | 0 |
 | Duel, the longest possible (3 full rounds, two players; measured 24 messages a second) | 2 | ~220 (0.2% of a day) | 1 | ~10 |
+| Guest walking on the island (`/duel`), one minute without stopping; standing still it is a step every 9 s, alone one a second | 0 | ~20 | 0 | 0 |
 | Free duel of guests (`/duel`): page opened, then the longest duel. Kept in memory only; one row of `meta` every 10,000 messages of the whole arena, which rests until tomorrow after `RULES.arena.messages` | 1–2 | ~220 | 0 | 0 |
 | Practice with the master (one player, at most one a day each) | 1 | ~110 | 1 | ~10 |
 | Duel that ends quickly (20 s of fighting) | 2 | ~27 | 1 | ~10 |

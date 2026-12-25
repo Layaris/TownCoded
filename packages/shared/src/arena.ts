@@ -4,13 +4,10 @@ import { type AgentView } from './types.js';
 import { checkName } from './validate.js';
 
 /**
- * Duels for whoever has no spirit: a borrowed body, a name, and the same fights as on the island (`Fight`), only for fun. Nothing of them is
- * kept: no Ki, no bets, no experience, no ranking, neither for the guest nor for the player who fights them. They happen on an island of
- * their own (the one of the trial page), so nobody else sees them.
+ * Guests: whoever has no spirit walks on the island with a borrowed body and a name, together with everybody else, and duels only for fun with
+ * the same rules (`Fight`). Nothing of them is kept: no Ki, no bets, no experience, no ranking, neither for the guest nor for the player who
+ * fights them. The pages looking at the island hear who they are on their live line; they are never in the public snapshot, that AIs read.
  */
-
-/** Where the duels of the guests happen. Never the island of somebody: only its shape, and the homes of the trial world (`trialWorld.ts`). */
-export const ARENA_PLACE = { island: 1, rings: 0, homes: [0, 1, 2, 4, 6, 8, 10] } as const;
 
 /** What a guest can wear: looks only, like everything worn in a duel. */
 export const GUEST_OUTFITS = ['happi', 'hakama', 'kimono', 'haori', 'kitsune_robe'] as const;
@@ -24,6 +21,8 @@ export interface ArenaBody extends FighterInfo {
   worn: ArenaWorn;
   guest: boolean;
 }
+/** To every page looking at an island: who walks there from the arena. All of them to a page that opens, then who comes and who goes. */
+export type GuestsMessage = { type: 'guests'; all: ArenaBody[] } | { type: 'guest'; body: ArenaBody } | { type: 'guest_gone'; handle: string };
 export interface GuestMade {
   name: string;
   look: Look;
@@ -71,12 +70,13 @@ export interface ArenaAsk {
 export type ArenaNo = 'name' | 'full' | 'rest' | 'busy' | 'gone' | 'wait' | 'signin' | 'self' | 'slow';
 export type ArenaMessage =
   /** In: who we are, the word for a friend, and the secret that brings back a line that broke. */
-  | { type: 'arena_in'; me: ArenaBody; room: string; key: string }
+  | { type: 'arena_in'; me: ArenaBody; room: string; key: string; /** Where we walk: the page looks at this island. */ island: number }
+  /** The duel that starts is on another island: the page goes there. */
+  | { type: 'arena_isle'; island: number }
   /** Who can be challenged: people of this page, and players with the site open. */
   | { type: 'arena_here'; here: ArenaPlayer[]; isle: ArenaPlayer[] }
   | { type: 'arena_ask'; ask: ArenaAsk; /** We are the one who asks. */ mine: boolean }
   | { type: 'arena_answer'; id: number; how: 'yes' | 'no' | 'gone' | 'coming'; name: string }
-  | { type: 'arena_rival'; rival: ArenaBody }
   | { type: 'arena_no'; why: ArenaNo };
 
 /** To the page of a player on the island: a guest would like to fight. */

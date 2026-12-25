@@ -108,7 +108,7 @@ export function WalkRig({ world, walk }: { world: WorldSnapshot; walk: WalkSetup
   const flying = useMemo(() => (skill?.high ? { land, falls: fallsOf(world), reach: islandReach(world.island.rings ?? 0) + skill.reach! } : null), [skill, land, world.island.rings]);
   /** Who builds a course flies, over the void too. */
   const crane = useMemo(() => ({ land: everywhere, falls: [], reach: islandReach(world.island.rings ?? 0) + RULES.courses.over }), [world.island.rings]);
-  const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : new THREE.Vector3(3, 0, 3)), [slot]);
+  const home = useMemo(() => (slot != null ? plotToWorld(slot, 0, 4) : arrival(handle, land, things)), [slot, handle]);
   const body = useRef<Body | null>(null);
   /** Everything solid, with the rock where the sky course starts. */
   const standing = useRef<{ from: Solid[]; rock: Solid; all: Solid[] } | null>(null);
@@ -554,6 +554,16 @@ function nearest(from: { x: number; z: number }, handles: string[]) {
 }
 /** Pushed off the island in king of the hill: back in the game a few steps from the hill, not at home. */
 const besideHill = (hill: { x: number; z: number }, land: (x: number, z: number) => boolean, solids: Solid[]) => beside(hill, 5.4, land, solids);
+/** Whoever has no home here arrives around the square, each at a place of their own. */
+function arrival(handle: string, land: (x: number, z: number) => boolean, solids: Solid[]) {
+  const from = [...handle].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
+  for (let i = 0; i < 48; i++) {
+    const a = from + i * 0.7, far = 7.6 + (i % 3) * 0.5;
+    const x = Math.sin(a) * far, z = Math.cos(a) * far;
+    if (land(x, z) && solids.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + 0.7)) return new THREE.Vector3(x, 0, z);
+  }
+  return new THREE.Vector3(3, 0, 3);
+}
 function beside(at: { x: number; z: number }, far: number, land: (x: number, z: number) => boolean, solids: Solid[]) {
   const inward = Math.atan2(-at.x, -at.z);
   for (let i = 0; i < 24; i++) {
