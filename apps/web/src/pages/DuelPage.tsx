@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  EYE_COLORS, GUEST_AURAS, GUEST_HEADS, GUEST_OUTFITS, HAIR_COLORS, HAIR_STYLES, ITEM_BY_ID, SKIN_TONES, checkName, readGuest, roomOf, seasonAt, seasonTheme, type ArenaPlayer, type GuestMade,
+  EYE_COLORS, GUEST_AURAS, GUEST_HEADS, GUEST_OUTFITS, HAIR_COLORS, HAIR_STYLES, ITEM_BY_ID, SKIN_TONES, checkName, readGuest, roomOf, type ArenaBody, type ArenaPlayer, type GuestMade,
 } from '@towncoded/shared';
 import { api, type SessionInfo } from '../api';
 import { ConfirmHost } from '../components/ConfirmHost';
@@ -10,12 +10,15 @@ import WalkHud from '../components/WalkHud';
 import { WalkSign } from '../components/WalkSign';
 import { useLang } from '../i18n';
 import { navigate } from '../router';
+import { useWorld } from '../useWorld';
+import { skyHour } from '../viewerSky';
 import { useArena, type Hello } from '../three/arena';
 import { useFights, myFight } from '../three/fights';
+import { nightAmount } from '../three/Atmosphere';
 import { newSteering } from '../three/walkGround';
+import { walkers } from '../three/walkers';
 import { WorldScene } from '../three/WorldScene';
 import { LookPickers } from './ClaimPage';
-import { afternoon, arenaWorld } from './trialWorld';
 import '../components/fight.css';
 import './island-graphics.css';
 import './trial.css';
@@ -51,9 +54,10 @@ const kept = (): GuestMade | null => {
 export default function DuelPage() {
   const { t } = useLang();
   const [can3d] = useState(webgl);
-  // Read once: what comes after `#` is the word of a friend, `ask` the challenge a player has just accepted on the island.
-  const [first] = useState(() => ({ room: roomOf(location.hash.slice(1).toUpperCase()), ask: new URLSearchParams(location.search).get('ask') }));
-  const [hello, setHello] = useState<Hello | null>(() => (first.ask ? { member: 1 } : null));
+  // Read once: what comes after `#` is the word of a friend, `ask` the challenge a player has just accepted on
+  // the island, `with` the guest they met there and want to challenge.
+  const [first] = useState(() => ({ room: roomOf(location.hash.slice(1).toUpperCase()), ask: new URLSearchParams(location.search).get('ask'), with: new URLSearchParams(location.search).get('with') }));
+  const [hello, setHello] = useState<Hello | null>(() => (first.ask || first.with ? { member: 1 } : null));
   const making = !hello || !can3d;
   useEffect(() => {
     document.body.classList.toggle('town-paper', making);
@@ -134,21 +138,56 @@ function Maker({ invited, onDone }: { invited: boolean; onDone: (h: Hello) => vo
   );
 }
 
-/** The island of the arena: waiting, challenging, fighting. */
-function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | null; ask: string | null }; onBack: () => void }) {
-  const { t, lang } = useLang();
+/** In: the server says who we are and on which island. */
+function Ring({ hello, first, onBack }: { hello: Hello; first: Parameters<typeof useArena>[1]; onBack: () => void }) {
+  const { t } = useLang();
   const w = t.arena;
   const arena = useArena(hello, first);
-  const { me, rival, call, sent, line } = arena;
+  const { me, line } = arena;
+  const nameNo = arena.no === 'name';
+  useEffect(() => {
+    if (nameNo) onBack();
+  }, [nameNo]);
+  if (me) return <Isle arena={arena} me={me} />;
+  return (
+    <div className="trial-plain">
+      <p role="status">{line === 'shut' ? w.shut : line === 'elsewhere' ? w.elsewhere : arena.no ? w.no[arena.no] : t.common.loading}</p>
+      {(line !== 'opening' || arena.no) && <button className="btn primary" onClick={onBack}>{w.retry}</button>}
+      <a className="btn" href="/">{t.trial.exit}</a>
+    </div>
+  );
+}
+
+/** The island itself, with everybody on it: walking, meeting, challenging, fighting. */
+function Isle({ arena, me }: { arena: ReturnType<typeof useArena>; me: ArenaBody }) {
+  const { t, lang } = useLang();
+  const w = t.arena;
+  const { call, sent, line } = arena;
+  const { world, clockOffset } = useWorld(arena.island);
   useFights();
   const live = myFight();
   const dueling = !!live && live.f.phase !== 'over';
-  const [clock] = useState(() => afternoon());
   const steering = useRef(newSteering());
   const [folded, setFolded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [left, setLeft] = useState(0);
-  const world = useMemo(() => me && arenaWorld(me, rival, seasonTheme(seasonAt(Date.now()))), [me, rival]);
+  useEffect(() => {
+    if (dueling) arena.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueling]);
+  // On a phone the card hides the island: the first steps put it away, its title stays there.
+  useEffect(() => {
+    if (!matchMedia('(max-width:700px)').matches) return;
+    let from: { x: number; z: number } | null = null;
+    const id = setInterval(() => {
+      const at = walkers.get(me.handle);
+      if (at) from ??= { x: at.x, z: at.z };
+      if (!at || !from || Math.hypot(at.x - from.x, at.z - from.z) < 1.5) return;
+      setFolded(true);
+      clearInterval(id);
+    }, 400);
+    return () => clearInterval(id);
+  }, [me.handle]);
   const link = `${location.origin}/duel#${arena.room}`;
   // The address holds our own invitation: copied from the bar of the browser it works too, and a reload does not answer an old challenge.
   useEffect(() => {
@@ -172,19 +211,20 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
       // The link is written there anyway.
     }
   };
-  const nameNo = arena.no === 'name';
-  useEffect(() => {
-    if (nameNo) onBack();
-  }, [nameNo]);
-  const exit = () => navigate(me && !me.guest ? '/world' : '/');
-  if (!world || !me)
+  const exit = () => navigate(me.guest ? '/' : '/world');
+  /** From the lawn: the answer is read in the card. */
+  const dare = (handle: string) => {
+    setFolded(false);
+    arena.again(handle);
+  };
+  if (!world)
     return (
       <div className="trial-plain">
-        <p role="status">{line === 'shut' ? w.shut : line === 'elsewhere' ? w.elsewhere : arena.no === 'signin' ? w.no.signin : t.common.loading}</p>
-        {(line !== 'opening' || arena.no) && <button className="btn primary" onClick={onBack}>{w.retry}</button>}
+        <p role="status">{t.common.loading}</p>
         <a className="btn" href="/">{t.trial.exit}</a>
       </div>
     );
+  const night = nightAmount(skyHour(Date.now() + clockOffset, 'local'));
   const list = (title: string, players: ArenaPlayer[], isle: boolean) => players.length > 0 && (
     <>
       <h3>{title}</h3>
@@ -225,14 +265,14 @@ function Ring({ hello, first, onBack }: { hello: Hello; first: { room: string | 
   return (
     <>
     {/* What asks for an answer stays out of the island: there everything is hidden while walking. */}
-    <div className="world-page diorama-look trial-page duel-page" data-walk data-quiet data-sky="day" data-weather="clear">
+    <div className="world-page diorama-look trial-page duel-page" data-walk data-quiet data-sky={night >= 0.85 ? 'night' : night > 0 ? 'twilight' : 'day'} data-weather={world.weather?.kind}>
       <div className="world-canvas">
-        <WorldScene world={world} clockOffset={clock} mode="full" lang={lang} timeMode="local" weather={world.weather} highlight={rival ? [me.handle, rival.handle] : [me.handle]}
+        <WorldScene world={world} clockOffset={clockOffset} mode="full" lang={lang} timeMode="local" weather={world.weather} highlight={[me.handle]}
           walk={{ handle: me.handle, steering, round: 0, tour: false, onDoor: () => undefined, onGate: () => undefined, onLap: () => undefined }} />
       </div>
       <WalkHud handle={me.handle} world={world} steering={steering} door={null} taken={0} finished={null} friends={[]} covered={false} tools={quiet}
         touring={false} onTour={() => undefined} onPlace={() => undefined} onDoor={() => undefined} onRound={() => undefined} onExit={exit}
-        demo={{ card, corner: me.guest ? <a className="duel-own" href="/connect">{t.trial.mine}</a> : null, again: arena.again }} />
+        demo={{ card, corner: me.guest ? <a className="duel-own" href="/connect">{t.trial.mine}</a> : null, again: dare }} />
     </div>
       <ConfirmHost />
       {call && !dueling && (

@@ -17,6 +17,7 @@ import { forgetAbyss, hearAbyss, inDescent, pitNow, takeWish, useInPit, useParty
 import { calm, craneNear, forgetCrane, hearCrane, openParcel, useCrane } from '../three/crane';
 import { hearKitten } from '../three/kitten';
 import { angling, myLine, pull, reelIn } from '../three/shore';
+import { isGuest, useGuests } from '../three/guests';
 import { walkers, type Walk } from '../three/walkers';
 import { leaveCourse, useCourse } from '../three/courses';
 import { landUnder } from '../three/walkGround';
@@ -28,6 +29,7 @@ import { askConfirm, dropConfirm } from './ConfirmHost';
 import { AbyssPanel, PartyCard, PitHud } from './AbyssHud';
 import { FightPanel, useChallenge } from './FightCall';
 import { FightHands, FightHud, attack, fightClick, fightKey } from './FightHud';
+import { navigate } from '../router';
 import { usePad } from './gamepad';
 import type { GuideTools, Place } from './Guide';
 import { IslandTour } from './IslandTour';
@@ -49,16 +51,16 @@ type Solo = 'ride' | 'taiko';
 
 const COUNTDOWN_MS = 3000;
 /** Positions go out while moving, and now and then while standing so late viewers find the spirit. */
-const SEND_MS = 160;
-const STAND_MS = 9000;
+export const SEND_MS = 160;
+export const STAND_MS = 9000;
 /** With nobody else on the island. */
-const ALONE_MS = 1000;
+export const ALONE_MS = 1000;
 /** Between two tries when the line has been down for a while. */
 const FAR_MS = 60_000;
 /** Tiles from another player at which the duel is offered. */
 const NEAR = 3.6;
 /** In a duel the other side must hear often that this spirit is still there. */
-const FIGHT_STAND_MS = 1800;
+export const FIGHT_STAND_MS = 1800;
 
 
 /** Where a spirit is and what its body does, as it is told to the island. */
@@ -199,7 +201,7 @@ export interface WalkHudProps {
   onTour: (on: boolean) => void;
   onPlace: (place: Place) => void;
   /** The island to try without signing up: nothing is sent anywhere. Its card, and what stands next to the exit. */
-  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode; /** Another duel with the same one, where it can be asked. */ again?: (handle: string) => void };
+  demo?: { card: (race: () => void) => ReactNode; corner: ReactNode; /** A duel with somebody, where it can be asked. */ again?: (handle: string) => void };
 }
 
 /** Tells the server, once per browser, what the human has tried on foot: the tips stop suggesting it. */
@@ -526,6 +528,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   };
   const free = phase === 'free' && !pit && !coursing && !dueling && !gaming && !touring && !indoors && sky.phase === 'idle';
   const toss = () => void (steering.current.toss = true);
+  /** A guest is challenged in the free duels: only for fun, on this same island. */
+  const dare = (to: string) => (demo?.again ? demo.again(to) : isGuest(to) ? navigate(`/duel?with=${encodeURIComponent(to)}`) : void challenge.ask(to));
   const rival = free && !party && !challenge.sent && !panel && !duel && !heldPose(handle) && !carrierOf(handle) && !angling(handle) ? near : null;
 
   /** A place on foot: sit there, touch it, or open what it opens. */
@@ -557,7 +561,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
   const tourKey = useRef<(() => void) | null>(null);
   /** What E and Q do in hide and seek; elsewhere Q throws. */
   const hide = game?.g.kind === 'hide' ? (game.g.it === game.me ? 'grab' : 'shape') : null;
-  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, restart: phase === 'run' ? restart : null, ask: challenge.ask, panel, parcel };
+  const now = { indoors: indoors || pit, door: pit || dueling || gaming || indoors || climbing || coursing ? null : door, covered, onDoor: enter, onExit: pit ? () => void climbOut() : dueling ? () => void surrender() : gaming ? () => void quitGame() : climbing ? sky.leave : coursing ? leaveCourse : onExit, dueling: combat, grounded: gaming || coursing || pit, land, hide, rival, restart: phase === 'run' ? restart : null, ask: dare, panel, parcel };
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
   const latest = useRef(now);
@@ -884,7 +888,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
         root.current?.focus({ preventScroll: true });
       }} />}
       <FightHud help={hint} onHelp={setHint} onAgain={(to, stake) => (demo?.again ? demo.again(to) : void challenge.ask(to, stake))} />
-      {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
+      {phase === 'free' && !pit && !coursing && !dueling && !touring && !panel && !indoors && !demo && sky.phase === 'idle' && <IsleHud handle={handle} steering={steering} onAgain={(kind) => void startGame(kind)} onError={setIsleNote} />}
       {onTop && game && <FightHands ki={game.g.ki[game.me] ?? 0} aura={game.g.who[game.me]!.aura} help={hint} />}
       {isleNote && <p className="walk-hint" role="alert">{isleNote}</p>}
       {free && !demo && <Shore handle={handle} world={world} near={door?.kind === 'cast'} keys={shore} basket={panel === 'basket'} onRod={setRod} onFoot={() => setCloud(false)} onBasket={(o) => {
@@ -913,8 +917,8 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
       {free && !challenge.sent && challenge.note && <p className="walk-hint" role="status">{challenge.note}</p>}
       {rival && (
         <div className="fight-near">
-          <button onClick={() => void challenge.ask(rival.handle)}><i className="walk-ico">⚔️</i> {t.fight.ask(rival.name)}<kbd>R</kbd></button>
-          <button onClick={() => setPanel('duel')}>{t.fight.stake.add}</button>
+          <button onClick={() => dare(rival.handle)}><i className="walk-ico">⚔️</i> {t.fight.ask(rival.name)}<kbd>R</kbd></button>
+          {!demo && !isGuest(rival.handle) && <button onClick={() => setPanel('duel')}>{t.fight.stake.add}</button>}
         </div>
       )}
       {phase === 'free' && error && <p className="walk-hint" role="alert">{error}</p>}
@@ -943,7 +947,7 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
           <kbd>E</kbd>
         </button>
       )}
-      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={near} rides={!indoors} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
+      {phase === 'free' && !pit && !coursing && !dueling && !gaming && !panel && <Company handle={handle} world={world} steering={steering} near={demo || (near && isGuest(near.handle)) ? null : near} rides={!indoors && !demo?.again} onDig={demo || indoors ? undefined : () => shore.current?.dig()} keys={company} open={wheel} onOpen={(o) => {
         if (o) tried('gest', tools.act);
         setWheel(o);
       }} />}
@@ -1047,8 +1051,9 @@ export default function WalkHud({ handle, world, steering, door, taken, finished
 /** The closest player on foot within a few steps, if a duel can be offered. */
 function useNear(handle: string, world: WorldSnapshot) {
   const [near, setNear] = useState<{ handle: string; name: string } | null>(null);
+  const guests = useGuests();
   const agents = useRef(world.agents);
-  agents.current = world.agents;
+  agents.current = guests.length ? [...world.agents, ...guests] : world.agents;
   useEffect(() => {
     const id = setInterval(() => {
       const me = walkers.get(handle);

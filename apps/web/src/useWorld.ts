@@ -1,12 +1,13 @@
 import { hearClock } from './townClock';
 import { lineBack, watchLine } from './line';
 import { useEffect, useRef, useState } from 'react';
-import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
+import type { AbyssCall, DigMessage, FightMessage, GameMessage, GhostMessage, GuestsMessage, IndoorsMessage, LineMessage, SplatMessage, StillOn, TogetherMessage, TossMessage, WorldSnapshot } from '@towncoded/shared';
 import { api } from './api';
 import { forgetCalls, hearCall } from './three/abyss';
 import { previewRings } from './previewRings';
 import { forgetFights, hearFight, keepFights } from './three/fights';
 import { forgetGame, hearGame, hearGhost, hearSplat, hearToss, keepGame } from './three/playground';
+import { forgetGuests, hearGuests } from './three/guests';
 import { forgetIndoors, hearIndoors, hearWalk } from './three/indoors';
 import { forgetShore, hearDig, hearLine, keepLines } from './three/shore';
 import { forgetTogether, hearTogether, keepRides, setPose } from './three/together';
@@ -115,6 +116,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
             }
           }
           else if (msg.type === 'indoors') hearIndoors(msg as unknown as IndoorsMessage);
+          else if (msg.type === 'guests' || msg.type === 'guest' || msg.type === 'guest_gone') hearGuests(msg as unknown as GuestsMessage);
           else if (msg.type === 'fight') hearFight(msg as unknown as FightMessage);
           else if (msg.type === 'game') hearGame(msg as unknown as GameMessage);
           else if (msg.type === 'ghost') hearGhost(msg as unknown as GhostMessage);
@@ -184,6 +186,7 @@ export function useWorld(island: number): { world: WorldSnapshot | null; status:
       forgetShore();
       forgetTogether();
       forgetFights();
+      forgetGuests();
       forgetCalls();
       document.removeEventListener('visibilitychange', onVisible);
       ws?.close();

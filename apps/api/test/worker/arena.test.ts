@@ -3,7 +3,7 @@ import { runInDurableObject } from 'cloudflare:test';
 import { expect, it } from 'vitest';
 import { RULES } from '@towncoded/shared';
 
-/** Duels open to whoever has no spirit: they must work, and leave nothing behind. */
+/** Guests on the island, and their duels: they must work, and leave nothing behind. */
 const BASE = 'https://towncoded.test';
 let n = 0;
 const ip = () => `10.9.0.${++n}`;
@@ -40,6 +40,12 @@ const guest = async (name: string, more: object = {}, headers = {}) => {
   line.say({ guest: { name, look: { hair: 'bun' }, worn: { outfit: 'haori', aura: 'aura_azure' } }, ...more });
   return Object.assign(line, { in: await line.hear('arena_in') });
 };
+/** A page looking at an island: what happens there is heard on this line, by guests too. */
+const look = async (island = 1) => {
+  const line = await open(`/api/v1/live?island=${island}`);
+  await line.hear('now');
+  return line;
+};
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 /** Everything the database holds, but the counters of its own use. */
 const books = () =>
@@ -50,11 +56,11 @@ const books = () =>
     return all;
   });
 /** One strikes until the other is down; only positions and presses, like the pages. */
-async function fightOut(a: Awaited<ReturnType<typeof open>>, b: Awaited<ReturnType<typeof open>>) {
-  await a.hear('fight', (m) => m.f.phase === 'pick');
+async function fightOut(a: Awaited<ReturnType<typeof open>>, b: Awaited<ReturnType<typeof open>>, page: Awaited<ReturnType<typeof open>>) {
+  await page.hear('fight', (m) => m.f.phase === 'pick');
   a.say('{"c":"oni"}');
   b.say('{"c":"miko"}');
-  const go = await a.hear('fight', (m) => m.f.phase === 'go');
+  const go = await page.hear('fight', (m) => m.f.phase === 'go');
   const [[ax, az], [bx, bz]] = go.f.spots;
   const far = Math.hypot(ax - bx, az - bz);
   const at = (k: number) => `[${Math.round((bx + ((ax - bx) / far) * k) * 100)},${Math.round((bz + ((az - bz) / far) * k) * 100)},0,0]`;
@@ -65,33 +71,31 @@ async function fightOut(a: Awaited<ReturnType<typeof open>>, b: Awaited<ReturnTy
     b.say(at(0));
     if (k <= 1.4) a.say('{"f":"fast"}');
     await wait(110);
-    const end = a.got.findLast((m) => m.type === 'fight' && m.e?.k === 'hit');
+    const end = page.got.findLast((m) => m.type === 'fight' && m.e?.k === 'hit');
     if (end && end.f.hp[1] < 60) break;
   }
-  expect(a.got.some((m) => m.type === 'fight' && m.e?.k === 'hit' && m.f.hp[1] < 100)).toBe(true);
-  expect(b.got.some((m) => m.type === 'walk')).toBe(true);
+  expect(page.got.some((m) => m.type === 'fight' && m.e?.k === 'hit' && m.f.hp[1] < 100)).toBe(true);
+  expect(page.got.some((m) => m.type === 'walk')).toBe(true);
 }
 
 it('guest against guest: a word for a friend, a yes, blows, an end, a rematch, and nothing written', async () => {
   const a = await guest('Kenta');
   const before = await books();
   expect(a.in.me).toMatchObject({ name: 'Kenta', guest: true, worn: { outfit: 'haori' } });
-  const b = await guest('Yuki', { room: a.in.room });
+  const b = await guest('Yuki', { room: a.in.room }), page = await look(a.in.island);
   const ask = await a.hear('arena_ask');
   expect(ask).toMatchObject({ mine: false, ask: { from: { name: 'Yuki', guest: true } } });
   // Who asked cannot say yes for the other.
   b.say({ yes: ask.ask.id });
   await wait();
-  expect(b.last('fight')).toBeUndefined();
+  expect(page.last('fight')).toBeUndefined();
   a.say({ yes: ask.ask.id });
-  expect((await a.hear('arena_rival')).rival.name).toBe('Yuki');
-  expect((await b.hear('arena_rival')).rival.name).toBe('Kenta');
   // The secret class stays secret, here too.
-  await fightOut(b, a);
-  expect(JSON.stringify(b.got.filter((m) => m.type === 'fight_class'))).not.toContain('miko');
-  expect(a.last('fight').f).not.toHaveProperty('stake');
+  await fightOut(b, a, page);
+  expect(JSON.stringify([...b.got, ...page.got].filter((m) => m.type === 'fight_class'))).not.toContain('miko');
+  expect(page.last('fight').f).not.toHaveProperty('stake');
   a.say('{"f":"leave"}');
-  expect((await b.hear('fight', (m) => m.f.phase === 'over')).f.end).toMatchObject({ winner: 0, how: 'left' });
+  expect((await page.hear('fight', (m) => m.f.phase === 'over')).f.end).toMatchObject({ winner: 0, how: 'left' });
   b.say({ ask: a.in.me.handle });
   const again = await a.hear('arena_ask', (m) => m.ask.id !== ask.ask.id);
   a.say({ no: again.ask.id });
@@ -100,6 +104,7 @@ it('guest against guest: a word for a friend, a yes, blows, an end, a rematch, a
   expect((await b.hear('arena_no', (m) => m.why !== 'gone')).why).toBe('wait');
   a.close();
   b.close();
+  page.close();
   await wait();
   expect(await books()).toEqual(before);
 }, 40_000);
@@ -126,20 +131,72 @@ it('guest against a player of the island: only with a yes, and it gives them not
   const call = (await page.hear('arena_call', (x) => x.ask && x.ask.id !== first.id)).ask;
   expect((await reply(call.id, true)).status).toBe(200);
   expect((await g.hear('arena_answer', (x) => x.id === call.id)).how).toBe('coming');
-  const before = await books();
+  // The island is seen once before: the first look prepares some things of the homes, whoever looks.
+  const isleOf = await look(g.in.island), before = await books();
   const hero = await open('/api/v1/duel/live', { cookie: m.cookie });
   hero.say({ member: 1, ask: call.id });
   expect((await hero.hear('arena_in')).me).toMatchObject({ handle: m.handle, name: 'Island Hero', guest: false });
-  await fightOut(g, hero);
+  await fightOut(g, hero, isleOf);
   // On the island they are busy meanwhile.
   expect(await runInDurableObject(env.WORLD.get(env.WORLD.idFromName('world')), (o: any) => o.arena.fighting(o.engine.ownerBySession(m.cookie.split('=')[1])))).toBe(true);
   g.say('{"f":"leave"}');
-  expect((await hero.hear('fight', (x) => x.f.phase === 'over')).f.end).toMatchObject({ how: 'left' });
+  expect((await isleOf.hear('fight', (x) => x.f.phase === 'over')).f.end).toMatchObject({ how: 'left' });
   await wait();
   expect(await books()).toEqual(before);
   expect(page.got.some((x) => x.type === 'fight_xp' || x.type === 'fight_ki')).toBe(false);
-  for (const s of [page, g, hero]) s.close();
+  for (const s of [page, g, hero, isleOf]) s.close();
 }, 40_000);
+
+it('guests and players walk on the same island and see each other move', async () => {
+  const m = await member('Walking Hero');
+  const hero = await open('/api/v1/walk/live', { cookie: m.cookie });
+  expect(hero.status).toBe(101);
+  await look();
+  const before = await books();
+  const a = await guest('Ayame'), b = await guest('Botan');
+  // Where people are on foot, not on an island of their own.
+  expect([a.in.island, b.in.island]).toEqual([a.in.island, a.in.island]);
+  const page = await look(a.in.island);
+  expect((await page.hear('guests')).all.map((g: any) => g.name)).toEqual(expect.arrayContaining(['Ayame', 'Botan']));
+  // Each step of each one reaches whoever looks at the island, players and guests alike.
+  a.say('[310,420,0,90]');
+  b.say('[-250,300,0,10]');
+  hero.say('[100,200,0,45]');
+  expect((await page.hear('walk', (w) => w.handle === a.in.me.handle)).at).toEqual([310, 420, 0, 90]);
+  expect((await page.hear('walk', (w) => w.handle === b.in.me.handle)).at).toEqual([-250, 300, 0, 10]);
+  expect((await page.hear('walk', (w) => w.handle === m.handle)).at).toEqual([100, 200, 0, 45]);
+  a.say('{"p":"bow"}');
+  // Who has just come is told to the pages already open; who goes away, too.
+  const c = await guest('Chiyo');
+  expect((await page.hear('guest', (g) => g.body.name === 'Chiyo')).body).toMatchObject({ guest: true, worn: { outfit: 'haori' } });
+  c.close();
+  await page.hear('guest_gone', (g) => g.handle === c.in.me.handle);
+  expect((await page.hear('walk', (w) => w.handle === c.in.me.handle)).at).toBeNull();
+  // The network blinks: the same one, on the same island.
+  const again = await guest('Chiyo', { key: c.in.key });
+  expect(again.in).toMatchObject({ island: a.in.island, me: { handle: c.in.me.handle } });
+  // AIs read the public view: nobody of these is there.
+  const open1 = await (await req(`/api/v1/world?island=${a.in.island}`)).text();
+  expect(open1).toContain('Walking Hero');
+  expect(open1).not.toMatch(/Ayame|Botan|Chiyo|guest~/);
+  // A player challenges the guest beside them: their walk stops there, their spirit goes on in the free duels.
+  const duel = await open('/api/v1/duel/live', { cookie: m.cookie });
+  duel.say({ member: 1, with: a.in.me.handle });
+  expect((await duel.hear('arena_in')).island).toBe(a.in.island);
+  await wait();
+  expect(hero.closed).toBe(4000);
+  expect((await a.hear('arena_ask')).ask.from).toMatchObject({ name: 'Walking Hero', guest: false });
+  for (const s of [a, b, again, duel, page]) s.close();
+  await wait();
+  expect(await books()).toEqual(before);
+}, 20_000);
+
+it('who walks faster than a page can is cut', async () => {
+  const mad = await guest('Too Fast');
+  for (let i = 0; i < RULES.arena.flood + 5; i++) mad.say(`[${i},0,0,0]`);
+  await wait(200);
+  expect(mad.closed).toBe(1008);
+});
 
 it('the open door has a lock: names, agents, other sites, floods, too many lines', async () => {
   const bad = await open('/api/v1/duel/live');
@@ -165,18 +222,17 @@ it('the open door has a lock: names, agents, other sites, floods, too many lines
 });
 
 it('a line that breaks in the middle of a duel comes back to it', async () => {
-  const a = await guest('Breaker'), b = await guest('Stayer', { room: a.in.room });
+  const a = await guest('Breaker'), b = await guest('Stayer', { room: a.in.room }), page = await look(a.in.island);
   a.say({ yes: (await a.hear('arena_ask')).ask.id });
-  await b.hear('fight', (m) => m.f.phase === 'pick');
+  await page.hear('fight', (m) => m.f.phase === 'pick');
   a.close();
   await wait();
   const back = await guest('Whatever', { key: a.in.key });
   expect(back.in.me.handle).toBe(a.in.me.handle);
   back.say('{"c":"ninja"}');
   b.say('{"c":"oni"}');
-  expect((await back.hear('fight', (m) => m.f.phase === 'ready')).f.picked).toEqual([true, true]);
-  b.close();
-  back.close();
+  expect((await page.hear('fight', (m) => m.f.phase === 'ready')).f.picked).toEqual([true, true]);
+  for (const s of [b, back, page]) s.close();
 });
 
 it('dead lines and lines that never say a name leave their place to who comes next', async () => {

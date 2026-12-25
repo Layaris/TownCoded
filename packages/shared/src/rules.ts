@@ -140,8 +140,10 @@ export const RULES = {
     asksPerMinute: 8, quietMs: 10 * 60_000, missedMs: 2 * 60_000,
     /** The same two in the arena, after a no. */
     refusedMs: 20_000,
-    /** Messages a second, in a duel, before the line is cut; a minute, outside of one. */
-    flood: 60, idle: 60,
+    /** Messages a second, in a duel, before the line is cut; a minute, outside of one: words, and steps of the walk (a page takes about 375). */
+    flood: 60, idle: 60, walk: 500,
+    /** Messages in a day from one address: six hours and more of walking in company. One alone must not use up the day of everybody. */
+    ipMessages: 150_000,
     /** Not heard for this long: the line is dead (the page says hello every 50 seconds). */
     deadMs: 130_000,
     /** A line that has not said who it is in this time leaves its place. */

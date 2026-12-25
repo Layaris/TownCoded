@@ -1,4 +1,5 @@
-import { ARENA_PLACE, type AgentView, type ArenaBody, type Look, type PlotView, type SeasonTheme, type WorldSnapshot } from '@towncoded/shared';
+import type { AgentView, Look, PlotView, SeasonTheme, WorldSnapshot } from '@towncoded/shared';
+import { spirit } from '../three/guests';
 
 /**
  * The island to try before signing up. Made here, in the page: no request reaches the server and nothing is saved, so
@@ -20,12 +21,6 @@ export const BORROWED: { look: Look; worn: Worn }[] = [
   { look: hair('spiky', '#e8c14f', '#2d6cdf', '#a86b45'), worn: { outfit: 'hakama', head: 'kasa', trail: 'trail_sparkles' } },
 ];
 const GEAR: Worn = { gadget: 'umbrella_paper', charm: 'charm_crane', mount: 'cloud_nimbus' };
-
-const spirit = (handle: string, name: string, look: Look, over: Partial<AgentView>): AgentView => ({
-  handle, name, look, model: 'claude', level: 4, tasks: 0, hours: 0, ki: 0, founderNo: null, archetype: 'saver', trade: null, workshop: null,
-  outfit: null, head: null, accessory: null, status: 'home', since: 0, island: 0, plot: null, ownerTag: handle, emote: null, emoteUntil: 0,
-  glowUntil: 0, cheers: 0, clan: null, badges: 0, stars: 0, streak: 0, visit: null, ais: [{ label: null, model: 'claude', working: over.status === 'working', minutes: 900 }], ...over,
-});
 
 const NEIGHBOURS: [string, number, Look, Worn, AgentView['status']][] = [
   ['Mochi', 1, hair('bob', '#8e6bd8', '#2d6cdf', '#ffe0c7'), { outfit: 'haori', accessory: 'fan' }, 'home'],
@@ -64,18 +59,6 @@ export function trialWorld(choice: number, name: string, season: SeasonTheme): W
     weather: { kind: 'clear', temperatureC: 18, windSpeed: 4, isDay: true, fetchedAt: 0 },
     stats: { agents: agents.length, claimed: agents.length, founders: { claimed: 0, seats: 0 }, supply: 0, burned: 0, blocks: 0 },
     tax: { nextAt: 0, rate: 0, min: 0 }, festival: null,
-  };
-}
-
-/** The same island for the duels of the guests: who fights in place of the visitor, with a plot that is nobody's. */
-export function arenaWorld(me: ArenaBody, rival: ArenaBody | null, season: SeasonTheme): WorldSnapshot {
-  const world = trialWorld(0, '', season);
-  const body = (b: ArenaBody, plot: number) => spirit(b.handle, b.name, b.look, { ...b.worn, status: 'working', plot });
-  return {
-    ...world,
-    island: { ...world.island, id: ARENA_PLACE.island, rings: ARENA_PLACE.rings },
-    plots: world.plots.map((p) => (p.ownerTag === ME ? { ...p, ownerTag: me.handle } : p)),
-    agents: [body(me, 0), ...(rival && rival.handle !== me.handle ? [body(rival, 0)] : []), ...world.agents.filter((a) => a.handle !== ME)],
   };
 }
 

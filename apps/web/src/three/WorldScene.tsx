@@ -15,6 +15,8 @@ import { CraneFx } from './CraneFx';
 import { Statue } from './Statue';
 import { useWalkers } from './walkers';
 import { useIndoors } from './indoors';
+import { isGuest, useGuests } from './guests';
+import { strings } from '../i18n';
 import { recordFrame } from '../renderStats';
 import { QuarterGardens } from './QuarterGardens';
 import { WaterWeather } from './IslandFalls';
@@ -92,6 +94,7 @@ export interface SceneProps {
 
 const NONE: never[] = [];
 const CENTER = new THREE.Vector3(0, 0, 0);
+const GUEST_SPOT = new THREE.Vector3(3, 0, 3);
 const PANORAMA_TARGET = new THREE.Vector3(0, -3.5, 0);
 const FRONT_LOT = new THREE.Vector3(5.6, 0, 10.2);
 
@@ -413,6 +416,8 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
   }, [world, previewShops]);
   const walking = useWalkers().split(',');
   const indoors = useIndoors().split(',');
+  // Drawn only while they walk: nobody lives here, and nothing opens when they are tapped.
+  const guests = useGuests().filter((g) => walking.includes(g.handle) && !placed.some((p) => p.agent.handle === g.handle));
   const workers = placed.filter((p) => p.agent.status === 'working').map((p) => p.agent.handle);
   const full = mode === 'full' && !skyView;
   // Phones: only the labels that matter (yours, the selected one, a few workers); tap a spirit to see the rest.
@@ -513,6 +518,10 @@ function SceneContent({ world, walk, watch, skyView, shutter, pose, clockOffset,
           now={now}
           inside={p.inside && !walking.includes(p.agent.handle)}
         />
+      ))}
+      {full && guests.map((g) => (
+        <Character key={g.handle} agent={isGuest(g.handle) ? { ...g, name: `${g.name} · ${strings(lang).arena.guest}` } : g} target={GUEST_SPOT} wander={null} showLabel
+          contactShadow={detailedGraphics && lightweight} now={now} />
       ))}
       {full && !calm && liveParties.filter(p => p.kind === 'home' || p.kind === 'work_done').map(p => (
         <group position={p.at} key={'roof-' + p.id}><Ceremony kind="roof" color="#ffd067" /></group>
